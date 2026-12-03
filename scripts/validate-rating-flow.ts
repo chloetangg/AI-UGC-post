@@ -148,16 +148,23 @@ async function main() {
   );
   assert.match(
     continueFn,
-    /inFlight\.current = true;[\s\S]*const reviewId = await submitRating\(campaignId, rating, ""\);\s*if \(!reviewId \|\| !\(await submitFormStart\(campaignId, reviewId\)\)\) \{[\s\S]*?setSaveFailed\(true\);\s*return;\s*\}\s*markEntryRatingPassed\(campaignId\);\s*router\.push\(campaignPath\(campaignId, "experience"\)\);/,
-    "3–5 stars open the experience page only after the rating and form_submit are both saved",
+    /inFlight\.current = true;[\s\S]*const reviewId = await submitRating\(campaignId, rating, ""\);\s*const saved = Boolean\(reviewId\) && \(await submitFormStart\(campaignId, reviewId as string\)\);\s*if \(!saved && !allowContinueAfterFailedSave\(saveFailed\)\) \{[\s\S]*?setSaveFailed\(true\);\s*return;\s*\}\s*markEntryRatingPassed\(campaignId\);\s*router\.push\(campaignPath\(campaignId, "experience"\)\);/,
+    "3–5 stars wait for the rating and form_submit saves; a first failure stays on the page, a second one continues",
   );
+  const allowFn = fnBody(client, "allowContinueAfterFailedSave");
+  assert.match(allowFn, /if \(!alreadyFailedOnce\) return false;/, "the first failed save never continues");
+  assert.match(allowFn, /console\.warn\([\s\S]*?\);\s*return true;/, "a repeated failed save is logged and the customer continues");
   const submit = fnBody(client, "submitRating");
   assert.match(submit, /reviewId,/, "the rating carries this round's review id; the server builds the eventId from it");
   assert.match(submit, /if \(submitted !== marker\) \{/, "a round already recorded with these stars is not sent again");
   assert.match(submit, /if \(!saved\) return null;\s*writeStorage\(submittedKey\(campaignId\), marker\);/, "the round is marked sent only after MongoDB saved it");
   assert.match(submit, /submitted && submitted !== `\$\{reviewId\}:\$\{rating\}`[\s\S]*?clearReviewId\(campaignId\);/, "changed stars after a saved round start a new round");
   assert.match(fnBody(client, "submitFormStart"), /eventType: "form_submit"/);
-  assert.match(step2, /if \(!\(await submitRating\(campaignId, rating, note\)\)\) \{[\s\S]*?setSaveFailed\(true\);\s*return;\s*\}/, "a failed review stays on the page");
+  assert.match(
+    step2,
+    /const saved = Boolean\(await submitRating\(campaignId, rating, note\)\);\s*if \(!saved && !allowContinueAfterFailedSave\(saveFailed\)\) \{[\s\S]*?setSaveFailed\(true\);\s*return;\s*\}/,
+    "a first failed review stays on the page; a second failure continues",
+  );
   assert.match(step2, /\{saveFailed \? \([\s\S]*?t\.rating\.saveFailed/, "a failed review shows the save error");
   for (const language of ["en", "zh", "th"] as const) {
     assert.ok(translations[language].rating.saveFailed.trim(), `${language} has a save error`);

@@ -113,6 +113,16 @@ function replaceWithFreshStarsUrl() {
   window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
 }
 
+/**
+ * Saving the rating is analytics, so it must never trap a customer. The first failed save shows the error and
+ * lets them retry; if the retry fails too, they continue without it and the miss is logged.
+ */
+function allowContinueAfterFailedSave(alreadyFailedOnce: boolean) {
+  if (!alreadyFailedOnce) return false;
+  console.warn("[rating] save failed twice; continuing without it");
+  return true;
+}
+
 function isLowRating(rating: number) {
   return rating <= 2;
 }
@@ -222,9 +232,9 @@ export function RatingPageClient({
     }
     inFlight.current = true;
     setSubmitting(true);
-    setSaveFailed(false);
     const reviewId = await submitRating(campaignId, rating, "");
-    if (!reviewId || !(await submitFormStart(campaignId, reviewId))) {
+    const saved = Boolean(reviewId) && (await submitFormStart(campaignId, reviewId as string));
+    if (!saved && !allowContinueAfterFailedSave(saveFailed)) {
       inFlight.current = false;
       setSubmitting(false);
       setSaveFailed(true);
@@ -341,8 +351,8 @@ export function RatingReviewClient({
     if (inFlight.current || (low && !note)) return;
     inFlight.current = true;
     setSubmitting(true);
-    setSaveFailed(false);
-    if (!(await submitRating(campaignId, rating, note))) {
+    const saved = Boolean(await submitRating(campaignId, rating, note));
+    if (!saved && !allowContinueAfterFailedSave(saveFailed)) {
       inFlight.current = false;
       setSubmitting(false);
       setSaveFailed(true);
