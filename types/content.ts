@@ -102,6 +102,20 @@ export const RECOMMENDED_DISHES = [
   "Others",
 ] as const;
 
+/** "How do you know about us?" — single choice; Others opens a free-text box. */
+export const DISCOVERY_SOURCES = [
+  "Google Maps",
+  "Rednote",
+  "Dianping",
+  "Instagram",
+  "Facebook",
+  "TikTok",
+  "Douyin",
+  "Friend recommendation",
+  "Walk-in",
+  "Others",
+] as const;
+
 export const RECOMMEND_TO = [
   "Delicious",
   "Flavorful",
@@ -124,6 +138,7 @@ export type CustomerType = (typeof CUSTOMER_TYPES)[number];
 export type VisitFrequency = (typeof VISIT_FREQUENCIES)[number];
 export type EnjoyMost = (typeof ENJOY_MOST)[number];
 export type RecommendedDish = (typeof RECOMMENDED_DISHES)[number];
+export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
 export type RecommendTo = (typeof RECOMMEND_TO)[number];
 export type MealExpenseRange = (typeof MEAL_EXPENSE_RANGES)[number];
 
@@ -140,6 +155,8 @@ export type ProductFeedback = {
   recommendTo: string[];
   recommendToOther: string;
   diningExperienceNote: string;
+  discoverySource: DiscoverySource | "";
+  discoverySourceOther: string;
 };
 
 export const MIN_DINING_EXPERIENCE_NOTE_LENGTH = 10;
@@ -177,6 +194,8 @@ export const emptyProductFeedback: ProductFeedback = {
   recommendTo: [],
   recommendToOther: "",
   diningExperienceNote: "",
+  discoverySource: "",
+  discoverySourceOther: "",
 };
 
 export function withDefaultBranch(feedback: ProductFeedback, _campaignId?: string): ProductFeedback {
@@ -194,6 +213,10 @@ export function withDefaultBranch(feedback: ProductFeedback, _campaignId?: strin
     recommendedDishes: feedback.recommendedDishes.filter((item): item is RecommendedDish =>
       (RECOMMENDED_DISHES as readonly string[]).includes(item),
     ),
+    discoverySource: (DISCOVERY_SOURCES as readonly string[]).includes(feedback.discoverySource ?? "")
+      ? feedback.discoverySource
+      : "",
+    discoverySourceOther: typeof feedback.discoverySourceOther === "string" ? feedback.discoverySourceOther : "",
     recommendTo: Array.isArray(feedback.recommendTo)
       ? feedback.recommendTo.filter((item) => typeof item === "string" && item.trim())
       : [],

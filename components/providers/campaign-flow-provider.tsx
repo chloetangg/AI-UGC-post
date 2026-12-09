@@ -158,13 +158,8 @@ function defaultPersisted(): PersistedFlow {
   };
 }
 
-function isIdentityComplete(productFeedback: ProductFeedback) {
-  return Boolean(productFeedback.customerType && productFeedback.visitFrequency);
-}
-
 function isReviewFormComplete(customer: CustomerInfo, productFeedback: ProductFeedback) {
   return (
-    isIdentityComplete(productFeedback) &&
     isKnownOriginCity(customer.location) &&
     isMealExpenseRangeComplete(productFeedback.mealExpenseRange, productFeedback.totalMealExpense) &&
     isDiningExperienceNoteComplete(productFeedback.diningExperienceNote ?? "")
@@ -341,6 +336,11 @@ export function CampaignFlowProvider({
         customerType: current.productFeedback.customerType,
         visitFrequency: current.productFeedback.visitFrequency,
         mealExpenseThb: current.productFeedback.totalMealExpense,
+        discoverySource: current.productFeedback.discoverySource ?? "",
+        discoverySourceOther:
+          current.productFeedback.discoverySource === "Others"
+            ? current.productFeedback.discoverySourceOther?.trim() ?? ""
+            : "",
         origin,
         diningExperienceNote: current.productFeedback.diningExperienceNote,
       });

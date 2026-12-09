@@ -17,6 +17,8 @@ export type SubmissionUpsert = {
   customerType?: string;
   visitFrequency?: string;
   mealExpenseThb?: number | null;
+  discoverySource?: string;
+  discoverySourceOther?: string;
   origin?: string;
   diningExperienceNote?: string;
 };
@@ -41,6 +43,10 @@ export async function upsertSubmission(input: SubmissionUpsert) {
   if (input.mealExpenseThb !== undefined) {
     set.mealExpenseThb = input.mealExpenseThb;
     set.mealExpenseCurrency = "THB";
+  }
+  if (input.discoverySource !== undefined) {
+    set.discoverySource = input.discoverySource.trim();
+    set.discoverySourceOther = input.discoverySourceOther?.trim() ?? "";
   }
   if (input.origin !== undefined) {
     set.origin = input.origin.trim();

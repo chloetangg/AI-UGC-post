@@ -29,20 +29,19 @@ import {
   isMealExpenseRangeComplete,
 } from "@/lib/meal-expense";
 import {
-  CUSTOMER_TYPES,
+  DISCOVERY_SOURCES,
   ENJOY_MOST,
   ENJOY_MOST_OTHER,
   MEAL_EXPENSE_RANGES,
   RECOMMENDED_DISHES,
-  VISIT_FREQUENCIES,
   emptyProductFeedback,
   isDiningExperienceNoteComplete,
   countDiningExperienceUnits,
   withDefaultBranch,
+  type DiscoverySource,
   type EnjoyMost,
   type MealExpenseRange,
   type RecommendedDish,
-  type VisitFrequency,
 } from "@/types/content";
 
 export function ExperiencePageClient() {
@@ -63,16 +62,11 @@ export function ExperiencePageClient() {
   const [touched, setTouched] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const feedback = withDefaultBranch({ ...emptyProductFeedback, ...productFeedback }, campaignId);
-  const visitFrequency = VISIT_FREQUENCIES.includes(feedback.visitFrequency as VisitFrequency)
-    ? feedback.visitFrequency
-    : "";
-
-  const identityReady = Boolean(feedback.customerType && visitFrequency);
   const originReady = isKnownOriginCity(customer.location);
   const expenseReady = isMealExpenseRangeComplete(feedback.mealExpenseRange, feedback.totalMealExpense);
   const noteReady = isDiningExperienceNoteComplete(feedback.diningExperienceNote);
   const photosReady = photos.length > 0;
-  const ready = identityReady && originReady && expenseReady && noteReady && photosReady;
+  const ready = originReady && expenseReady && noteReady && photosReady;
   const noteCount = countDiningExperienceUnits(feedback.diningExperienceNote);
   const selectedDishes = feedback.recommendedDishes.filter((dish) => dish !== "Others");
   const hasOthersDish = feedback.recommendedDishes.includes("Others");
@@ -168,6 +162,15 @@ export function ExperiencePageClient() {
     });
   }
 
+  /** Single choice: tapping the selected chip clears it; leaving Others clears its text. */
+  function selectDiscoverySource(option: DiscoverySource) {
+    const next = feedback.discoverySource === option ? "" : option;
+    patchFeedback({
+      discoverySource: next,
+      discoverySourceOther: next === "Others" ? feedback.discoverySourceOther : "",
+    });
+  }
+
   function setRecommendedDishOther(value: string) {
     const hasText = value.trim().length > 0;
     const withoutOthers = feedback.recommendedDishes.filter((item) => item !== "Others");
@@ -211,43 +214,6 @@ export function ExperiencePageClient() {
         subtitle={t.campaign.subtitle}
       />
       <div className="space-y-7 pb-28">
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">{t.experience.q3Title}</h2>
-            <p className="text-sm text-muted-foreground">{t.experience.q3Description}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {VISIT_FREQUENCIES.map((option) => (
-              <ChoiceChip
-                key={option}
-                label={t.options.visitFrequencies[option]}
-                selected={visitFrequency === option}
-                onClick={() => patchFeedback({ visitFrequency: option })}
-              />
-            ))}
-          </div>
-        </section>
-
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">{t.experience.q2Title}</h2>
-            <p className="text-sm text-muted-foreground">{t.experience.q2Description}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {CUSTOMER_TYPES.map((option) => (
-              <ChoiceChip
-                key={option}
-                label={t.options.customerTypes[option]}
-                selected={feedback.customerType === option}
-                onClick={() => patchFeedback({ customerType: option })}
-              />
-            ))}
-          </div>
-          {touched && !identityReady ? (
-            <p className="text-sm text-destructive">{t.experience.requiredError}</p>
-          ) : null}
-        </section>
-
         <section className="space-y-3">
           <div>
             <h2 className="text-base font-semibold">{t.experience.q4Title}</h2>
@@ -352,6 +318,27 @@ export function ExperiencePageClient() {
           </p>
           {touched && !noteReady ? (
             <p className="text-sm text-destructive">{t.experience.q7Error}</p>
+          ) : null}
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold">{t.experience.qSourceTitle}</h2>
+          <div className="flex flex-wrap gap-2">
+            {DISCOVERY_SOURCES.map((option) => (
+              <ChoiceChip
+                key={option}
+                label={t.options.discoverySources[option]}
+                selected={feedback.discoverySource === option}
+                onClick={() => selectDiscoverySource(option)}
+              />
+            ))}
+          </div>
+          {feedback.discoverySource === "Others" ? (
+            <Input
+              value={feedback.discoverySourceOther}
+              placeholder={t.experience.qSourceOthersPlaceholder}
+              onChange={(event) => patchFeedback({ discoverySourceOther: event.target.value })}
+            />
           ) : null}
         </section>
 

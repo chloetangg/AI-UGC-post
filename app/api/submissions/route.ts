@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { upsertSubmission, type SavedCustomerInfo } from "@/lib/submissions";
+import { DISCOVERY_SOURCES } from "@/types/content";
 
 function asString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -26,6 +27,17 @@ function parseOptionalString(value: unknown): string | undefined {
   return asString(value);
 }
 
+/** Only a listed source is kept; free text is stored only alongside Others, capped like other short answers. */
+function parseDiscoverySource(value: unknown, other: unknown) {
+  if (value === undefined) return { discoverySource: undefined, discoverySourceOther: undefined };
+  const source = asString(value);
+  const discoverySource = (DISCOVERY_SOURCES as readonly string[]).includes(source) ? source : "";
+  return {
+    discoverySource,
+    discoverySourceOther: discoverySource === "Others" ? asString(other).slice(0, 200) : "",
+  };
+}
+
 function parseMealExpense(value: unknown): number | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
@@ -50,6 +62,7 @@ export async function POST(request: Request) {
       customerType: parseOptionalString(body.customerType),
       visitFrequency: parseOptionalString(body.visitFrequency),
       mealExpenseThb: parseMealExpense(body.mealExpenseThb),
+      ...parseDiscoverySource(body.discoverySource, body.discoverySourceOther),
       origin: parseOptionalString(body.origin) || customer?.location,
       diningExperienceNote: parseOptionalString(body.diningExperienceNote),
     });
