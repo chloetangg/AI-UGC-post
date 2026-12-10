@@ -80,7 +80,7 @@ function resetRatingFlow(campaignId: string) {
  * unique index drops repeats. Saved stars changed afterwards (Back, then another star) start a new round,
  * otherwise a later 1–2 star review and its feedback would be skipped as "already sent".
  */
-async function submitRating(campaignId: string, rating: number, note: string) {
+async function submitRating(campaignId: string, rating: number, note: string, openForm = false) {
   const submitted = readStorage(submittedKey(campaignId));
   let reviewId = ensureReviewId(campaignId);
   if (submitted && submitted !== `${reviewId}:${rating}`) {
@@ -88,16 +88,24 @@ async function submitRating(campaignId: string, rating: number, note: string) {
     reviewId = ensureReviewId(campaignId);
   }
   const marker = `${reviewId}:${rating}`;
+  let formOpened = false;
   if (submitted !== marker) {
     const saved = await sendFunnelEvent({
       eventType: "rating_submitted",
-      metadata: { rating: String(rating), campaignId, reviewId, ...(note ? { feedback: note } : {}) },
+      metadata: {
+        rating: String(rating),
+        campaignId,
+        reviewId,
+        ...(note ? { feedback: note } : {}),
+        ...(openForm ? { openForm: "1" } : {}),
+      },
     });
     if (!saved) return null;
     writeStorage(submittedKey(campaignId), marker);
+    formOpened = openForm;
   }
   writeStorage(storageKey(campaignId), String(rating));
-  return reviewId;
+  return { reviewId, formOpened };
 }
 
 /** 3–5 stars only, once per round: the server keys it by reviewId and refuses it without a positive rating. */
@@ -214,6 +222,7 @@ export function RatingPageClient({
   }
 
   function selectRating(next: number) {
+    if (!isLowRating(next)) router.prefetch(campaignPath(campaignId, "experience"));
     setRating(next);
     setSaveFailed(false);
     stepOneRatings.set(campaignId, next);
@@ -232,8 +241,10 @@ export function RatingPageClient({
     }
     inFlight.current = true;
     setSubmitting(true);
-    const reviewId = await submitRating(campaignId, rating, "");
-    const saved = Boolean(reviewId) && (await submitFormStart(campaignId, reviewId as string));
+    // One request saves the rating and the form start; only a rating saved earlier sends form_submit alone.
+    const result = await submitRating(campaignId, rating, "", true);
+    const saved =
+      result != null && (result.formOpened || (await submitFormStart(campaignId, result.reviewId)));
     if (!saved && !allowContinueAfterFailedSave(saveFailed)) {
       inFlight.current = false;
       setSubmitting(false);

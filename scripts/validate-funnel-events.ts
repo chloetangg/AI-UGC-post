@@ -544,6 +544,26 @@ async function runChild() {
   );
   check("12. the new rounds also stayed in this store's database", [...mongo.stores.keys()].join() === store.dbName, [...mongo.stores.keys()]);
 
+  // 5b. (runs last so the earlier exact counts stay as they were) Continue sends one request: a 3–5 star rating with openForm also writes form_submit; 1–2 stars never do.
+  const reviewCombined = "aaaaaaaa-0000-4000-8000-000000000005";
+  const combined = await post("rating_submitted", { campaignId, reviewId: reviewCombined, rating: "5", openForm: "1" });
+  check(
+    "5b. one request saves the rating and the form start",
+    combined.status === 200 && combined.body.ok === true &&
+      ofType("rating_submitted", reviewCombined).length === 1 && ofType("form_submit", reviewCombined).length === 1 &&
+      valueAt(ofType("rating_submitted", reviewCombined)[0], "metadata.openForm") === undefined,
+    combined,
+  );
+  const combinedAgain = await post("rating_submitted", { campaignId, reviewId: reviewCombined, rating: "5", openForm: "1" });
+  check(
+    "5b. sending it again adds nothing",
+    combinedAgain.body.ok === true && ofType("rating_submitted", reviewCombined).length === 1 && ofType("form_submit", reviewCombined).length === 1,
+    combinedAgain,
+  );
+  const reviewLowCombined = "aaaaaaaa-0000-4000-8000-000000000006";
+  await post("rating_submitted", { campaignId, reviewId: reviewLowCombined, rating: "2", feedback: "Too salty", openForm: "1" });
+  check("5b. openForm on 1–2 stars writes no form_submit", ofType("form_submit", reviewLowCombined).length === 0);
+
   process.stdout.write(`\n${RESULT_PREFIX}${JSON.stringify({ deployment, checks })}\n`);
 }
 

@@ -148,7 +148,7 @@ async function main() {
   );
   assert.match(
     continueFn,
-    /inFlight\.current = true;[\s\S]*const reviewId = await submitRating\(campaignId, rating, ""\);\s*const saved = Boolean\(reviewId\) && \(await submitFormStart\(campaignId, reviewId as string\)\);\s*if \(!saved && !allowContinueAfterFailedSave\(saveFailed\)\) \{[\s\S]*?setSaveFailed\(true\);\s*return;\s*\}\s*markEntryRatingPassed\(campaignId\);\s*router\.push\(campaignPath\(campaignId, "experience"\)\);/,
+    /inFlight\.current = true;[\s\S]*const result = await submitRating\(campaignId, rating, "", true\);\s*const saved =\s*result != null && \(result\.formOpened \|\| \(await submitFormStart\(campaignId, result\.reviewId\)\)\);\s*if \(!saved && !allowContinueAfterFailedSave\(saveFailed\)\) \{[\s\S]*?setSaveFailed\(true\);\s*return;\s*\}\s*markEntryRatingPassed\(campaignId\);\s*router\.push\(campaignPath\(campaignId, "experience"\)\);/,
     "3–5 stars wait for the rating and form_submit saves; a first failure stays on the page, a second one continues",
   );
   const allowFn = fnBody(client, "allowContinueAfterFailedSave");

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "mongodb";
+import { after } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { persistAnalyticsEvent } from "@/lib/analytics/persist";
 import {
@@ -87,12 +88,20 @@ export async function recordAnalyticsEvent(input: RecordAnalyticsInput) {
     };
     const db = await getDb();
     await db.collection(ANALYTICS_COLLECTION).insertOne(document);
-    await persistAnalyticsEvent({
-      brandId: document.brandId,
-      eventType: document.eventType,
-      timestamp,
-      document,
-    });
+    // The event row above is the record; the daily counter and monthly archive are bookkeeping, so they run
+    // after the response and the customer does not wait for them. Outside a request, they run inline.
+    const persist = () =>
+      persistAnalyticsEvent({
+        brandId: document.brandId,
+        eventType: document.eventType,
+        timestamp,
+        document,
+      });
+    try {
+      after(persist);
+    } catch {
+      await persist();
+    }
     return { recorded: true, duplicate: false };
   } catch (error) {
     if (isDuplicateKey(error)) return { recorded: false, duplicate: true };

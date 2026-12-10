@@ -114,32 +114,22 @@ export async function recordFunnelEvent(
     const low = rating <= 2;
     const checked = low ? lowRatingFeedback(metadata.feedback) : null;
     if (checked && "error" in checked) return reject(checked.error);
-    return write("rating_submitted", ratingSubmittedEventId(reviewId), session, {
+    const rated = await write("rating_submitted", ratingSubmittedEventId(reviewId), session, {
       ...base,
       reviewId,
       rating: String(rating),
       band: low ? "rating_low" : "rating_positive",
       ...(checked ? { feedback: checked.feedback } : {}),
     });
+    // 3–5 stars on Continue also opens the form: one request instead of two in a row. A new row was just
+    // written as positive, so the lookup is skipped; a duplicate falls back to the usual check.
+    if (!rated.ok || low || field(metadata, "openForm") !== "1") return rated;
+    return recordFormStart(reviewId, session, base, !rated.duplicate);
   }
 
   if (eventType === "form_submit") {
     if (!reviewId) return reject("Missing reviewId.");
-    try {
-      if (!(await positiveRatingRecorded(reviewId))) {
-        return reject("form_submit needs a recorded 3–5 star rating for this review.", 409);
-      }
-    } catch (error) {
-      console.error("[analytics] form_submit rating lookup failed");
-      const detail = error instanceof Error ? error.message : "";
-      if (detail) console.error("[analytics]", detail);
-      return { ok: false, status: 503, error: "Could not save. Please try again." };
-    }
-    return write("form_submit", formSubmitEventId(reviewId), session, {
-      ...base,
-      reviewId,
-      source: FORM_SUBMIT_SOURCE,
-    });
+    return recordFormStart(reviewId, session, base, false);
   }
 
   const actionId = funnelId(metadata.actionId);
@@ -155,5 +145,30 @@ export async function recordFunnelEvent(
     actionId,
     actionType,
     ...(previousGenerationId ? { previousGenerationId } : {}),
+  });
+}
+
+async function recordFormStart(
+  reviewId: string,
+  session: FunnelSession,
+  base: { campaignId: string; branchId: string },
+  positiveJustRecorded: boolean,
+): Promise<FunnelResult> {
+  if (!positiveJustRecorded) {
+    try {
+      if (!(await positiveRatingRecorded(reviewId))) {
+        return reject("form_submit needs a recorded 3–5 star rating for this review.", 409);
+      }
+    } catch (error) {
+      console.error("[analytics] form_submit rating lookup failed");
+      const detail = error instanceof Error ? error.message : "";
+      if (detail) console.error("[analytics]", detail);
+      return { ok: false, status: 503, error: "Could not save. Please try again." };
+    }
+  }
+  return write("form_submit", formSubmitEventId(reviewId), session, {
+    ...base,
+    reviewId,
+    source: FORM_SUBMIT_SOURCE,
   });
 }
