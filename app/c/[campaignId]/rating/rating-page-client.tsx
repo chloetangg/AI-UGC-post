@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Star } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { PageTitle } from "@/components/campaign/PageTitle";
@@ -182,6 +182,11 @@ export function RatingPageClient({
   const [saveFailed, setSaveFailed] = useState(false);
   const inFlight = useRef(false);
 
+  // The form is the next page for 3–5 stars: fetch all of it now, so Continue only waits for the save.
+  useEffect(() => {
+    router.prefetch(campaignPath(campaignId, "experience"), { kind: "full" } as Parameters<typeof router.prefetch>[1]);
+  }, [campaignId, router]);
+
   useLayoutEffect(() => {
     if (!newRound) return;
     resetRatingFlow(campaignId);
@@ -222,7 +227,6 @@ export function RatingPageClient({
   }
 
   function selectRating(next: number) {
-    if (!isLowRating(next)) router.prefetch(campaignPath(campaignId, "experience"));
     setRating(next);
     setSaveFailed(false);
     stepOneRatings.set(campaignId, next);
