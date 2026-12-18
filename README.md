@@ -137,14 +137,26 @@ Vercel 上是两个项目。数据库变量按环境分开配：Production 和 D
 
 测试站有 Vercel 登录保护。给测试人员的链接后面加 `?x-vercel-protection-bypass=<key>&x-vercel-set-bypass-cookie=true`，打开后不用登录。key 是各项目里备注为「Share link for outside testers」的 Protection Bypass for Automation，不写进 Git，要的话找项目负责人拿。要收回测试权限，就在 Vercel 里删掉或重新生成这个 key。拿到链接的人都能用掉 ModelArk 额度。
 
-**上线：** 在测试站确认没问题后，把 `main` 上那个 commit 快进到该店的 `live/` 分支，例如：
+**上线：** 在测试站确认没问题后，用一条命令把 `main` 的最新 commit 发布到一家或几家店。它会推送 `live/` 分支、等 Vercel 构建完成，出错就立刻停下（最多等 6 分钟）：
+
+```bash
+npm run release -- centralworld siam-center
+```
+
+- 店名：`centralworld`、`siam-center`、`terminal-21`、`one-bangkok`。
+- 指定某个 commit：`npm run release -- terminal-21 --sha <commit>`（必须已经在 `main` 上）。
+- 只看每家店现在跑的版本：`npm run release -- --status`。
+- 脚本会拒绝把 `live/` 分支往回退或改到别的分支上。
+- 需要 Vercel CLI，装一次即可（不用管理员权限，不会被系统清掉）：`npm install --prefix ~/.local/vercel-cli vercel@latest`，再用 `~/.local/vercel-cli/node_modules/.bin/vercel login` 登录。
+
+手动做法（效果一样）：
 
 ```bash
 git push origin <commit>:refs/heads/live/baan-ying-centralworld
 ```
 
 - `live/` 分支只能快进到 `main` 上已有的 commit，**不要直接在 `live/` 分支上提交**，也不要 force push。
-- 一次只上线一家店；另一家保持原样，直到单独上线。
+- 每家店单独决定什么时候上线；没点名的店保持原样。
 - 推送后 Vercel 自动构建正式站，约 1–2 分钟生效。不要在 Vercel 里点「Promote to Production」。
 
 **数据库（MongoDB Atlas Cluster0，每家店三个库）：**

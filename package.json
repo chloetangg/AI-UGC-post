@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "release": "node scripts/release.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
