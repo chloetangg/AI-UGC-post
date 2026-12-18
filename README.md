@@ -935,6 +935,7 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 | 名称 | centralwOrld | Siam Center | terminal 21 | one bangkok |
 | --- | --- | --- | --- | --- |
 | 商场英文 | `Centralworld` 或 `centralworld` | 只写 `Siam Center` | 只写 `terminal 21`（全小写） | 只写 `one bangkok`（全小写） |
+| 页面上显示的店名 | centralwOrld | Siam Center | `Terminal 21`（只有帖子里写小写） | `One Bangkok`（只有帖子里写小写） |
 | 商场中文 | 尚泰世界购物中心 | 暹罗中心 | 没有，中文帖子也写英文 | 没有，中文帖子也写英文 |
 | 餐厅英文 | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` |
 | 大众点评店铺 | `k9fdoJpGAdqK1XGc` | `Ga6sQ4S2uv7WJC6i` | `k5AHKRE4WmS0d7VE` | `l4ly8uXRqLThvUsu` |

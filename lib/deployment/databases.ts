@@ -19,12 +19,12 @@ export const DASHBOARD_BRANCHES = [
   },
   {
     id: "baan-ying-terminal-21",
-    name: "terminal 21",
+    name: "Terminal 21",
     dbName: "baan-ying-terminal-21",
   },
   {
     id: "baan-ying-one-bangkok",
-    name: "one bangkok",
+    name: "One Bangkok",
     dbName: "baan-ying-one-bangkok",
   },
 ] as const;
