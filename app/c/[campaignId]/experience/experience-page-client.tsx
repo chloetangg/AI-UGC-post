@@ -10,18 +10,12 @@ import { OriginCityField } from "@/components/customer/OriginCityField";
 import { useCampaignFlow } from "@/components/providers/campaign-flow-provider";
 import { Input } from "@/components/ui/input";
 import { ExperienceNoteField } from "@/components/experience/ExperienceNoteField";
-import { ReasonMultiSelect } from "@/components/experience/ReasonMultiSelect";
 import { PhotoUploader } from "@/components/upload/PhotoUploader";
 import { campaignPath } from "@/lib/flow";
-import { interpolate, recommendationReasonLabel } from "@/lib/i18n";
+import { interpolate } from "@/lib/i18n";
 import { useT } from "@/components/providers/language-provider";
 import { isKnownOriginCity } from "@/lib/world-cities";
-import {
-  midpointForMealExpenseRange,
-  pruneRecommendationReasons,
-  reasonsForDish,
-  RECOMMENDATION_REASON_OTHER,
-} from "@/lib/recommendation-reasons";
+import { midpointForMealExpenseRange, pickRecommendationReasons } from "@/lib/recommendation-reasons";
 import {
   amountFromCents,
   centsFromCurrencyInput,
@@ -68,24 +62,15 @@ export function ExperiencePageClient() {
   const photosReady = photos.length > 0;
   const ready = originReady && expenseReady && noteReady && photosReady;
   const noteCount = countDiningExperienceUnits(feedback.diningExperienceNote);
-  const selectedDishes = feedback.recommendedDishes.filter((dish) => dish !== "Others");
   const hasOthersDish = feedback.recommendedDishes.includes("Others");
-  const hasReasonOther = feedback.recommendTo.includes(RECOMMENDATION_REASON_OTHER);
-  const showReasonOther = selectedDishes.length > 0;
-  const reasonGroups = selectedDishes.map((dish) => ({
-    id: dish,
-    label: t.options.recommendedDishes[dish],
-    options: reasonsForDish(dish).map((reason) => ({
-      value: reason,
-      label: t.options.recommendTo[reason],
-    })),
-  }));
 
   function continueNext() {
     setTouched(true);
     if (!ready || leaving) return;
     setLeaving(true);
-    setProductFeedback(withDefaultBranch(feedback, campaignId));
+    // "Why do you recommend it?" is no longer asked: each recommended dish gets one of its reasons at random.
+    const recommendTo = pickRecommendationReasons(feedback.recommendedDishes);
+    setProductFeedback(withDefaultBranch({ ...feedback, recommendTo, recommendToOther: "" }, campaignId));
     void saveFeelExpense();
     startGenerateAction("initial");
     startTransition(() => {
@@ -123,43 +108,22 @@ export function ExperiencePageClient() {
     });
   }
 
-  function keepRecommendToOther(recommendTo: string[], recommendedDishes: RecommendedDish[] = feedback.recommendedDishes) {
-    return recommendTo.includes(RECOMMENDATION_REASON_OTHER) || recommendedDishes.includes("Others")
-      ? feedback.recommendToOther
-      : "";
-  }
-
-  function patchRecommendTo(recommendTo: string[]) {
-    patchFeedback({
-      recommendTo,
-      recommendToOther: keepRecommendToOther(recommendTo),
-    });
-  }
-
   function toggleRecommendedDish(option: RecommendedDish) {
     if (option === "Others") {
       const selecting = !feedback.recommendedDishes.includes("Others");
       const recommendedDishes: RecommendedDish[] = selecting
         ? [...feedback.recommendedDishes, "Others"]
         : feedback.recommendedDishes.filter((item) => item !== "Others");
-      const recommendTo = pruneRecommendationReasons(feedback.recommendTo, recommendedDishes);
       patchFeedback({
         recommendedDishes,
         recommendedDishOther: selecting ? feedback.recommendedDishOther : "",
-        recommendTo,
-        recommendToOther: keepRecommendToOther(recommendTo, recommendedDishes),
       });
       return;
     }
     const recommendedDishes: RecommendedDish[] = feedback.recommendedDishes.includes(option)
       ? feedback.recommendedDishes.filter((item) => item !== option)
       : [...feedback.recommendedDishes, option];
-    const recommendTo = pruneRecommendationReasons(feedback.recommendTo, recommendedDishes);
-    patchFeedback({
-      recommendedDishes,
-      recommendTo,
-      recommendToOther: keepRecommendToOther(recommendTo, recommendedDishes),
-    });
+    patchFeedback({ recommendedDishes });
   }
 
   /** Single choice: tapping the selected chip clears it; leaving Others clears its text. */
@@ -175,13 +139,7 @@ export function ExperiencePageClient() {
     const hasText = value.trim().length > 0;
     const withoutOthers = feedback.recommendedDishes.filter((item) => item !== "Others");
     const recommendedDishes: RecommendedDish[] = hasText ? [...withoutOthers, "Others"] : withoutOthers;
-    const recommendTo = pruneRecommendationReasons(feedback.recommendTo, recommendedDishes);
-    patchFeedback({
-      recommendedDishes,
-      recommendedDishOther: value,
-      recommendTo,
-      recommendToOther: keepRecommendToOther(recommendTo, recommendedDishes),
-    });
+    patchFeedback({ recommendedDishes, recommendedDishOther: value });
   }
 
   function selectExpenseRange(range: MealExpenseRange) {
@@ -258,49 +216,6 @@ export function ExperiencePageClient() {
               value={feedback.recommendedDishOther}
               placeholder={t.experience.q5OthersPlaceholder}
               onChange={(event) => setRecommendedDishOther(event.target.value)}
-            />
-          ) : null}
-        </section>
-
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">{t.experience.q6Title}</h2>
-            <p className="text-sm text-muted-foreground">{t.experience.q6Description}</p>
-          </div>
-          <ReasonMultiSelect
-            groups={reasonGroups}
-            selected={feedback.recommendTo}
-            placeholder={t.experience.q6Placeholder}
-            emptyLabel={t.experience.q6Empty}
-            otherOption={
-              showReasonOther
-                ? {
-                    value: RECOMMENDATION_REASON_OTHER,
-                    label: t.options.recommendTo[RECOMMENDATION_REASON_OTHER],
-                  }
-                : undefined
-            }
-            onChange={patchRecommendTo}
-          />
-          {feedback.recommendTo.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {feedback.recommendTo.map((reason) => (
-                <ChoiceChip
-                  key={reason}
-                  label={recommendationReasonLabel(t, reason)}
-                  selected
-                  onClick={() =>
-                    patchRecommendTo(feedback.recommendTo.filter((item) => item !== reason))
-                  }
-                />
-              ))}
-            </div>
-          ) : null}
-          {hasReasonOther || hasOthersDish ? (
-            <Input
-              value={feedback.recommendToOther}
-              placeholder={t.experience.q6CustomPlaceholder}
-              onChange={(event) => patchFeedback({ recommendToOther: event.target.value })}
             />
           ) : null}
         </section>

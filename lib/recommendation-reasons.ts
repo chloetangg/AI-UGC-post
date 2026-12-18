@@ -35,6 +35,17 @@ export function reasonsForDish(dish: RecommendedDish) {
   return DISH_RECOMMENDATION_REASONS[dish];
 }
 
+/**
+ * The form no longer asks "Why do you recommend it?". Each recommended dish gets one of its three
+ * reasons at random, used as if the diner had picked it. Answers saved before the change are kept.
+ */
+export function pickRecommendationReasons(dishes: RecommendedDish[], random: () => number = Math.random) {
+  return dishes.flatMap((dish) => {
+    const options = reasonsForDish(dish);
+    return options.length ? [options[Math.floor(random() * options.length)] ?? options[0]] : [];
+  });
+}
+
 export function allowedRecommendationReasons(dishes: RecommendedDish[]) {
   const allowed = new Set<string>();
   for (const dish of dishes) {
