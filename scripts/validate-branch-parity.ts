@@ -15,6 +15,8 @@ type Place = {
   branch: string;
   mall: string;
   mallZh: string;
+  /** The exact location line this store writes, e.g. 尚泰世界购物中心（centralwOrld）3楼 or terminal 21 5楼. */
+  officialLine: string;
   floor: string;
   floorEn: string;
   hours: string;
@@ -23,9 +25,21 @@ type Place = {
   foreign: RegExp;
 };
 
+// "canonical" is the capitalised spelling and "lowercase" the all-lowercase one, for every store. terminal 21 and
+// one bangkok are officially lowercase, so their capitalised form is what a customer may type instead.
 const SPELLINGS: Record<Spelling, Record<string, string>> = {
-  canonical: { "baan-ying-centralworld": "centralwOrld", "baan-ying-siam-center": "Siam Center" },
-  lowercase: { "baan-ying-centralworld": "centralworld", "baan-ying-siam-center": "siam center" },
+  canonical: {
+    "baan-ying-centralworld": "centralwOrld",
+    "baan-ying-siam-center": "Siam Center",
+    "baan-ying-terminal-21": "Terminal 21",
+    "baan-ying-one-bangkok": "One Bangkok",
+  },
+  lowercase: {
+    "baan-ying-centralworld": "centralworld",
+    "baan-ying-siam-center": "siam center",
+    "baan-ying-terminal-21": "terminal 21",
+    "baan-ying-one-bangkok": "one bangkok",
+  },
 };
 
 const PLACES: Record<string, Omit<Place, "mall">> = {
@@ -33,23 +47,50 @@ const PLACES: Record<string, Omit<Place, "mall">> = {
     deployment: "baan-ying-centralworld",
     branch: "Baan Ying (centralwOrld, 3rd Floor)",
     mallZh: "尚泰世界购物中心",
+    officialLine: "尚泰世界购物中心（centralwOrld）3楼",
     floor: "3楼",
     floorEn: "3rd Floor",
     hours: "10:00–22:00",
     mallPattern: /central\s*world/gi,
-    foreign: /siam\s*center|暹罗中心|10:30–21:00|(?<![0-9０-９])2楼/i,
+    foreign: /siam\s*center|暹罗中心|terminal\s*21|one\s*bangkok|10:30–21:00|(?<![0-9０-９])[25]楼/i,
   },
   "baan-ying-siam-center": {
     deployment: "baan-ying-siam-center",
     branch: "Baan Ying (Siam Center, 2nd Floor)",
     mallZh: "暹罗中心",
+    officialLine: "暹罗中心（Siam Center）2楼",
     floor: "2楼",
     floorEn: "2nd Floor",
     hours: "10:30–21:00",
     mallPattern: /siam\s*center/gi,
-    foreign: /central\s*world|尚泰世界|10:00–22:00|(?<![0-9０-９])3楼/i,
+    foreign: /central\s*world|尚泰世界|terminal\s*21|one\s*bangkok|10:00–22:00|10:30–21:30|(?<![0-9０-９])[35]楼/i,
+  },
+  // No Chinese mall name: the English name stands in for it everywhere.
+  "baan-ying-terminal-21": {
+    deployment: "baan-ying-terminal-21",
+    branch: "Baan Ying (terminal 21, 5th Floor)",
+    mallZh: "terminal 21",
+    officialLine: "terminal 21 5楼",
+    floor: "5楼",
+    floorEn: "5th Floor",
+    hours: "10:00–22:00",
+    mallPattern: /terminal\s*21/gi,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23]楼/i,
+  },
+  "baan-ying-one-bangkok": {
+    deployment: "baan-ying-one-bangkok",
+    branch: "Baan Ying (one bangkok, 3rd Floor)",
+    mallZh: "one bangkok",
+    officialLine: "one bangkok 3楼",
+    floor: "3楼",
+    floorEn: "3rd Floor",
+    hours: "周一至周六 10:30–21:30｜周日 10:30–21:00",
+    mallPattern: /one\s*bangkok/gi,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25]楼/i,
   },
 };
+
+const OTHER_STORES = ["baan-ying-siam-center", "baan-ying-terminal-21", "baan-ying-one-bangkok"] as const;
 
 function place(deployment: string, spelling: Spelling): Place {
   return { ...PLACES[deployment], mall: SPELLINGS[spelling][deployment] };
@@ -58,6 +99,8 @@ function place(deployment: string, spelling: Spelling): Place {
 type Case = {
   id: string;
   placement: "inline" | "standalone";
+  /** The customer writes the mall's Chinese name. Skipped for malls that have none. */
+  needsChineseName?: boolean;
   format?: "A" | "B" | "C" | "D" | "E";
   /** Dishes the model invented. They must not survive post-processing on either branch. */
   invented?: RegExp;
@@ -198,6 +241,7 @@ const CASES: Case[] = [
   {
     id: "chinese-mall-name-in-note",
     placement: "inline",
+    needsChineseName: true,
     input: (p) => ({
       note: `在${p.mallZh}逛街，顺便来吃，咖喱蟹肉很下饭`,
       dishes: ["Crab Meat Curry"],
@@ -284,6 +328,13 @@ const OUTPUT_FIELDS = [
 function canon(text: string, p: Place) {
   return (
     text
+      // Stores without a Chinese mall name get a different rule line; it is the one intended prompt difference.
+      .replace(
+        /- (?:The only approved Chinese name for this mall is [^.]*|Use this branch's official mall name\. Do not invent a Chinese mall name)\. Never/g,
+        "- <CHINESE_NAME_RULE>. Never",
+      )
+      .split(p.officialLine)
+      .join("<OFFICIAL_LINE>")
       .replace(new RegExp(p.mallPattern.source, "gi"), "<MALL>")
       .split(p.mallZh)
       .join("<MALL_ZH>")
@@ -294,6 +345,8 @@ function canon(text: string, p: Place) {
       .join("<HOURS>")
       // The marker is the first 8 characters of the note, so it ends at a different word when the mall name is longer.
       .replace(/customer-words: [^;\n]*/g, "customer-words: <WORDS>")
+      .split("<MALL_ZH>（<MALL>）<FLOOR>")
+      .join("<OFFICIAL_LINE>")
   );
 }
 
@@ -446,7 +499,7 @@ function runDeployment(deployment: string, spelling: Spelling): CaseResult[] {
   return JSON.parse(line.slice("PARITY_RESULT ".length)) as CaseResult[];
 }
 
-function lineDiff(a: string, b: string, cw: Place, siam: Place) {
+function lineDiff(a: string, b: string, cw: Place, siam: Place, tag = "siam") {
   const left = a.split("\n");
   const right = b.split("\n");
   const same = (x: string, y: string) => x === y || canon(x, cw) === canon(y, siam);
@@ -464,7 +517,7 @@ function lineDiff(a: string, b: string, cw: Place, siam: Place) {
       i += 1;
       j += 1;
     } else if (j < right.length && (i === left.length || table[i][j + 1] >= table[i + 1][j])) {
-      out.push(`    siam+ ${right[j].slice(0, 200)}`);
+      out.push(`    ${tag}+ ${right[j].slice(0, 200)}`);
       j += 1;
     } else {
       out.push(`    cw+   ${left[i].slice(0, 200)}`);
@@ -486,47 +539,62 @@ function postText(body: Record<string, unknown>) {
 
 function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
   const cwPlace = place("baan-ying-centralworld", spelling);
-  const siamPlace = place("baan-ying-siam-center", spelling);
   const cw = runDeployment(cwPlace.deployment, spelling);
-  const siam = runDeployment(siamPlace.deployment, spelling);
-  dump[spelling] = { cw, siam };
   const failures: string[] = [];
   const fail = (id: string, message: string) => failures.push(`[${spelling}] ${id}: ${message}`);
+  const runsByStore: Record<string, CaseResult[]> = { cw };
+  let runs = cw.length;
 
-  if (cw.length !== siam.length) fail("run", `case count cw=${cw.length} siam=${siam.length}`);
-  for (let i = 0; i < Math.min(cw.length, siam.length); i += 1) {
-    const a = cw[i];
-    const b = siam[i];
-    const testCase = CASES[i % CASES.length];
-    for (const [name, result, own] of [
-      ["cw", a, cwPlace],
-      ["siam", b, siamPlace],
-    ] as const) {
-      if (result.status !== 200) fail(a.id, `${name} status ${result.status} ${JSON.stringify(result.body.error ?? "")}`);
-      if (result.otherFetches.length) fail(a.id, `${name} called ${result.otherFetches.join(", ")}`);
-      if (result.modelArkCalls.length === 0) fail(a.id, `${name} made no ModelArk call`);
-      const text = postText(result.body);
-      const leaked = text.match(own.foreign);
-      if (leaked) fail(a.id, `${name} output names the other branch: ${leaked[0]}`);
-      if (testCase.invented && testCase.invented.test(text)) fail(a.id, `${name} kept an invented dish`);
-    }
-    const labels = (r: CaseResult) => r.modelArkCalls.map((call) => call.label).join(",");
-    if (labels(a) !== labels(b)) fail(a.id, `ModelArk calls cw=[${labels(a)}] siam=[${labels(b)}]`);
-    for (const [index, call] of a.modelArkCalls.entries()) {
-      const other = b.modelArkCalls[index];
-      if (!other) continue;
-      const sys = lineDiff(call.system, other.system, cwPlace, siamPlace);
-      const usr = lineDiff(call.user, other.user, cwPlace, siamPlace);
-      if (sys.length) fail(a.id, `[${call.label}] system prompt differs:\n${sys.join("\n")}`);
-      if (usr.length) fail(a.id, `[${call.label}] user prompt differs:\n${usr.join("\n")}`);
-    }
-    for (const field of OUTPUT_FIELDS) {
-      const left = canon(JSON.stringify(a.body[field] ?? null), cwPlace);
-      const right = canon(JSON.stringify(b.body[field] ?? null), siamPlace);
-      if (left !== right) fail(a.id, `${field} differs\n    cw:   ${left}\n    siam: ${right}`);
+  // Every store is compared with centralwOrld: same prompts and same post apart from its own mall facts.
+  for (const otherId of OTHER_STORES) {
+    const otherPlace = place(otherId, spelling);
+    const other = runDeployment(otherId, spelling);
+    runsByStore[otherId] = other;
+    runs += other.length;
+    const tag = otherId.replace("baan-ying-", "");
+    if (cw.length !== other.length) fail("run", `case count cw=${cw.length} ${tag}=${other.length}`);
+    for (let i = 0; i < Math.min(cw.length, other.length); i += 1) {
+      const a = cw[i];
+      const b = other[i];
+      const testCase = CASES[i % CASES.length];
+      if (testCase.needsChineseName && otherPlace.mallZh === otherPlace.mall.toLowerCase()) continue;
+      for (const [name, result, own] of [
+        ["cw", a, cwPlace],
+        [tag, b, otherPlace],
+      ] as const) {
+        if (result.status !== 200) fail(a.id, `${name} status ${result.status} ${JSON.stringify(result.body.error ?? "")}`);
+        if (result.otherFetches.length) fail(a.id, `${name} called ${result.otherFetches.join(", ")}`);
+        if (result.modelArkCalls.length === 0) fail(a.id, `${name} made no ModelArk call`);
+        const text = postText(result.body);
+        const leaked = text.match(own.foreign);
+        if (leaked) fail(a.id, `${name} output names another branch: ${leaked[0]}`);
+        if (testCase.invented && testCase.invented.test(text)) fail(a.id, `${name} kept an invented dish`);
+      }
+      const labels = (r: CaseResult) => r.modelArkCalls.map((call) => call.label).join(",");
+      if (labels(a) !== labels(b)) fail(a.id, `ModelArk calls cw=[${labels(a)}] ${tag}=[${labels(b)}]`);
+      for (const [index, call] of a.modelArkCalls.entries()) {
+        const otherCall = b.modelArkCalls[index];
+        if (!otherCall) continue;
+        const sys = lineDiff(call.system, otherCall.system, cwPlace, otherPlace, tag);
+        const usr = lineDiff(call.user, otherCall.user, cwPlace, otherPlace, tag);
+        if (sys.length) fail(a.id, `[${call.label}] ${tag} system prompt differs:\n${sys.join("\n")}`);
+        if (usr.length) fail(a.id, `[${call.label}] ${tag} user prompt differs:\n${usr.join("\n")}`);
+      }
+      for (const field of OUTPUT_FIELDS) {
+        // Title order and the optional 🇹🇭 are picked from a sum of the titles' characters, so a longer or
+        // shorter mall name picks differently. The titles themselves must still match.
+        const value = (body: Record<string, unknown>) =>
+          field === "titles"
+            ? ((body.titles as string[] | undefined) ?? []).map((title) => title.replace(/^🇹🇭/, "")).sort()
+            : body[field];
+        const left = canon(JSON.stringify(value(a.body) ?? null), cwPlace);
+        const right = canon(JSON.stringify(value(b.body) ?? null), otherPlace);
+        if (left !== right) fail(a.id, `${tag} ${field} differs\n    cw:   ${left}\n    ${tag}: ${right}`);
+      }
     }
   }
-  return { failures, runs: cw.length + siam.length };
+  dump[spelling] = runsByStore;
+  return { failures, runs };
 }
 
 function runParent() {
@@ -545,7 +613,7 @@ function runParent() {
     process.exit(1);
   }
   console.log(
-    `branch parity: ok — ${runs} generations (${CASES.length} cases × ${SEEDS.length} seeds × 2 spellings × 2 branches), same prompts, same post-processing, ModelArk only`,
+    `branch parity: ok — ${runs} generations (${CASES.length} cases × ${SEEDS.length} seeds × 2 spellings × 4 branches), same prompts, same post-processing, ModelArk only`,
   );
 }
 

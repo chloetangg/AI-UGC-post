@@ -20,6 +20,8 @@
 | --- | --- | --- |
 | centralwOrld | [https://seedai-baanying.vercel.app](https://seedai-baanying.vercel.app) | `/c/baan-ying-centralworld/rating` |
 | Siam Center | [https://baan-ying-siam-center.vercel.app](https://baan-ying-siam-center.vercel.app) | `/c/baan-ying-siam-center/rating` |
+| terminal 21 | `https://baan-ying-terminal-21.vercel.app`（准备中，尚未上线） | `/c/baan-ying-terminal-21/rating` |
+| one bangkok | `https://baan-ying-one-bangkok.vercel.app`（准备中，尚未上线） | `/c/baan-ying-one-bangkok/rating` |
 
 [https://aiugcpost.vercel.app](https://aiugcpost.vercel.app) 会跳到 centralwOrld 那个地址。部署：Vercel（Hobby，团队 `chloe-20b3`），每家店一个项目、各一份环境变量：centralwOrld 是 `baan-ying-centralworld`（原名 `ai_ugc_post`），Siam Center 是 `baan-ying-siam-center`。两家店共用 `main` 上同一套代码，但各自上线：正式站只从自己的 `live/<店>` 分支发布，测试站永远是 `main` 的最新版本。完整流程见 2.2。
 
@@ -121,6 +123,8 @@ Vercel 上是两个项目。数据库变量按环境分开配：Production 和 D
 | `main` | 唯一的开发分支，两家店共用同一套代码和 AI 写法 | 日常提交、推送都在这里 |
 | `live/baan-ying-centralworld` | centralwOrld 正式站的发布分支 | 只在「上线 centralwOrld」时动 |
 | `live/baan-ying-siam-center` | Siam Center 正式站的发布分支 | 只在「上线 Siam Center」时动 |
+| `live/baan-ying-terminal-21` | terminal 21 正式站的发布分支 | 只在「上线 terminal 21」时动 |
+| `live/baan-ying-one-bangkok` | one bangkok 正式站的发布分支 | 只在「上线 one bangkok」时动 |
 
 **测试：** 推到 `main` 后约 1–2 分钟，两家店的测试站自动更新到最新版本。测试站地址固定不变：
 
@@ -128,6 +132,8 @@ Vercel 上是两个项目。数据库变量按环境分开配：Production 和 D
 | --- | --- | --- |
 | centralwOrld | `https://baan-ying-centralworld-test.vercel.app/c/baan-ying-centralworld` | `baan-ying-centralworld-preview` |
 | Siam Center | `https://baan-ying-siam-center-test.vercel.app/c/baan-ying-siam-center` | `baan-ying-siam-center-preview` |
+| terminal 21 | `https://baan-ying-terminal-21-test.vercel.app/c/baan-ying-terminal-21` | `baan-ying-terminal-21-preview` |
+| one bangkok | `https://baan-ying-one-bangkok-test.vercel.app/c/baan-ying-one-bangkok` | `baan-ying-one-bangkok-preview` |
 
 测试站有 Vercel 登录保护。给测试人员的链接后面加 `?x-vercel-protection-bypass=<key>&x-vercel-set-bypass-cookie=true`，打开后不用登录。key 是各项目里备注为「Share link for outside testers」的 Protection Bypass for Automation，不写进 Git，要的话找项目负责人拿。要收回测试权限，就在 Vercel 里删掉或重新生成这个 key。拿到链接的人都能用掉 ModelArk 额度。
 
@@ -914,23 +920,24 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 
 ### 13.1 官方数据
 
-消费者**不选分店**。当前部署用自己的官方地点和营业时间。Terminal 21 和 One Bangkok 只留在数据里，没有单独部署，生成不会选用。
+消费者**不选分店**。当前部署用自己的官方地点和营业时间。四家店各自一个部署（`DEPLOYMENT_ID`）：`baan-ying-centralworld`、`baan-ying-siam-center`、`baan-ying-terminal-21`、`baan-ying-one-bangkok`。
 
 | 分店 | 官方地点行 | 营业时间 |
 | --- | --- | --- |
 | centralwOrld | 尚泰世界购物中心（centralwOrld）3楼 | 10:00–22:00 |
 | Siam Center | 暹罗中心（Siam Center）2楼 | 10:30–21:00 |
-| Terminal 21 | Terminal 21 5楼 | 10:00–22:00 |
-| One Bangkok | One Bangkok 3楼 | 周一至周六 10:30–21:30｜周日 10:30–21:00 |
+| terminal 21 | terminal 21 5楼 | 10:00–22:00 |
+| one bangkok | one bangkok 3楼 | 周一至周六 10:30–21:30｜周日 10:30–21:00 |
 | Baan Ying（无商场） | 不发明商场或楼层；地点写 `Baan Ying` | 不发明营业时间 |
 
 名称写法按当前分店抽，餐厅名和商场名各自独立：
 
-| 名称 | centralwOrld | Siam Center |
-| --- | --- | --- |
-| 商场英文 | `Centralworld` 或 `centralworld` | 只写 `Siam Center` |
-| 餐厅英文 | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` |
-| 大众点评店铺 | `k9fdoJpGAdqK1XGc` | `Ga6sQ4S2uv7WJC6i` |
+| 名称 | centralwOrld | Siam Center | terminal 21 | one bangkok |
+| --- | --- | --- | --- | --- |
+| 商场英文 | `Centralworld` 或 `centralworld` | 只写 `Siam Center` | 只写 `terminal 21`（全小写） | 只写 `one bangkok`（全小写） |
+| 商场中文 | 尚泰世界购物中心 | 暹罗中心 | 没有，中文帖子也写英文 | 没有，中文帖子也写英文 |
+| 餐厅英文 | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` |
+| 大众点评店铺 | `k9fdoJpGAdqK1XGc` | `Ga6sQ4S2uv7WJC6i` | `k5AHKRE4WmS0d7VE` | `l4ly8uXRqLThvUsu` |
 
 同一次生成里，标题、正文、封面、Location 和话题标签用同一套写法。话题标签不能有空格。餐厅标签是 `#BaanYing曼谷` 或 `#baanying曼谷`。商场标签跟分店走：centralwOrld 用 `#centralworld` 这一组，Siam Center 用 `#SiamCenter` 这一组，两边不混用。禁止 `centralwOrld`、`Central World`、`CentralWorld`、`Baan ying`、`baan Ying`、`BAAN YING`。本地 `lib/brand-spelling.ts` 在返回前统一替换。
 
@@ -938,9 +945,9 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 
 其他 HARD RULE：
 
-- `Terminal 21`、`One Bangkok` 必须保持英文
+- `terminal 21`、`one bangkok` 必须保持英文、全小写；顾客写成 `Terminal 21` / `One Bangkok` 也统一改成小写
 - 中文商场名只允许 **尚泰世界购物中心**、**暹罗中心**
-- One Bangkok 营业时间必须完整保留：`周一至周六 10:30–21:30｜周日 10:30–21:00`
+- one bangkok 营业时间必须完整保留：`周一至周六 10:30–21:30｜周日 10:30–21:00`
 
 禁止：`终端21` / `One Bangkok 曼谷` / 自造中文商场名 / 自加楼层。
 
@@ -1091,7 +1098,7 @@ Baan Ying
 
 没有指定分店时，解析、合规改写、结果页和标签编辑器都用**当前部署**的池子。浏览器里靠 `NEXT_PUBLIC_DEPLOYMENT_ID` 判断，所以 Siam Center 必须配这个变量。centralwOrld 不配时默认就是自己的池子。
 
-两家店共用这 13 个：
+四家店共用这 13 个：
 
 - `#泰国`
 - `#泰国旅游`
@@ -1123,7 +1130,23 @@ Siam Center 再加这 5 个，不能抽到 centralwOrld 的标签：
 - `#SiamCenter泰餐`
 - `#SiamCenter泰餐推荐`
 
-每家店的批准池都是 18 个。
+terminal 21 再加这 5 个：
+
+- `#terminal21`
+- `#曼谷terminal21`
+- `#terminal21美食`
+- `#terminal21泰餐`
+- `#terminal21泰餐推荐`
+
+one bangkok 再加这 5 个：
+
+- `#onebangkok`
+- `#曼谷onebangkok`
+- `#onebangkok美食`
+- `#onebangkok泰餐`
+- `#onebangkok泰餐推荐`
+
+每家店的批准池都是 18 个，只能抽到自己的商场标签。
 
 结果页：品牌标签不能删除；另外最多 4 个，且只能是池子里的。
 

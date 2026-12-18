@@ -4,8 +4,8 @@ import { DeploymentMismatchError, getDeploymentConfig } from "@/lib/deployment/c
 export const BAAN_YING_BRANCHES = [
   "Baan Ying (centralwOrld, 3rd Floor)",
   "Baan Ying (Siam Center, 2nd Floor)",
-  "Baan Ying (Terminal 21, 5th Floor)",
-  "Baan Ying (One Bangkok, 3rd Floor)",
+  "Baan Ying (terminal 21, 5th Floor)",
+  "Baan Ying (one bangkok, 3rd Floor)",
   "Baan Ying",
 ] as const;
 
@@ -26,7 +26,7 @@ export function resolveDiningBranch(branch?: string | null): BaanYingBranch {
 
 const LEGACY_BAAN_YING_BRANCHES: Record<string, BaanYingBranch> = {
   "Baan Ying (CentralWorld, 5th Floor)": "Baan Ying (centralwOrld, 3rd Floor)",
-  "Baan Ying (One Bangkok)": "Baan Ying (One Bangkok, 3rd Floor)",
+  "Baan Ying (One Bangkok)": "Baan Ying (one bangkok, 3rd Floor)",
   "Baan Ying (Siam Center)": "Baan Ying (Siam Center, 2nd Floor)",
 };
 
@@ -73,26 +73,26 @@ export const OFFICIAL_LOCATIONS: Record<BaanYingLocationId, OfficialLocation> = 
   },
   terminal21: {
     id: "terminal21",
-    englishName: "Terminal 21",
+    englishName: "terminal 21",
     chineseName: null,
     floorEn: "5th Floor",
     floorZh: "5楼",
-    officialLine: "Terminal 21 5楼",
+    officialLine: "terminal 21 5楼",
     hours: "10:00–22:00",
     hoursDisplay: "10:00–22:00",
-    surveyValue: "Baan Ying (Terminal 21, 5th Floor)",
+    surveyValue: "Baan Ying (terminal 21, 5th Floor)",
   },
   onebangkok: {
     id: "onebangkok",
-    englishName: "One Bangkok",
+    englishName: "one bangkok",
     chineseName: null,
     floorEn: "3rd Floor",
     floorZh: "3楼",
-    officialLine: "One Bangkok 3楼",
+    officialLine: "one bangkok 3楼",
     hours:
       "Monday–Saturday 10:30–21:30; Sunday 10:30–21:00. If visit day is unknown, write 周一至周六 10:30–21:30｜周日 10:30–21:00. Do not claim the visit was on Sunday.",
     hoursDisplay: "周一至周六 10:30–21:30｜周日 10:30–21:00",
-    surveyValue: "Baan Ying (One Bangkok, 3rd Floor)",
+    surveyValue: "Baan Ying (one bangkok, 3rd Floor)",
   },
 };
 
@@ -140,13 +140,13 @@ ONLY these Chinese mall names are approved (from fixed location data):
 
 For every other mall, if no Chinese name is explicitly provided: English mall name ONLY. Do not write any Chinese mall name.
 
-Terminal 21 MUST ALWAYS remain "Terminal 21". NEVER translate, localize, or replace it.
-PROHIBITED: 终端21, 终点21, Terminal 21购物中心, 曼谷Terminal 21购物中心, or any other invented Chinese name.
-Correct: Terminal 21 5楼
+terminal 21 MUST ALWAYS remain "terminal 21". NEVER translate, localize, or replace it.
+PROHIBITED: 终端21, 终点21, terminal 21购物中心, 曼谷terminal 21购物中心, or any other invented Chinese name.
+Correct: terminal 21 5楼
 Incorrect: 终端21 5楼
 
-One Bangkok MUST ALWAYS remain "One Bangkok". No Chinese mall name has been provided. Do not create or translate one.
-Correct: One Bangkok 3楼
+one bangkok MUST ALWAYS remain "one bangkok". No Chinese mall name has been provided. Do not create or translate one.
+Correct: one bangkok 3楼
 Do not generate any Chinese translation or localized name.
 
 If the system does not have an explicitly provided Chinese mall name: English mall name only. NEVER translate the English mall name into Chinese just because the caption is Simplified Chinese.`;
@@ -215,8 +215,10 @@ const FORBIDDEN_LOCATION_REWRITES = [
   "尚泰世界中心",
   "终端21",
   "终点21",
-  "Terminal 21 Bangkok",
-  "One Bangkok 曼谷",
+  "Terminal 21",
+  "terminal 21 Bangkok",
+  "One Bangkok",
+  "one bangkok 曼谷",
 ] as const;
 
 const INVENTED_CENTRALWORLD_ZH = [
@@ -450,8 +452,8 @@ export function locationTimePassesSelfCheck(
   const key = branchKey(branch);
   if (key === "centralworld" && !section.includes("centralwOrld")) return false;
   if (key === "siam" && !section.includes("Siam Center")) return false;
-  if (key === "terminal21" && !section.includes("Terminal 21")) return false;
-  if (key === "onebangkok" && !section.includes("One Bangkok")) return false;
+  if (key === "terminal21" && !section.includes("terminal 21")) return false;
+  if (key === "onebangkok" && !section.includes("one bangkok")) return false;
   if (key === "onebangkok" && formatShowsHours(detected, hoursDisplay) && !section.includes(ONE_BANGKOK_HOURS)) {
     return false;
   }
@@ -1136,7 +1138,13 @@ export function scrubForeignBranchFacts(text: string, branch: string) {
     else next = next.replace(new RegExp(location.englishName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
     if (location.chineseName) next = next.split(location.chineseName).join("");
     if (location.id === "siam") next = next.replace(/siam\s*center/gi, "");
-    if (location.hoursDisplay !== current.hoursDisplay) next = next.split(location.hoursDisplay).join("");
+    if (location.hoursDisplay !== current.hoursDisplay) {
+      // Keep this branch's own hours intact when another branch's hours are part of them (one bangkok's Sunday).
+      next = next
+        .split(current.hoursDisplay)
+        .map((part) => part.split(location.hoursDisplay).join(""))
+        .join(current.hoursDisplay);
+    }
     if (location.floorZh && location.floorZh !== current.floorZh) {
       next = next.replace(new RegExp(`(?<![0-9０-９])${location.floorZh}`, "g"), "");
     }

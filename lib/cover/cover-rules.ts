@@ -13,9 +13,9 @@ import { parseReviewIntoEvaluationUnits, selectOneValidSubtitle } from "@/lib/co
 
 export const COVER_LOCATION_KEYWORDS = [
   "centralwOrld",
-  "Terminal 21",
+  "terminal 21",
   "Siam Center",
-  "One Bangkok",
+  "one bangkok",
 ] as const;
 
 export const COVER_GENERIC_KEYWORDS = ["曼谷", "泰餐", "美食", "必吃"] as const;
@@ -31,16 +31,16 @@ export const COVER_MANDATORY_KEYWORDS = [
 /** Compact CJK-equivalent units for approved Latin proper nouns. */
 export const COVER_LOCATION_UNITS: Record<(typeof COVER_LOCATION_KEYWORDS)[number], number> = {
   centralwOrld: 1,
-  "Terminal 21": 2,
+  "terminal 21": 2,
   "Siam Center": 2,
-  "One Bangkok": 2,
+  "one bangkok": 2,
 };
 
 const LOCATION_ALIASES: Array<{ canonical: (typeof COVER_LOCATION_KEYWORDS)[number]; pattern: RegExp }> = [
   { canonical: "centralwOrld", pattern: /central\s*world/gi },
-  { canonical: "Terminal 21", pattern: /terminal\s*21/gi },
+  { canonical: "terminal 21", pattern: /terminal\s*21/gi },
   { canonical: "Siam Center", pattern: /siam\s*center/gi },
-  { canonical: "One Bangkok", pattern: /one\s*bangkok/gi },
+  { canonical: "one bangkok", pattern: /one\s*bangkok/gi },
 ];
 
 const KSP_MARKERS = [
@@ -166,7 +166,7 @@ const COVER_PROPER_NOUN_UNITS: Array<{ pattern: RegExp; units: number }> = [
 
 /**
  * Chinese-character-equivalent units for cover length rules.
- * Han = 1. centralwOrld = 1. Terminal 21 / Siam Center / One Bangkok = 2.
+ * Han = 1. centralwOrld = 1. terminal 21 / Siam Center / one bangkok = 2.
  * Baan Ying = 2. Other Latin/digits = 0.5, rounded up.
  */
 export function countCoverUnits(text: string) {
@@ -483,7 +483,7 @@ export function formatCoverTitleStaticRules(options: { dishTable?: boolean } = {
 
 Natural spoken Chinese from THIS visit beats a keyword. Do not glue 曼谷 onto a broken stub (曼谷超爱次来吃 / 曼谷美食发现).
 
-mainTitle: 4–10 units MAX, not a target. Han=1, centralwOrld=1, Terminal 21 / Siam Center / One Bangkok=2, Baan Ying=2, other Latin=0.5 rounded up. Its job is to make a reader stop, not to summarize the post. Use the single most specific point from TITLE MATERIAL. A real convenience can lead when that is the useful fact; a dish can lead when the dish is stronger. A little curiosity is allowed only when the caption still delivers that point. One natural sentence a diner would post. Do not splice 泰餐 / 曼谷 / 服务 / 好吃 into 泰餐这家服务好舒服. Do not stop at a bare review: 这家店服务不错 / 这道菜很好吃 / 这家泰餐的服务真的不错 / 这口冬阴功很香. 泰餐这家 / 这家真的 / 这口 / 狠狠爱了 / 天花板 sound like a template unless that is already how they wrote. Do not require a question, an exclamation, a contrast, or a stock internet word. Do not start every cover with 真的 / 超 / 巨. Lead with the customer's own reason or reaction when the note has one. A pool keyword (曼谷 / this branch's mall / 泰餐 / 美食 / 必吃) is optional support, at most 2, and only inside that hook. Do not stuff a city, mall, cuisine, or brand in for search. Do not default to 商场里吃泰餐 / 曼谷吃饭很舒服 / 在商场吃到的芒果糯米饭 / 曼谷必吃泰餐. A mall name only when the customer or this round's angle is actually about the place. Do not write an ad slogan or a hard sell. Do not invent a detail to make the line catchier.
+mainTitle: 4–10 units MAX, not a target. Han=1, centralwOrld=1, terminal 21 / Siam Center / one bangkok=2, Baan Ying=2, other Latin=0.5 rounded up. Its job is to make a reader stop, not to summarize the post. Use the single most specific point from TITLE MATERIAL. A real convenience can lead when that is the useful fact; a dish can lead when the dish is stronger. A little curiosity is allowed only when the caption still delivers that point. One natural sentence a diner would post. Do not splice 泰餐 / 曼谷 / 服务 / 好吃 into 泰餐这家服务好舒服. Do not stop at a bare review: 这家店服务不错 / 这道菜很好吃 / 这家泰餐的服务真的不错 / 这口冬阴功很香. 泰餐这家 / 这家真的 / 这口 / 狠狠爱了 / 天花板 sound like a template unless that is already how they wrote. Do not require a question, an exclamation, a contrast, or a stock internet word. Do not start every cover with 真的 / 超 / 巨. Lead with the customer's own reason or reaction when the note has one. A pool keyword (曼谷 / this branch's mall / 泰餐 / 美食 / 必吃) is optional support, at most 2, and only inside that hook. Do not stuff a city, mall, cuisine, or brand in for search. Do not default to 商场里吃泰餐 / 曼谷吃饭很舒服 / 在商场吃到的芒果糯米饭 / 曼谷必吃泰餐. A mall name only when the customer or this round's angle is actually about the place. Do not write an ad slogan or a hard sell. Do not invent a detail to make the line catchier.
 
 subTitle: one different supported fact, 6–15 units. It adds a new point or a new reason to care. It must not restate the mainTitle with a synonym. If mainTitle is a practical convenience such as paying, a dish they named can be the subtitle. If mainTitle is a dish, service or another real point can be the subtitle. Those are options, not a fixed pair. If there is no second point, do not invent one and do not pad with 必点 / 封神 / 狠狠爱了 / 这口. BAD: mainTitle 商场里吃泰餐 / subTitle 商场里吃泰餐很方便. BAD: mainTitle 这家店服务不错 / subTitle 店员服务真的很贴心. A review with no punctuation can still hold several evaluations. Split 食物很好吃粉红奶很好喝 into 食物很好吃 and 粉红奶很好喝, then keep one. Never glue them, and never cut characters off either end to make the line fit. 粉红奶真的很好喝 may stay short. No 招牌泰式料理. If first visit is the ONLY evidence: 第一次来尝试Baan Ying. Never 第一次吃泰餐, and do not put 第一次 and a dish in the same subtitle.
 

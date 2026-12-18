@@ -13,6 +13,12 @@ export type MallText = {
   chineseShort: string;
 };
 
+/**
+ * For a mall with no approved Chinese name. The Chinese fields are matched as text and as regex, so they
+ * hold a character that never appears in a post: an empty string would match every sentence.
+ */
+const NO_CHINESE_NAME = "\uFFFF";
+
 const MALL_TEXT: Record<DeploymentLocationId, MallText> = {
   centralworld: {
     name: "centralwOrld",
@@ -28,6 +34,20 @@ const MALL_TEXT: Record<DeploymentLocationId, MallText> = {
     chineseStem: "暹罗中心",
     chineseShort: "暹罗",
   },
+  terminal21: {
+    name: "terminal 21",
+    spaced: "terminal\\s*21",
+    chinese: NO_CHINESE_NAME,
+    chineseStem: NO_CHINESE_NAME,
+    chineseShort: NO_CHINESE_NAME,
+  },
+  onebangkok: {
+    name: "one bangkok",
+    spaced: "one\\s*bangkok",
+    chinese: NO_CHINESE_NAME,
+    chineseStem: NO_CHINESE_NAME,
+    chineseShort: NO_CHINESE_NAME,
+  },
 };
 
 /**
@@ -37,6 +57,8 @@ const MALL_TEXT: Record<DeploymentLocationId, MallText> = {
 export function mallText(branch?: string): MallText {
   const value = branch ?? "";
   if (/siam\s*center|暹罗中心/i.test(value)) return MALL_TEXT.siam;
+  if (/terminal\s*21/i.test(value)) return MALL_TEXT.terminal21;
+  if (/one\s*bangkok/i.test(value)) return MALL_TEXT.onebangkok;
   if (/central\s*world|尚泰世界/i.test(value)) return MALL_TEXT.centralworld;
   return MALL_TEXT[getDeploymentConfig().locationId];
 }

@@ -12,7 +12,9 @@ export function assertDeploymentOutput(text: string) {
   for (const location of Object.values(OFFICIAL_LOCATIONS)) {
     if (location.id === own.id) continue;
     const english =
-      location.id === "centralworld" ? /central\s*world/i : new RegExp(escapeRegExp(location.englishName), "i");
+      location.id === "centralworld"
+        ? /central\s*world/i
+        : new RegExp(escapeRegExp(location.englishName).replace(/ /g, "\\s*"), "i");
     if (english.test(text)) {
       throw new DeploymentMismatchError(
         `Deployment ${deployment.deploymentId} output includes ${location.englishName}`,
@@ -23,7 +25,9 @@ export function assertDeploymentOutput(text: string) {
         `Deployment ${deployment.deploymentId} output includes ${location.chineseName}`,
       );
     }
-    if (location.hoursDisplay !== own.hoursDisplay && text.includes(location.hoursDisplay)) {
+    // One Bangkok's own hours contain Siam Center's "10:30–21:00", so its own hours line is set aside first.
+    const withoutOwnHours = text.split(own.hoursDisplay).join("");
+    if (location.hoursDisplay !== own.hoursDisplay && withoutOwnHours.includes(location.hoursDisplay)) {
       throw new DeploymentMismatchError(
         `Deployment ${deployment.deploymentId} output includes another branch's hours`,
       );

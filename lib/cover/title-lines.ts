@@ -22,9 +22,9 @@ export type TitleLines = {
 const KEEP_TOGETHER = [
   "centralwOrld",
   "CentralWorld",
-  "Terminal 21",
+  "terminal 21",
   "Siam Center",
-  "One Bangkok",
+  "one bangkok",
   "Baan Ying",
   "泰国人",
   "新地标",
@@ -157,9 +157,9 @@ function isShopDash(part: string) {
 
 const LOCATION_KEEP = [
   "centralwOrld",
-  "Terminal 21",
+  "terminal 21",
   "Siam Center",
-  "One Bangkok",
+  "one bangkok",
 ] as const;
 
 function tokenize(graphemes: string[]): string[] {

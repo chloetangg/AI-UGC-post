@@ -17,6 +17,16 @@ export const DASHBOARD_BRANCHES = [
     name: "Siam Center",
     dbName: "baan-ying-siam-center",
   },
+  {
+    id: "baan-ying-terminal-21",
+    name: "terminal 21",
+    dbName: "baan-ying-terminal-21",
+  },
+  {
+    id: "baan-ying-one-bangkok",
+    name: "one bangkok",
+    dbName: "baan-ying-one-bangkok",
+  },
 ] as const;
 
 export type DashboardBranchId = (typeof DASHBOARD_BRANCHES)[number]["id"];

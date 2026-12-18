@@ -209,7 +209,7 @@ Let the body length follow the information provided. At least 3 sentences from t
 Write as a diner who just ate, not a restaurant brochure. Keep mixed like/so-so from the evidence. Do not invent flaws. Do not force a summary CTA.
 Do not add information that is not provided.
 If Favorite dish is Not provided, do not name a specific dish.
-Terminal 21 and One Bangkok must remain English in titles, body, and location lines. Do not translate mall names that have no approved Chinese name.
+terminal 21 and one bangkok must remain English in titles, body, and location lines. Do not translate mall names that have no approved Chinese name.
 Make the post sound like authentic consumer-generated content.
 Do not make it sound like a brand advertisement.
 Do not claim that the restaurant is the "best" or "number one".

@@ -111,7 +111,7 @@ export function isSpokenCompleteCoverHeadline(title: string) {
   if (!cleaned || isIncompleteCoverAction(cleaned)) return false;
   return (
     /^第一次来(尝试|吃|试试|体验).{2,}$/.test(cleaned) ||
-    /^第一次来(centralwOrld|Siam\s*Center|Terminal\s*21|One\s*Bangkok)吃/.test(cleaned) ||
+    /^第一次来(centralwOrld|Siam\s*Center|Terminal\s*21|One\s*Bangkok)吃/i.test(cleaned) ||
     /^(在)?曼谷(吃到|发现|逛街发现)(一家|这家)/.test(cleaned) ||
     /^来曼谷(可以)?试试这家/.test(cleaned)
   );

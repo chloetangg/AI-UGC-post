@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 const STORES = {
   "baan-ying-centralworld": "Baan Ying (centralwOrld, 3rd Floor)",
   "baan-ying-siam-center": "Baan Ying (Siam Center, 2nd Floor)",
+  "baan-ying-terminal-21": "Baan Ying (terminal 21, 5th Floor)",
+  "baan-ying-one-bangkok": "Baan Ying (one bangkok, 3rd Floor)",
 } as const;
 type StoreId = keyof typeof STORES;
 

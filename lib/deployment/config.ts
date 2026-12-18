@@ -1,4 +1,4 @@
-export type DeploymentLocationId = "centralworld" | "siam";
+export type DeploymentLocationId = "centralworld" | "siam" | "terminal21" | "onebangkok";
 
 export type DeploymentConfig = {
   deploymentId: string;
@@ -41,6 +41,28 @@ export const DEPLOYMENT_PRESETS = {
     brandName: "Baan Ying",
     branchName: "Siam Center",
     locationId: "siam",
+    legacyCampaignIds: [],
+    features: { xiaohongshu: true, dianping: true, coverGeneration: true },
+  },
+  "baan-ying-terminal-21": {
+    deploymentId: "baan-ying-terminal-21",
+    brandId: "baan-ying",
+    branchId: "baan-ying-terminal-21",
+    campaignId: "baan-ying-terminal-21",
+    brandName: "Baan Ying",
+    branchName: "terminal 21",
+    locationId: "terminal21",
+    legacyCampaignIds: [],
+    features: { xiaohongshu: true, dianping: true, coverGeneration: true },
+  },
+  "baan-ying-one-bangkok": {
+    deploymentId: "baan-ying-one-bangkok",
+    brandId: "baan-ying",
+    branchId: "baan-ying-one-bangkok",
+    campaignId: "baan-ying-one-bangkok",
+    brandName: "Baan Ying",
+    branchName: "one bangkok",
+    locationId: "onebangkok",
     legacyCampaignIds: [],
     features: { xiaohongshu: true, dianping: true, coverGeneration: true },
   },

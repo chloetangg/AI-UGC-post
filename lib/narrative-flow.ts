@@ -122,7 +122,7 @@ export function buildNarrativeGroups(context: CoverTitleContext = {}, map: Evide
       label: "Experience / Scene",
       items: [
         /第一次来|第一次到这家|第一次来这家/.test(note) ? "第一次来" : "",
-        new RegExp(`${mall}|商场|逛`).test(`${note}${enjoy.join("")}`) ? `商场/${mall}` : "",
+        new RegExp(`${mallText(context.branch).spaced}|商场|逛`, "i").test(`${note}${enjoy.join("")}`) ? `商场/${mall}` : "",
         enjoy.find((item) => /温馨|翻新|面积/.test(item)) || (/舒服|温馨/.test(ownNote) ? "氛围" : ""),
       ].filter(Boolean),
     },

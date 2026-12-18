@@ -79,10 +79,11 @@ function placeName(branch?: string) {
   return selectedCoverLocation(branch) || mallText().name;
 }
 
+/** Any capitalisation or spacing of the mall name counts: centralwOrld, CentralWorld, terminal21, One Bangkok. */
 function mentionsPlace(clause: string, mall: string) {
-  if (/central/i.test(mall)) return /central\s*world|尚泰世界/.test(clause);
+  if (/central/i.test(mall)) return /central\s*world|尚泰世界/i.test(clause);
   const names = mallText(mall);
-  if (names.name === mall) return new RegExp(`${names.spaced}|${names.chineseStem}`).test(clause);
+  if (names.name === mall) return new RegExp(`${names.spaced}|${names.chineseStem}`, "i").test(clause);
   return new RegExp(mall.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(clause);
 }
 

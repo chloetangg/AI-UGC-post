@@ -1,5 +1,11 @@
 import { OFFICIAL_LOCATIONS, type OfficialLocation } from "@/lib/locations";
-import { CENTRALWORLD_HASHTAGS, GENERIC_HASHTAGS, SIAM_CENTER_HASHTAGS } from "@/lib/branches/hashtag-pools";
+import {
+  CENTRALWORLD_HASHTAGS,
+  GENERIC_HASHTAGS,
+  ONE_BANGKOK_HASHTAGS,
+  SIAM_CENTER_HASHTAGS,
+  TERMINAL_21_HASHTAGS,
+} from "@/lib/branches/hashtag-pools";
 import type { BranchConfig } from "@/lib/branches/types";
 
 const BRAND_ID = "baan-ying";
@@ -43,9 +49,29 @@ export const BAAN_YING_SIAM_CENTER = branchFromLocation(
   "Ga6sQ4S2uv7WJC6i",
 );
 
+export const BAAN_YING_TERMINAL_21 = branchFromLocation(
+  "baan-ying-terminal-21",
+  OFFICIAL_LOCATIONS.terminal21,
+  ["terminal 21"],
+  /terminal\s*21/i,
+  TERMINAL_21_HASHTAGS,
+  "k5AHKRE4WmS0d7VE",
+);
+
+export const BAAN_YING_ONE_BANGKOK = branchFromLocation(
+  "baan-ying-one-bangkok",
+  OFFICIAL_LOCATIONS.onebangkok,
+  ["one bangkok"],
+  /one\s*bangkok/i,
+  ONE_BANGKOK_HASHTAGS,
+  "l4ly8uXRqLThvUsu",
+);
+
 const BRANCHES: Record<string, BranchConfig> = {
   [BAAN_YING_CENTRALWORLD.id]: BAAN_YING_CENTRALWORLD,
   [BAAN_YING_SIAM_CENTER.id]: BAAN_YING_SIAM_CENTER,
+  [BAAN_YING_TERMINAL_21.id]: BAAN_YING_TERMINAL_21,
+  [BAAN_YING_ONE_BANGKOK.id]: BAAN_YING_ONE_BANGKOK,
 };
 
 export function listBranches() {

@@ -1,7 +1,9 @@
 import { getDeploymentConfig, isCurrentDeploymentRef } from "@/lib/deployment/config";
 import {
   BAAN_YING_CENTRALWORLD,
+  BAAN_YING_ONE_BANGKOK,
   BAAN_YING_SIAM_CENTER,
+  BAAN_YING_TERMINAL_21,
   getBranch,
   getBranchBySurvey,
   listBranches,
@@ -30,6 +32,16 @@ const CAMPAIGNS: Record<string, CampaignRecord> = {
     id: BAAN_YING_SIAM_CENTER.id,
     brandId: BAAN_YING_SIAM_CENTER.brandId,
     branchId: BAAN_YING_SIAM_CENTER.id,
+  },
+  [BAAN_YING_TERMINAL_21.id]: {
+    id: BAAN_YING_TERMINAL_21.id,
+    brandId: BAAN_YING_TERMINAL_21.brandId,
+    branchId: BAAN_YING_TERMINAL_21.id,
+  },
+  [BAAN_YING_ONE_BANGKOK.id]: {
+    id: BAAN_YING_ONE_BANGKOK.id,
+    brandId: BAAN_YING_ONE_BANGKOK.brandId,
+    branchId: BAAN_YING_ONE_BANGKOK.id,
   },
   [LEGACY_CAMPAIGN_ID]: {
     id: LEGACY_CAMPAIGN_ID,

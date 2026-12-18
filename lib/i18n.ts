@@ -379,8 +379,8 @@ const en = {
     branches: {
       "Baan Ying (centralwOrld, 3rd Floor)": "Baan Ying (centralwOrld, 3rd Floor)",
       "Baan Ying (Siam Center, 2nd Floor)": "Baan Ying (Siam Center, 2nd Floor)",
-      "Baan Ying (Terminal 21, 5th Floor)": "Baan Ying (Terminal 21, 5th Floor)",
-      "Baan Ying (One Bangkok, 3rd Floor)": "Baan Ying (One Bangkok, 3rd Floor)",
+      "Baan Ying (terminal 21, 5th Floor)": "Baan Ying (terminal 21, 5th Floor)",
+      "Baan Ying (one bangkok, 3rd Floor)": "Baan Ying (one bangkok, 3rd Floor)",
       "Baan Ying": "Baan Ying",
     } satisfies Record<BaanYingBranch, string>,
     customerTypes: {
@@ -806,9 +806,9 @@ const zh: typeof en = {
     branches: {
       "Baan Ying (centralwOrld, 3rd Floor)": "Baan Ying（尚泰世界购物中心（centralwOrld）3楼）",
       "Baan Ying (Siam Center, 2nd Floor)": "Baan Ying（暹罗中心（Siam Center）2楼）",
-      // Terminal 21 / One Bangkok: no approved Chinese mall name — keep English.
-      "Baan Ying (Terminal 21, 5th Floor)": "Baan Ying（Terminal 21 5楼）",
-      "Baan Ying (One Bangkok, 3rd Floor)": "Baan Ying（One Bangkok 3楼）",
+      // terminal 21 / one bangkok: no approved Chinese mall name — keep English.
+      "Baan Ying (terminal 21, 5th Floor)": "Baan Ying（terminal 21 5楼）",
+      "Baan Ying (one bangkok, 3rd Floor)": "Baan Ying（one bangkok 3楼）",
       "Baan Ying": "Baan Ying",
     },
     customerTypes: {
@@ -1240,8 +1240,8 @@ const th: typeof en = {
     branches: {
       "Baan Ying (centralwOrld, 3rd Floor)": "Baan Ying (centralwOrld ชั้น 3)",
       "Baan Ying (Siam Center, 2nd Floor)": "Baan Ying (Siam Center ชั้น 2)",
-      "Baan Ying (Terminal 21, 5th Floor)": "Baan Ying (Terminal 21 ชั้น 5)",
-      "Baan Ying (One Bangkok, 3rd Floor)": "Baan Ying (One Bangkok ชั้น 3)",
+      "Baan Ying (terminal 21, 5th Floor)": "Baan Ying (terminal 21 ชั้น 5)",
+      "Baan Ying (one bangkok, 3rd Floor)": "Baan Ying (one bangkok ชั้น 3)",
       "Baan Ying": "Baan Ying",
     },
     customerTypes: {

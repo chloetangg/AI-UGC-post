@@ -13,6 +13,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const STORES: Record<string, { branch: string; mall: string }> = {
   "baan-ying-centralworld": { branch: "Baan Ying (centralwOrld, 3rd Floor)", mall: "centralwOrld" },
   "baan-ying-siam-center": { branch: "Baan Ying (Siam Center, 2nd Floor)", mall: "Siam Center" },
+  "baan-ying-terminal-21": { branch: "Baan Ying (terminal 21, 5th Floor)", mall: "terminal 21" },
+  "baan-ying-one-bangkok": { branch: "Baan Ying (one bangkok, 3rd Floor)", mall: "one bangkok" },
 };
 const RESULT_PREFIX = "PARAGRAPH_BREAKS_RESULT ";
 const SEED = 20261011;

@@ -41,6 +41,23 @@ const PLACES: Record<string, Place> = {
     floor: "2楼",
     foreign: /central\s*world|尚泰世界|10:00–22:00|(?<![0-9０-９])3楼/i,
   },
+  // No Chinese mall name: the English name is written where the others use their Chinese name.
+  "baan-ying-terminal-21": {
+    deployment: "baan-ying-terminal-21",
+    branch: "Baan Ying (terminal 21, 5th Floor)",
+    mall: "terminal 21",
+    mallZh: "terminal 21",
+    floor: "5楼",
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23]楼/i,
+  },
+  "baan-ying-one-bangkok": {
+    deployment: "baan-ying-one-bangkok",
+    branch: "Baan Ying (one bangkok, 3rd Floor)",
+    mall: "one bangkok",
+    mallZh: "one bangkok",
+    floor: "3楼",
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25]楼/i,
+  },
 };
 
 export type Case = {

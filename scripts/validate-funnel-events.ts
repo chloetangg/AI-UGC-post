@@ -20,6 +20,16 @@ const STORES: Record<string, { branch: string; dbName: string; other: string }> 
     dbName: "baan-ying-siam-center",
     other: "baan-ying-centralworld",
   },
+  "baan-ying-terminal-21": {
+    branch: "Baan Ying (terminal 21, 5th Floor)",
+    dbName: "baan-ying-terminal-21",
+    other: "baan-ying-one-bangkok",
+  },
+  "baan-ying-one-bangkok": {
+    branch: "Baan Ying (one bangkok, 3rd Floor)",
+    dbName: "baan-ying-one-bangkok",
+    other: "baan-ying-terminal-21",
+  },
 };
 const RESULT_PREFIX = "FUNNEL_EVENTS_RESULT ";
 
