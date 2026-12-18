@@ -41,6 +41,7 @@ export function getCampaign(_campaignId?: string): Campaign {
   return {
     ...sharedCampaign,
     id: deployment.campaignId,
-    campaignName: branch ? `${deployment.brandName} ${branch.name}` : deployment.brandName,
+    // Display spelling (Terminal 21); branch.name is the spelling used inside posts (terminal 21).
+    campaignName: branch ? `${deployment.brandName} ${deployment.branchName}` : deployment.brandName,
   };
 }
