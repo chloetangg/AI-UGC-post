@@ -1,10 +1,10 @@
 # AI 小红书 / Rednote UGC 生成器
 
 **版本：** Consumer Demo v0.27  
-**日期：** 2026-10-19  
+**日期：** 2026-12-18  
 **状态：** 同一套生成代码、两个互相隔离的分店部署（centralwOrld 与 Siam Center）。消费者端前端 + 两步星级入口 + ModelArk（默认）或 OpenAI 真实生成（标题 / 正文 / 话题标签 / 封面 mainTitle + subTitle / 封面选图）+ 内部 Content Strategy Layer + Human Style（正文和标题同一套写法）+ Cover Composer + 各分店自己的 MongoDB + GitHub / Vercel 部署
 
-本文记录当前代码里的行为。标题和正文的表情写法另见 `title-rules.md`、`emoji-rules.md`。不是完整产品 spec。线上两个地址跑的不一定是这份代码。
+本文记录当前代码里的行为。标题和正文的表情写法另见 `title-rules.md`、`emoji-rules.md`。不是完整产品 spec。`main` 是最新代码；两家店的正式站跑的是各自 `live/` 分支上的版本，可能比 `main` 旧（见 2.2）。
 
 ---
 
@@ -21,13 +21,13 @@
 | centralwOrld | [https://seedai-baanying.vercel.app](https://seedai-baanying.vercel.app) | `/c/baan-ying-centralworld/rating` |
 | Siam Center | [https://baan-ying-siam-center.vercel.app](https://baan-ying-siam-center.vercel.app) | `/c/baan-ying-siam-center/rating` |
 
-[https://aiugcpost.vercel.app](https://aiugcpost.vercel.app) 会跳到 centralwOrld 那个地址。部署：Vercel（Hobby，团队 `chloe-20b3`），两个项目各一份环境变量：centralwOrld 是 `ai_ugc_post`，Siam Center 是 `baan-ying-siam-center`。Git 分支：centralwOrld 从 `main` 发布；Siam Center 的代码在 `siam-center` 分支。推到其他分支时，两个项目各自自动构建一个 Preview，连的是测试库，见 2.1。
+[https://aiugcpost.vercel.app](https://aiugcpost.vercel.app) 会跳到 centralwOrld 那个地址。部署：Vercel（Hobby，团队 `chloe-20b3`），每家店一个项目、各一份环境变量：centralwOrld 是 `baan-ying-centralworld`（原名 `ai_ugc_post`），Siam Center 是 `baan-ying-siam-center`。两家店共用 `main` 上同一套代码，但各自上线：正式站只从自己的 `live/<店>` 分支发布，测试站永远是 `main` 的最新版本。完整流程见 2.2。
 
 消费者进入后：
 
 1. 星级第一步：标题「为这次用餐体验评分」，下方「Baan Ying · 分店名」。选 1–5 星后点「继续评价」
 2. 1–2 星：进入反馈页「欢迎告知我们有待优化的地方」，意见必填。点「提交评价」后，星级和完整意见写进 MongoDB，写入成功才到感谢页「感谢你的反馈！/ 感谢你的评价，请向店员出示此页面」，只有一个「重新评分」按钮。写入失败时留在反馈页，显示「评分没有保存成功，请检查网络后重试。」，可以再点一次。不进入后面的填写，也不生成帖子
-3. 3–5 星：点「继续评价」时写入评分（`rating_submitted`）和 `form_submit`，两条都写入成功才进入体验页「这次 Baan Ying 用餐体验怎么样？」：是否第一次、游客/本地、喜欢的点、推荐菜、推荐理由、用餐补充说明、本餐开销、来自哪里、上传 1–5 张照片。写入失败时留在第一步并显示同一句提示
+3. 3–5 星：点「继续评价」时用**一个请求**同时写入评分（`rating_submitted`）和 `form_submit`，写入成功才进入体验页「这次 Baan Ying 用餐体验怎么样？」：喜欢的点、推荐菜、推荐理由、用餐补充说明、你是怎么知道我们的、本餐开销、来自哪里、上传 1–5 张照片。写入失败时留在第一步并显示同一句提示；连续第二次失败就放行进入体验页（只在控制台记一条警告）
 4. Generating：体验页必填项都通过后点「生成我的帖子」，记一次 `generate`。结果页每点一次「重新生成」、生成失败页每点一次「重新生成」（英文 Try again），也各记一次。一次文本请求写出标题 + 正文 + 5 个标签 + 封面 mainTitle / subTitle + 封面照片选择；地点按本轮模式写入或由系统追加，再调用 Cover Composer 自动生成封面
 5. POST：看封面、换封面风格（Style 1–6）、选正文标题、改正文、改标签
 6. SHARE：点「去发布」后选择小红书（系统分享发图）或大众点评（复制文案后手动发布）
@@ -60,15 +60,18 @@ OPENAI_MODEL=gpt-4o
 AI_PROVIDER=modelark
 MODELARK_API_KEY=
 MODELARK_MODEL=dola-seed-2-1-turbo-260628
+# 本地开发用 baan-ying-local-dev 账号（只能写 *-dev 库）
 MONGODB_URI=
-MONGODB_DB_NAME=baan-ying-centralworld
+MONGODB_DB_NAME=baan-ying-centralworld-dev
 DEPLOYMENT_ID=baan-ying-centralworld
 NEXT_PUBLIC_DEPLOYMENT_ID=baan-ying-centralworld
 ```
 
 生成帖子默认走 ModelArk Responses API：`AI_PROVIDER` 不设或设成 `modelark` 都一样，必须有 `MODELARK_API_KEY`。缺了这个 key，`/api/generate` 直接返回 500「ModelArk is not configured: MODELARK_API_KEY is missing on the server.」，不会偷偷改走 OpenAI。只有明确写 `AI_PROVIDER=openai` 才走 OpenAI，这时才需要 `OPENAI_API_KEY`；OpenAI 拒绝请求（如 429 额度不足）时，错误写成「OpenAI error (AI_PROVIDER=openai): …」，消息里像密钥的内容会被隐去。两种 provider 的 prompt 和后处理相同；ModelArk 失败不会自动改回 OpenAI。API key 只放在服务器环境或 `.env.local`，不进浏览器，也不打进日志。`npx tsx scripts/validate-ai-provider.ts` 检查 provider 选择和这两种错误提示，不打真实接口。`npm run test:modelark` 只测连通性，不生成整篇帖子。`npm run test:modelark-response` 用固定样例检查响应解析。`npm run test:modelark-titles` 用模拟响应检查标题数量和重试次数，不打真实接口。MongoDB 用于保存每次成功生成的 `generations`（含 YOU / RATE 快照 + 文案）；缺了不会挡住翻页或出帖，但数据不会入库。
 
-本地默认就是 centralwOrld，数据库名是 `baan-ying-centralworld`。要在本机看 Siam Center，两个部署变量都设成 `baan-ying-siam-center`，并且 `MONGODB_DB_NAME` 必须是 `baan-ying-siam-center`，不能用 `baan-ying-centralworld`。
+本地默认就是 centralwOrld。**本地一律连 `-dev` 库**（`baan-ying-centralworld-dev` / `baan-ying-siam-center-dev`），用只能写 `*-dev` 库的 `baan-ying-local-dev` 账号，不要在本机用正式库的连接串。注意：centralwOrld 不写 `MONGODB_DB_NAME` 时会退回正式库 `baan-ying-centralworld`，所以这一行必须写。要在本机看 Siam Center，两个部署变量都设成 `baan-ying-siam-center`，`MONGODB_DB_NAME` 设成 `baan-ying-siam-center-dev`。
+
+密钥（MongoDB 连接串、ModelArk key）只放 `.env.local`，不要发进 Git，也不要整包发送项目文件夹（里面有 `.env.local`）。新加入的人自己 clone 仓库，密钥单独私下给。
 
 Vercel 上是两个项目。数据库变量按环境分开配：Production 和 Development 用正式库，Preview 用测试库（见 2.1）。改完后要重新部署才生效：
 
@@ -88,7 +91,7 @@ Vercel 上是两个项目。数据库变量按环境分开配：Production 和 D
 
 ### 2.1 Preview 测试环境
 
-推到 `main` / `siam-center` 以外的分支（例如 `sync/siam-center-rules-to-main`）时，两个项目都会自动构建 Preview。Preview 只能写测试库：
+每次推到 `main`（或任何不是 `live/` 的分支），两个项目都会自动构建 Preview，也就是测试站（见 2.2）。Preview 只能写测试库：
 
 | 变量 | 勾选范围 | centralwOrld | Siam Center |
 | --- | --- | --- | --- |
@@ -111,13 +114,44 @@ Vercel 上是两个项目。数据库变量按环境分开配：Production 和 D
 - 登录失败的报错是 `bad auth : Authentication failed.`，多半是连接串里的账号或密码不对。例如 `<db_password>` 没替换、密码里有 `@` `#` `/` 等符号没转义，或账号建在了别的 Atlas 项目里。
 - Preview 上不要打开 `/analytics`。看板只认正式库名，不认 `-preview` 库（见 12.10）。
 
-**2026-10-15 测试结果（commit `97699b0`）：** 两个 Preview 都是 Ready，生成都成功：
-- Siam Center 的日志确认走 ModelArk：一次请求成功，输入 19,873 token，输出 190 token，费用 $0.0104。
-- centralwOrld 的日志看不到，所以是否走 ModelArk 只是按代码推断。
+### 2.2 测试与上线流程（每家店各自上线）
 
-但两个 Preview 连测试库都报 `bad auth`，任何库都没写进数据。要先在 Atlas 重设测试账号密码，更新两个项目的 Preview `MONGODB_URI`，重新部署，确认写入成功后再测生成。
+| 分支 | 用途 | 谁会用到 |
+| --- | --- | --- |
+| `main` | 唯一的开发分支，两家店共用同一套代码和 AI 写法 | 日常提交、推送都在这里 |
+| `live/baan-ying-centralworld` | centralwOrld 正式站的发布分支 | 只在「上线 centralwOrld」时动 |
+| `live/baan-ying-siam-center` | Siam Center 正式站的发布分支 | 只在「上线 Siam Center」时动 |
 
-两个项目正式那条 `MONGODB_URI` 的勾选范围在 10-15 改成了 Production + Development。正在运行的正式站不受影响，下次正式部署前要确认值没变。
+**测试：** 推到 `main` 后约 1–2 分钟，两家店的测试站自动更新到最新版本。测试站地址固定不变：
+
+| 分店 | 测试站 | 数据写进 |
+| --- | --- | --- |
+| centralwOrld | `https://baan-ying-centralworld-test.vercel.app/c/baan-ying-centralworld` | `baan-ying-centralworld-preview` |
+| Siam Center | `https://baan-ying-siam-center-test.vercel.app/c/baan-ying-siam-center` | `baan-ying-siam-center-preview` |
+
+测试站有 Vercel 登录保护。给测试人员的链接后面加 `?x-vercel-protection-bypass=<key>&x-vercel-set-bypass-cookie=true`，打开后不用登录。key 是各项目里备注为「Share link for outside testers」的 Protection Bypass for Automation，不写进 Git，要的话找项目负责人拿。要收回测试权限，就在 Vercel 里删掉或重新生成这个 key。拿到链接的人都能用掉 ModelArk 额度。
+
+**上线：** 在测试站确认没问题后，把 `main` 上那个 commit 快进到该店的 `live/` 分支，例如：
+
+```bash
+git push origin <commit>:refs/heads/live/baan-ying-centralworld
+```
+
+- `live/` 分支只能快进到 `main` 上已有的 commit，**不要直接在 `live/` 分支上提交**，也不要 force push。
+- 一次只上线一家店；另一家保持原样，直到单独上线。
+- 推送后 Vercel 自动构建正式站，约 1–2 分钟生效。不要在 Vercel 里点「Promote to Production」。
+
+**数据库（MongoDB Atlas Cluster0，每家店三个库）：**
+
+| 库 | 谁写入 | 账号 |
+| --- | --- | --- |
+| `<店>`（如 `baan-ying-centralworld`） | 正式站 | 正式账号（只在 Vercel Production 环境变量里） |
+| `<店>-preview` | 测试站 | `baan-ying-preview`（只能写 `*-preview`） |
+| `<店>-dev` | 本机 `npm run dev` | `baan-ying-local-dev`（只能写 `*-dev`） |
+
+测试数据不会进正式报表。不要删除旧的 `baan-ying` 库。
+
+**Demo 站：** `https://seedai-demo.vercel.app` 是另一个仓库 `chloetangg/seedai-demo`（品牌名一律显示 Your Brand，网址不带 baan-ying，数据写进 `nara-thai-mockup`）。它**不会**跟着 `main` 自动更新，要手动把 `main` 的新 commit 同步过去。
 
 ---
 
@@ -149,9 +183,9 @@ Vercel 上是两个项目。数据库变量按环境分开配：Production 和 D
 星级第一步（为这次用餐体验评分 / Baan Ying · 分店 / 1–5 星 / 继续评价）
         ↓
 1–2 星 → 反馈页（意见必填 / 提交评价 / 返回）→ 写入 rating_submitted（含意见）成功 → 感谢页（请向店员出示此页面 / 重新评分），不生成
-3–5 星 → 点「继续评价」→ 写入 rating_submitted + form_submit 都成功
+3–5 星 → 点「继续评价」→ 一个请求写入 rating_submitted + form_submit
         ↓
-体验页（这次 Baan Ying 用餐体验怎么样？/ 是否第一次 / 游客或本地 / 喜欢的点 / 菜 / 理由 / 补充说明 / 本餐开销 / 来自哪里 / 上传 1–5 张）
+体验页（这次 Baan Ying 用餐体验怎么样？/ 喜欢的点 / 菜 / 理由 / 补充说明 / 怎么知道我们的 / 本餐开销 / 来自哪里 / 上传 1–5 张）
         ↓ 必填都通过后点「生成我的帖子」→ generate（initial）
 Generating（1 次模型请求 → 地点按本轮模式处理 → 1 次 Cover Composer）→ 成功时 generation_complete
         ↓                                   失败页点「重新生成」→ generate（retry）
@@ -172,7 +206,7 @@ SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 | 第二步（反馈页）点「返回」 | 回到第一步，刚选的星级保留；先刷新第二步再点「返回」也保留 |
 | 第二步刷新 | 星级（地址里的 `?stars=N`）和门店名保留 |
 | 1–2 星反馈 | 必填：去掉首尾空格后为空时「提交评价」不可点。只发给 1–2 星；3–5 星不显示反馈框 |
-| 写入 MongoDB | 1–2 星点「提交评价」、3–5 星点「继续评价」时都要等服务器确认写入。失败（数据库连不上、10 秒超时）就留在原页，按钮恢复，显示「评分没有保存成功，请检查网络后重试。」。重试用同一个评价 ID，不会多出一条 |
+| 写入 MongoDB | 1–2 星点「提交评价」、3–5 星点「继续评价」时都要等服务器确认写入。失败（数据库连不上、10 秒超时）就留在原页，按钮恢复，显示「评分没有保存成功，请检查网络后重试。」。重试用同一个评价 ID，不会多出一条。连续第二次失败就不再拦住顾客，直接放行 |
 | 已提交后又改星级 | 例如 4 星继续后返回改成 2 星：算新一轮，换一个评价 ID 写入，2 星的意见不会被当成「已提交」丢掉 |
 | 直接打开 `rating/review?stars=3/4/5` | 送回第一步 |
 | 感谢页刷新 | 本轮已提交低分时仍是感谢页；没有提交记录就回第一步 |
@@ -195,7 +229,7 @@ SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 | `/c/[campaignId]/rating` | 星级第一步。3–5 星点「继续评价」后直接进入 experience；`?draw=1` 是 1–2 星的感谢页 |
 | `/c/[campaignId]/rating/review?stars=1\|2` | 1–2 星反馈页。3–5 星或无效星级送回第一步 |
 | `/c/[campaignId]/customer` | 只做跳转：评分已通过就转到 experience |
-| `/c/[campaignId]/experience` | 体验页：是否第一次、游客/本地、喜欢的点、菜、理由、补充说明、餐费、来自哪里、上传 1–5 张照片 |
+| `/c/[campaignId]/experience` | 体验页：喜欢的点、菜、理由、补充说明、怎么知道我们的、餐费、来自哪里、上传 1–5 张照片 |
 | `/c/[campaignId]/preferences` | 重定向到 experience |
 | `/c/[campaignId]/upload` | 重定向到 experience（照片已并入 RATE） |
 | `/c/[campaignId]/generating` | 生成中 |
@@ -237,7 +271,7 @@ SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 
 ## 7. YOU（客户资料）
 
-> **当前页面：** `/customer` 不再显示表单，只跳到体验页。游客/本地、是否第一次、来自哪里都在体验页。年龄和性别目前没有页面收集（`CustomerForm` 组件还在代码里）。本节下面是旧 YOU 表单的规则，留作参考。
+> **当前页面：** `/customer` 不再显示表单，只跳到体验页。「来自哪里」在体验页。「游客还是本地人」「是否第一次来」两题已在 2026-12 删除，任何页面都不再问。年龄和性别目前没有页面收集（`CustomerForm` 组件还在代码里）。本节下面是旧 YOU 表单的规则，留作参考。
 
 **不再收集** Name / Nickname、Email、Phone Number。表单上已删除这三项；继续不依赖它们。
 
@@ -250,8 +284,8 @@ SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 | Age Range | `18-24` / `25-34` / `35-44` / `45+` |
 | Gender | `female` / `male` / `non-binary` / `prefer-not-to-say`（**必填**） |
 | Origins | **只选国家**，不是城市。占位和搜索框：EN `Where are you from?` / 中文 `你来自哪里？` / 泰文 `คุณมาจากประเทศไหน?` |
-| Are you a tourist or a local? | 单选必填：Tourist / Local；生成成功后写入 `generations.customerType` |
-| Is this your first time at Baan Ying? | 单选必填。内部值 `1st time` / `Not first time`。UI：EN Yes / No；中文 是 / 不是；泰文 ใช่ / ไม่ใช่；生成成功后写入 `generations.visitFrequency` |
+| Are you a tourist or a local? | **已删除（2026-12）**。`customerType` 字段还在，新记录一律为空 |
+| Is this your first time at Baan Ying? | **已删除（2026-12）**。`visitFrequency` 字段还在，新记录一律为空 |
 
 Origins 下拉置顶：Thailand、Singapore、Malaysia、China、Hong Kong、Taiwan。值仍写入英文国名（如 `Thailand`），并带上 `countryIso2` / `countryCode`。界面显示：EN 英文国名、中文 `nameZh`、泰文 `Intl.DisplayNames(["th"])`（如 ไทย / สิงคโปร์ / จีน）。会作为 diner origin 传给生成。
 
@@ -265,7 +299,7 @@ YOU 页标题：
 - EN：Thank you for sharing!
 - 泰文：ขอบคุณที่ร่วมแชร์!
 
-游客/本地、是否第一次也在 YOU 页（不再在 RATE）。点 Continue 翻到 RATE。YOU / RATE **不再写入** `submissions`。这些字段只在生成成功时进入 `generations`。刷新后表单仍清空。
+以上是旧 YOU 页的记录。现在点体验页「生成我的帖子」时，会把来自哪里、餐费、怎么知道我们的、用餐补充说明写进 `submissions`（见第 9 节）；生成成功时再写一份到 `generations`。刷新后表单仍清空。
 
 ---
 
@@ -300,7 +334,7 @@ YOU 页标题：
 
 联系邮箱：**admin@trendplay.com.sg**（可点 `mailto`）。
 
-政策正文写明：回答会在活动结束后保存最多 12 个月。**当前实现：** 只有生成成功才写入 Mongo `generations`（YOU / RATE 快照 + 用餐补充说明 + 3 个标题、正文、5 个 hashtag、封面标题、封面副标题、token 费用）。不再写入 `submissions`。照片、封面 JPEG、策略不入库。刷新后浏览器表单仍清空。1–2 星不生成，因此不写 `generations`。
+政策正文写明：回答会在活动结束后保存最多 12 个月。**当前实现：** 点「生成我的帖子」时写入 `submissions`（来自哪里、餐费、怎么知道我们的、用餐补充说明）；生成成功再写入 Mongo `generations`（YOU / RATE 快照 + 用餐补充说明 + 3 个标题、正文、5 个 hashtag、封面标题、封面副标题、token 费用）。照片、封面 JPEG、策略不入库。刷新后浏览器表单仍清空。1–2 星不生成，因此不写 `generations`。
 
 ---
 
@@ -314,12 +348,13 @@ YOU 页标题：
 | 2 | What did you enjoy most? | 多选可选 | The food / flavors / presentation / variety / atmosphere / service / overall experience |
 | 3 | What dish would you recommend the most? | 多选可选 | River Prawn Tom Yum / Crab Meat Curry / Stir-Fried Morning Glory / Pineapple Fried Rice / Mango Sticky Rice / Scrambled Egg Rice / Lemon Sea Bass / Garlic Shrimp / Sweet and Sour River Prawns / Green Curry Beef / Others（可填其他） |
 | 4 | Why do you recommend it? | 多选可选 | 按所选菜品显示对应理由；可多选；另有 Other 自定义理由 |
-| 5 | Tell us more about your dining experience | 必填 | 多行文本框；只用于生成，不写入 Mongo |
-| 6 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
+| 5 | Tell us more about your dining experience | 必填 | 多行文本框；用于生成，也写入 `submissions` / `generations` |
+| 6 | How do you know about us? | 单选可选 | Google Maps / Friend recommendation / Rednote（小红书）/ Douyin（抖音）/ Dianping（大众点评）/ Instagram / Facebook / TikTok / Walk-in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
+| 7 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
 
 中文菜名（问卷显示 / 标题与正文全称）：河虾冬阴功汤、咖喱蟹肉、炒空心菜、菠萝炒饭、芒果糯米饭、滑蛋饭、青柠蒸鲈鱼、蒜炒虾仁、酸甜酱炒河虾、青咖喱牛肉、其他。封面叠字用短称：冬阴功、咖喱蟹肉、炒空心菜、菠萝炒饭、芒果糯米饭、滑蛋饭、青柠蒸鲈鱼、蒜炒虾仁、酸甜酱炒河虾、青咖喱牛肉。英文青柠蒸鲈鱼为 Steamed Sea Bass with Lime，泰文为 ปลากะพงนึ่งมะนาว。
 
-点 Continue 进入 Generating。RATE 答案不单独入库，生成成功后才写入 `generations`。
+另有必填的「来自哪里」（国家）。点「生成我的帖子」进入 Generating，同时把来自哪里、餐费、怎么知道我们的、补充说明写入 `submissions`（失败只打日志 `[submissions] origin save failed`，不挡住生成）；生成成功后再写入 `generations`。
 
 补充说明标题下**不再**显示「中文按字计算…」这类说明。输入框下方仍显示 `{count} / 10`。至少 **10 个计数单位** 才能继续：
 
@@ -334,7 +369,7 @@ YOU 页标题：
 
 选项内部值保持英文（给 AI 用）。中文 / 泰文 UI 只翻译显示文案。
 
-`1st time`（Yes / 是 / ใช่）只表示第一次来 Baan Ying，不是第一次吃泰餐，也不是默认卖点。顾客已经写了菜、味道、老板或服务时，优先用那个点。只有用餐说明自己写了「第一次吃泰餐」一类的话，才可以出现「第一次吃泰餐」。`Not first time`（No / 不是 / ไม่ใช่）表示来过，不要写成第一次发现；除非用餐说明里写明常来，否则不要发明「每次来 / 又来了」。
+（「是否第一次」已不再询问，`visitFrequency` 现在一律为空，以下规则只对旧数据和用餐说明里自己写的内容有效。）`1st time`（Yes / 是 / ใช่）只表示第一次来 Baan Ying，不是第一次吃泰餐，也不是默认卖点。顾客已经写了菜、味道、老板或服务时，优先用那个点。只有用餐说明自己写了「第一次吃泰餐」一类的话，才可以出现「第一次吃泰餐」。`Not first time`（No / 不是 / ไม่ใช่）表示来过，不要写成第一次发现；除非用餐说明里写明常来，否则不要发明「每次来 / 又来了」。
 
 这些答案要转化成**个人经历**，不要逐条复述。只写这次用餐真正支持的内容点。补充说明是信息来源，不是成品标题；先抽出吸引点再改写，规则见 12.4 和 12.5。顾客自己写的食物即使不在菜单里也要保留，例如「粉红奶很好喝」。
 
@@ -792,8 +827,8 @@ Cover Composer 失败时：「Cover generation failed」+ Retry Cover（只重�
 | `generationId` | UUID |
 | `createdAt` | 生成成功时间 |
 | `customer` | YOU 快照：年龄 / 性别 / 国家 |
-| `customerType` | Tourist / Local |
-| `visitFrequency` | `1st time` / `Not first time` |
+| `customerType` | Tourist / Local（题目已删除，新记录为空） |
+| `visitFrequency` | `1st time` / `Not first time`（题目已删除，新记录为空） |
 | `mealExpenseThb` | RATE 餐费 THB |
 | `titles` | 终稿 3 个标题 |
 | `caption` | 终稿正文（含 Location & Time） |
@@ -1160,10 +1195,10 @@ Siam Center 再加这 5 个，不能抽到 centralwOrld 的标签：
 | `app/api/analytics/route.ts` | 看板汇总 / 转化率 / 按日 / 按 QR |
 | `app/api/analytics/events/route.ts` | 客户端事件（评分、XHS 等）。`rating_submitted` 的星级不是 1–5 整数时返回 400 |
 | `app/analytics/page.tsx` | 内部转化看板。可切换 centralwOrld / Siam Center，各自读自己的数据库 |
-| `lib/submissions.ts` | 旧 `submissions` 类型（现流程不再写入该集合） |
+| `lib/submissions.ts` | `submissions` 写入：来自哪里、餐费、怎么知道我们的、补充说明 |
 | `lib/generations.ts` | `generations` 写入（YOU / RATE 快照 + 标题、正文、hashtag、封面标题、token 费用） |
-| `lib/save-submission-client.ts` | 旧 submissions 客户端（现流程不再调用） |
-| `app/api/submissions/route.ts` | 旧顾客资料 API（现流程不再调用） |
+| `lib/save-submission-client.ts` | 体验页点「生成我的帖子」时调用，提交到 `/api/submissions` |
+| `app/api/submissions/route.ts` | 体验页答案 API；`discoverySource` 只接受 `DISCOVERY_SOURCES` 里的值 |
 | `lib/compress-photo.ts` | 生成前压缩照片 |
 | `lib/compliance/negative-feedback.ts` | 负面用语 → 中性表述 |
 | `lib/cover/asset-path.ts` | 服务端读取 `public/fonts`、`public/cover` |
@@ -1225,9 +1260,9 @@ Siam Center 再加这 5 个，不能抽到 centralwOrld 的标签：
 | `app/api/generate-content/route.ts` | 备用 JSON 生成接口 |
 | `app/c/[campaignId]/rating/page.tsx` | 星级第一步；非 `draw=1`、不带 `stars` 时记 `qr_scan`；`?new=1` 开始新一轮 |
 | `app/c/[campaignId]/customer/page.tsx` | 只做跳转：评分已通过就转到 experience |
-| `app/c/[campaignId]/experience/page.tsx` | 体验页：是否第一次、游客/本地、餐费、菜、理由、补充说明、来自哪里、上传照片 |
+| `app/c/[campaignId]/experience/page.tsx` | 体验页：喜欢的点、菜、理由、补充说明、怎么知道我们的、餐费、来自哪里、上传照片 |
 | `app/c/[campaignId]/*` | 消费者页面 |
-| `vercel.json` | `maxDuration`（Hobby 实际仍可能被平台上限截断） |
+| `vercel.json` | `regions: ["sin1"]`（函数跑在新加坡，和数据库同区）；`maxDuration`（Hobby 实际仍可能被平台上限截断） |
 | `next.config.ts` | `outputFileTracingIncludes`（字体 / 国旗） |
 
 ---
