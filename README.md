@@ -169,6 +169,24 @@ git push origin <commit>:refs/heads/live/baan-ying-centralworld
 
 测试数据不会进正式报表。不要删除旧的 `baan-ying` 库。
 
+**共享密钥（terminal 21 起的新店用这套，不用每家店重新输密码）：** Vercel 团队设置 → Environment Variables → Shared 里存了三条，新店只要「link」到自己的项目：
+
+| 共享变量 | 环境 | 值 |
+| --- | --- | --- |
+| `MONGODB_URI` | Production | `baan-ying-live` 账号的连接串（Atlas 里有所有库的 readWrite，库名由各项目的 `MONGODB_DB_NAME` 决定） |
+| `MONGODB_URI` | Preview | `baan-ying-preview` 账号的连接串 |
+| `MODELARK_API_KEY` | Production + Preview | ModelArk key |
+
+现在 link 了 terminal 21 和 one bangkok。centralwOrld 和 Siam Center 还用各自项目里的旧变量。项目里如果已经有同名变量，共享变量 link 不上，要先删掉项目里的那条。
+
+**加一家新店的步骤：**
+1. 店的资料（楼层、营业时间、hashtag、大众点评链接、中文名）向负责人要，不要自己编。代码里加 preset、分店、hashtag、地点等（参照 terminal 21 的提交 `0af4436`），跑一遍校验脚本。
+2. Vercel 新建项目 `baan-ying-<店>`，配 `DEPLOYMENT_ID`、`NEXT_PUBLIC_DEPLOYMENT_ID`、`AI_PROVIDER`、`MONGODB_DB_NAME`（Production = `<店>`，Preview = `<店>-preview`，Development = `<店>-dev`），生产分支设为 `live/baan-ying-<店>`。
+3. 在 Shared 里把三条共享变量 link 到新项目。
+4. Atlas → Database Access：给 `baan-ying-preview` 加 `<店>-preview` 的 readWrite，给 `baan-ying-local-dev` 加 `<店>-dev` 的 readWrite。`baan-ying-live` 不用改。
+5. 新项目第一次构建会直接变成正式站，测试域名会 404，要再手动建一次 main 的 Preview 部署（`POST /v13/deployments`，ref 用 main，不带 target）。
+6. 在测试站打分、填表、生成一篇，确认地点、楼层、营业时间和 hashtag 都对，再 `npm run release -- <店>`。
+
 **Demo 站：** `https://seedai-demo.vercel.app` 是另一个仓库 `chloetangg/seedai-demo`（品牌名一律显示 Your Brand，网址不带 baan-ying，数据写进 `nara-thai-mockup`）。它**不会**跟着 `main` 自动更新，要手动把 `main` 的新 commit 同步过去。
 
 ---
