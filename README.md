@@ -384,7 +384,7 @@ YOU 页标题：
 | 2 | What did you enjoy most? | 多选可选 | The food / flavors / presentation / variety / atmosphere / service / overall experience |
 | 3 | What dish would you recommend the most? | 多选可选 | River Prawn Tom Yum / Crab Meat Curry / Stir-Fried Morning Glory / Pineapple Fried Rice / Mango Sticky Rice / Scrambled Egg Rice / Lemon Sea Bass / Garlic Shrimp / Sweet and Sour River Prawns / Green Curry Beef / Others（可填其他） |
 | 4 | Tell us more about your dining experience | 必填 | 多行文本框；用于生成，也写入 `submissions` / `generations` |
-| 5 | How do you know about us? | 单选可选 | Google Maps / Friend recommendation / Rednote（小红书）/ Douyin（抖音）/ Dianping（大众点评）/ Instagram / Facebook / TikTok / Walk-in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
+| 5 | How do you know about us? | 单选可选 | Google Maps / Rednote（小红书）/ Dianping（大众点评）/ Friend recommendation / Walk in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
 | 6 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
 
 **推荐理由不再问顾客。**「Why do you recommend it?」已从问卷删除，但每道菜的 3 个理由（`lib/recommendation-reasons.ts` 的 `DISH_RECOMMENDATION_REASONS`）仍是生成素材：点「Generate My Post」时，每道选中的菜（Others 除外）随机抽 1 个理由，当作顾客选的推荐理由传给生成（`pickRecommendationReasons`）。服务器端对推荐理由的处理不变。

@@ -279,6 +279,15 @@ function settleOneEmoji(line: string) {
     const without = line.slice(0, index) + line.slice(index + emoji.length);
     if (start === index) return null;
     const lead = without.slice(start).match(/^[ \t]*/)?.[0].length ?? 0;
+    const firstClause = stripEmoji(without.slice(start + lead).split(CLAUSE_BREAK)[0] ?? "");
+    if (isFoodEmoji(emoji) && !fitsFood(emoji, firstClause)) {
+      // The sentence opens on another food: keep the emoji in its own clause, at the end of it.
+      const rest = without.slice(index);
+      const breakAt = rest.search(/[，,、；;：:。！？!?]/u);
+      const at = breakAt < 0 ? without.length : index + breakAt;
+      if (at === index) continue;
+      return `${without.slice(0, at)}${emoji}${without.slice(at)}`;
+    }
     if (new RegExp(`^${EMOJI_CLUSTER}`, "u").test(without.slice(start + lead))) return without;
     return `${without.slice(0, start + lead)}${emoji}${without.slice(start + lead)}`;
   }
@@ -318,21 +327,72 @@ function foodEmojiFor(text: string) {
   return FOOD_EMOJI_WORDS.find((row) => row.words.test(text))?.emoji ?? "";
 }
 
-/** A food emoji names a food in its own sentence. Wrong food → that sentence's food. No food at all → dropped. */
+const FOOD_EMOJI_RE = new RegExp(
+  `(${FOOD_EMOJI_WORDS.map((row) => row.emoji.replace(/\uFE0F/g, "")).join("|")})\\uFE0F?`,
+  "gu",
+);
+
+function stripEmoji(text: string) {
+  return text.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "");
+}
+
+function isFoodEmoji(emoji: string) {
+  return FOOD_EMOJI_WORDS.some((row) => row.emoji.replace(/\uFE0F/g, "") === emoji.replace(/\uFE0F/g, ""));
+}
+
+function fitsFood(emoji: string, plain: string) {
+  const row = FOOD_EMOJI_WORDS.find((item) => item.emoji.replace(/\uFE0F/g, "") === emoji.replace(/\uFE0F/g, ""));
+  if (!row || !row.words.test(plain)) return false;
+  return !(/鲈鱼/.test(plain) && (row.emoji === "🍋" || row.emoji === "🥭"));
+}
+
+/**
+ * The food an emoji at `index` talks about: its own clause (the text it ends, or the one it opens),
+ * then the nearest earlier clause of the same sentence, then the next one.
+ * "鲈鱼很嫩，芒果糯米饭也刚好，不会太腻🐟" → the 🐟 belongs to 芒果糯米饭, not to 鲈鱼.
+ */
+function foodTextForEmoji(sentence: string, index: number) {
+  const clauses: Array<{ start: number; end: number }> = [];
+  let start = 0;
+  for (const match of sentence.matchAll(/[，,、；;：:。！？!?\n]|(?<=\p{Extended_Pictographic}\uFE0F?)\s+/gu)) {
+    const end = match.index ?? 0;
+    clauses.push({ start, end });
+    start = end + match[0].length;
+  }
+  clauses.push({ start, end: sentence.length });
+  const before = stripEmoji(sentence.slice(0, index)).trim();
+  let own = clauses.findIndex((clause) => index >= clause.start && index <= clause.end);
+  if (own < 0) own = clauses.length - 1;
+  const ownText = (i: number) => stripEmoji(sentence.slice(clauses[i]!.start, clauses[i]!.end));
+  const opensClause = !stripEmoji(sentence.slice(clauses[own]!.start, index)).trim() && before.length > 0;
+  const order: number[] = [own];
+  if (!opensClause) for (let i = own - 1; i >= 0; i -= 1) order.push(i);
+  for (let i = own + 1; i < clauses.length; i += 1) order.push(i);
+  if (opensClause) for (let i = own - 1; i >= 0; i -= 1) order.push(i);
+  for (const i of order) {
+    const text = ownText(i);
+    if (foodEmojiFor(text)) return text;
+  }
+  return "";
+}
+
+/** A food emoji names the food of its own clause. Wrong food → that clause's food. No food in the sentence → dropped. */
 function fixCaptionFoodEmojis(story: string) {
   return story
     .split(/(?<=[。！？!?\n])/u)
     .map((sentence) => {
-      const plain = sentence.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "");
       let next = sentence;
-      for (const row of FOOD_EMOJI_WORDS) {
-        const base = row.emoji.replace(/\uFE0F/g, "");
-        if (!next.includes(base)) continue;
-        const fits = row.words.test(plain) && !(/鲈鱼/.test(plain) && (row.emoji === "🍋" || row.emoji === "🥭"));
-        if (fits) continue;
-        const replacement = foodEmojiFor(plain);
-        const swap = replacement && !next.includes(replacement.replace(/\uFE0F/g, "")) ? replacement : "";
-        next = next.replace(new RegExp(`${base}\\uFE0F?`, "u"), swap);
+      for (let guard = 0; guard < 12; guard += 1) {
+        const bad = [...next.matchAll(FOOD_EMOJI_RE)].find((match) => {
+          const text = foodTextForEmoji(next, match.index ?? 0);
+          return !fitsFood(match[0], text);
+        });
+        if (!bad) break;
+        const index = bad.index ?? 0;
+        const replacement = foodEmojiFor(foodTextForEmoji(next, index));
+        const others = next.slice(0, index) + next.slice(index + bad[0].length);
+        const swap = replacement && !others.includes(replacement.replace(/\uFE0F/g, "")) ? replacement : "";
+        next = `${next.slice(0, index)}${swap}${next.slice(index + bad[0].length)}`;
       }
       return next;
     })
@@ -464,7 +524,7 @@ export function ensureCaptionEmojis(caption: string, style?: HumanStyleSelection
   const withLocation = (body: string) => (location ? `${body}\n\n${location}` : body);
   if (customerBannedEmoji(note)) return withLocation(stripCaptionEmojis(story));
   const placed = attachOrphanEmoji(
-    tidyEmojiPunctuation(settleCaptionEmojiPlacement(fixCaptionFoodEmojis(story)), keepClusters),
+    tidyEmojiPunctuation(fixCaptionFoodEmojis(settleCaptionEmojiPlacement(fixCaptionFoodEmojis(story))), keepClusters),
   );
   return withLocation(topUpRelatedEmojis(placed, style, seeded));
 }
