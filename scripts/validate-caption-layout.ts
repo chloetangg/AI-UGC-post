@@ -2,6 +2,7 @@
 import { applyCaptionLayout, CAPTION_LAYOUTS, pickCaptionLayout, repairSentenceStubs } from "../lib/caption-layout";
 import { arrangeDiningStory } from "../lib/caption-story";
 import { finalizeOfficialLocationTime, LOCATION_TIME_FORMAT_IDS } from "../lib/locations";
+import { ensureGenerationVariation, planGenerationVariation } from "../lib/generation-variation";
 import { pickStoryScope } from "../lib/story-scope";
 
 process.env.DEPLOYMENT_ID = "baan-ying-one-bangkok";
@@ -63,6 +64,28 @@ const wrote = pickStoryScope({
 assert(!/芒果|不腻/.test(wrote.diningExperienceNote) && /老板很帅/.test(wrote.diningExperienceNote), wrote.diningExperienceNote);
 const two = { ...many, recommendedDishes: many.recommendedDishes.slice(0, 2) };
 assert(pickStoryScope(two) === two, "changed a short selection");
+
+// A filler line must not repeat what the caption already says in slightly different words.
+const eaten = "青咖喱牛肉奶香很浓，一不小心就吃了两碗。老板真的很帅。";
+const visit = {
+  diningNote: "青咖喱牛肉很下饭，吃了两碗米饭。老板很帅",
+  dishes: ["青咖喱牛肉", "芒果糯米饭", "滑蛋饭"],
+  enjoyMost: [],
+  recommendTo: ["青咖喱牛肉很下饭"],
+  branch: "Baan Ying (one bangkok, 3rd Floor)",
+};
+for (let variantIndex = 0; variantIndex < 12; variantIndex += 1) {
+  const out = ensureGenerationVariation({
+    titles: ["老板真的很帅", "青咖喱牛肉很下饭", "吃了两碗"],
+    caption: eaten,
+    coverTitle: "老板很帅",
+    coverSubtitle: "很下饭",
+    plan: planGenerationVariation({ context: visit, variantIndex }),
+    context: visit,
+    variantIndex,
+  }).caption;
+  assert((out.match(/吃了两碗/g) ?? []).length === 1, `repeated 吃了两碗: ${out}`);
+}
 
 for (const format of LOCATION_TIME_FORMAT_IDS) {
   const out = finalizeOfficialLocationTime({ caption: "咖喱蟹肉很下饭。", branch: "Baan Ying (one bangkok, 3rd Floor)", placement: "standalone", format }).caption;

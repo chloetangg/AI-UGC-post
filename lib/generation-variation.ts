@@ -1040,11 +1040,27 @@ function placeClauseTold(caption: string, fact: ExperienceFact, context: CoverTi
     .some((part) => pieces.every((piece) => part.includes(piece)));
 }
 
+/** 吃了两碗米饭 adds nothing after 一不小心就吃了两碗: every clause already has most of its words, in one run, in the caption. */
+function mostlyTold(caption: string, line: string) {
+  const plain = (text: string) => text.replace(/[^\p{Script=Han}A-Za-z0-9]/gu, "");
+  const told = plain(caption);
+  const clauses = line.split(/[，,；;。！？!?]/u).map(plain).filter(Boolean);
+  return (
+    clauses.length > 0 &&
+    clauses.every((clause) => {
+      const run = Math.max(4, Math.ceil(clause.length * 0.6));
+      if (clause.length < run) return told.includes(clause);
+      return Array.from({ length: clause.length - run + 1 }, (_, at) => clause.slice(at, at + run)).some((part) => told.includes(part));
+    })
+  );
+}
+
 /** 太下饭了 and 很下饭 are the same point. A filler line that only changes the degree word is not added. */
 function saidAlready(caption: string, line: string, context: CoverTitleContext) {
   const bare = (text: string) => text.replace(/真的|特别|非常|挺|很|太|超|了|[^\p{Script=Han}A-Za-z0-9]/gu, "");
   const dish = selectedDishNames(context).find((name) => line.includes(name)) ?? "";
-  if (!dish || !caption.includes(dish)) return false;
+  if (!dish) return mostlyTold(caption, line);
+  if (!caption.includes(dish)) return false;
   const point = bare(line.replace(dish, ""));
   return point.length >= 2 && bare(caption).includes(point);
 }
