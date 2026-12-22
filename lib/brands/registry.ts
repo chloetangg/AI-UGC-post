@@ -1,8 +1,10 @@
 import { FATT_CHICKEN } from "@/lib/brands/fatt-chicken";
+import { ORANUCH } from "@/lib/brands/oranuch";
 import type { BrandConfig } from "@/lib/brands/types";
 
 const BRANDS: Record<string, BrandConfig> = {
   [FATT_CHICKEN.id]: FATT_CHICKEN,
+  [ORANUCH.id]: ORANUCH,
 };
 
 export function listBrandIds() {
