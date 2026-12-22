@@ -1,0 +1,29 @@
+import { FATT_CHICKEN } from "@/lib/brands/fatt-chicken";
+import type { BrandConfig } from "@/lib/brands/types";
+
+const BRANDS: Record<string, BrandConfig> = {
+  [FATT_CHICKEN.id]: FATT_CHICKEN,
+};
+
+export function listBrandIds() {
+  return Object.keys(BRANDS);
+}
+
+export function getBrandConfig(brandId: string): BrandConfig | null {
+  return BRANDS[brandId] ?? null;
+}
+
+/**
+ * The brand this deployment serves, from BRAND_ID. Every deployment serves at most one brand.
+ * Baan Ying deployments do not set BRAND_ID, so the /b pages and APIs stay closed there.
+ */
+export function deploymentBrandId() {
+  return process.env.BRAND_ID?.trim() || "";
+}
+
+/** The brand for a /b/[brandId] request, or null when this deployment does not serve it. */
+export function brandForRequest(brandId: string): BrandConfig | null {
+  const id = brandId.trim();
+  if (!id || id !== deploymentBrandId()) return null;
+  return getBrandConfig(id);
+}
