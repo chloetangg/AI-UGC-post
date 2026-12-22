@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { compressPhotosForGenerate } from "@/lib/compress-photo";
+import { fetchWithBackup } from "@/lib/fetch-with-backup";
 import { countWords, type BrandAnswers } from "@/lib/brands/answers";
+import { brandPrivacyText } from "@/lib/brands/privacy";
 import type { BrandConfig, BrandOption, PostLanguage, UiLanguage } from "@/lib/brands/types";
 import { drawBrandCover } from "./cover";
 import { notoSansSc, notoSansThai, spaceGrotesk } from "./fonts";
+import { brandThemeStyle } from "./theme";
 import styles from "./brand.module.css";
 
 type Photo = { file: File; url: string };
@@ -15,26 +18,21 @@ type Step = 0 | 1 | 2 | 3;
 const MAX_PHOTOS = 5;
 const PHOTO_TYPES = /^image\/(jpeg|png|webp)$/;
 
-export function brandThemeStyle(brand: BrandConfig): CSSProperties {
-  const t = brand.theme;
-  return {
-    "--bg": t.bg,
-    "--card": t.card,
-    "--ink": t.ink,
-    "--mute": t.mute,
-    "--line": t.line,
-    "--deep": t.deep,
-    "--accent": t.accent,
-    "--accentSoft": t.accentSoft,
-    "--done": t.done,
-  } as CSSProperties;
-}
-
 function label(option: BrandOption, lang: UiLanguage) {
   return option[lang];
 }
 
 const noopSubscribe = () => () => {};
+
+/** crypto.randomUUID only exists on https and localhost; a phone testing over the local network has neither. */
+function newId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 /** Country names come from the browser (as on the test page); the server renders the ISO code until then. */
 function useInBrowser() {
@@ -65,17 +63,20 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
   const [error, setError] = useState("");
   const [post, setPost] = useState<Post | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [redeemCode, setRedeemCode] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [copyLabel, setCopyLabel] = useState("");
   const [saveLabel, setSaveLabel] = useState("");
   const coverBlob = useRef<Blob | null>(null);
-  const request = useRef<AbortController | null>(null);
+  /** One id per guest, kept for every regenerate so the guest keeps one redeem code. */
+  const submissionId = useRef<string | null>(null);
+  /** Only the reply to the latest tap is shown. */
+  const latestRequest = useRef(0);
 
   const inBrowser = useInBrowser();
   const t = brand.ui[lang];
+  const privacy = brandPrivacyText(lang, brand.displayName);
   const words = countWords(q3, lang);
 
   useEffect(() => {
@@ -134,24 +135,27 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
     setCoverUrl(null);
     setStep(3);
     setGenerating(true);
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
+    const ticket = ++latestRequest.current;
+    submissionId.current ??= newId();
     const answers: BrandAnswers = { uiLanguage: lang, postLanguage, q4: q4!, q5: q5!, q6: q6!, q1, q2, q3, q8 };
     try {
       const form = new FormData();
-      form.set("payload", JSON.stringify({ answers, submissionId }));
+      form.set(
+        "payload",
+        JSON.stringify({ answers, submissionId: submissionId.current, requestId: newId() }),
+      );
       for (const file of await compressPhotosForGenerate(photos.map((photo) => photo.file))) {
         form.append("photos", file);
       }
-      const response = await fetch(`/api/b/${brand.id}/generate`, {
-        method: "POST",
-        body: form,
-        signal: controller.signal,
-      });
+      // Same timing as the Baan Ying generate request: a lost reply is sent again after 20 s, and given up after 60 s.
+      const response = await fetchWithBackup(
+        `/api/b/${brand.id}/generate`,
+        { method: "POST", body: form },
+        { backupAfterMs: 20_000, giveUpAfterMs: 60_000 },
+      );
+      if (ticket !== latestRequest.current) return;
       const data = (await response.json().catch(() => ({}))) as {
         post?: Post;
-        submissionId?: string | null;
         redeemCode?: string | null;
         error?: string;
       };
@@ -160,7 +164,6 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
         return;
       }
       setPost(data.post);
-      if (data.submissionId) setSubmissionId(data.submissionId);
       setRedeemCode(data.redeemCode ?? redeemCode);
       setSaveFailed(!data.redeemCode && !redeemCode);
       setCopyLabel("");
@@ -177,10 +180,10 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
         if (old) URL.revokeObjectURL(old);
         return blob ? URL.createObjectURL(blob) : null;
       });
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") setError(t.fail);
+    } catch {
+      if (ticket === latestRequest.current) setError(t.fail);
     } finally {
-      if (request.current === controller) setGenerating(false);
+      if (ticket === latestRequest.current) setGenerating(false);
     }
   }
 
@@ -400,6 +403,14 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
               <button type="button" className={styles.btnAlt} onClick={() => go(1)}>{t.back}</button>
               <button type="button" className={styles.btn} onClick={generate}>{t.generate}</button>
             </div>
+            <p className={styles.consent}>
+              {privacy.notice}
+              {lang === "zh" ? "" : " "}
+              <a href={`/b/${brand.id}/privacy?lang=${lang}`} target="_blank" rel="noopener">
+                {privacy.noticeLink}
+              </a>
+              {privacy.noticeEnd}
+            </p>
           </section>
         )}
 

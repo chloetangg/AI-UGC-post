@@ -53,11 +53,13 @@
 }
 .langs {
   display: flex;
+  flex: none;
   background: #ffffff14;
   border-radius: 999px;
   padding: 3px;
 }
 .langs button {
+  white-space: nowrap;
   border: 0;
   background: none;
   color: #f6f3ec;
@@ -424,4 +426,43 @@ textarea.field {
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 10px;
+}
+.langs a {
+  white-space: nowrap;
+  color: #f6f3ec;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.langs a[aria-current="page"] {
+  background: #f6f3ec;
+  color: var(--deep);
+  font-weight: 600;
+}
+.privacy h2 {
+  font-size: 18px;
+  margin: 18px 0 6px;
+}
+.privacy section:first-child h2 {
+  margin-top: 0;
+}
+.privacy p,
+.privacy ul {
+  margin: 0 0 8px;
+  color: var(--ink);
+}
+.privacy ul {
+  padding-left: 20px;
+}
+.consent {
+  font-size: 13px;
+  color: var(--mute);
+  margin: 12px 0 0;
+}
+.consent a {
+  color: var(--accent);
 }

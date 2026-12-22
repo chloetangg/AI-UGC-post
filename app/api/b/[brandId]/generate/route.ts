@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { runAfterResponse } from "@/lib/after-response";
 import { resolveAiProvider } from "@/lib/ai-provider";
 import { parseBrandAnswers } from "@/lib/brands/answers";
 import { BrandDatabaseConfigError, type StoredPost } from "@/lib/brands/db";
@@ -10,7 +11,7 @@ import {
   type BrandPost,
 } from "@/lib/brands/prompt";
 import { brandForRequest } from "@/lib/brands/registry";
-import { saveGeneratedPost, type IncomingPhoto } from "@/lib/brands/submissions";
+import { attachPost, reserveSubmission, type IncomingPhoto } from "@/lib/brands/submissions";
 import { withModelArkJsonRetry } from "@/lib/modelark/json-retry";
 import {
   createModelArkResponse,
@@ -33,6 +34,11 @@ export const maxDuration = 60;
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 4_000_000;
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function saveError(error: unknown) {
+  return error instanceof BrandDatabaseConfigError || error instanceof Error ? error.message : String(error);
+}
 
 /** Photos the guest sent, resized for storage and for the model (same size rule as /api/generate). */
 async function readPhotos(form: FormData): Promise<IncomingPhoto[]> {
@@ -136,7 +142,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
     return Response.json({ error: "Expected form data" }, { status: 400 });
   }
   const rawPayload = form.get("payload");
-  let payload: { answers?: unknown; submissionId?: unknown } = {};
+  let payload: { answers?: unknown; submissionId?: unknown; requestId?: unknown } = {};
   try {
     payload = typeof rawPayload === "string" ? JSON.parse(rawPayload) : {};
   } catch {
@@ -144,12 +150,20 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   }
   const parsed = parseBrandAnswers(brand, payload.answers);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+  // Both ids come from the browser: one per guest, one per tap on the generate button.
+  const submissionId = typeof payload.submissionId === "string" ? payload.submissionId : "";
+  const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+  if (!UUID.test(submissionId) || !UUID.test(requestId)) {
+    return Response.json({ error: "submissionId and requestId are required" }, { status: 400 });
+  }
   const photos = await readPhotos(form);
   if (!photos.length) return Response.json({ error: "At least 1 photo is required" }, { status: 400 });
-  const submissionId =
-    typeof payload.submissionId === "string" && /^[0-9a-f-]{36}$/.test(payload.submissionId)
-      ? payload.submissionId
-      : undefined;
+
+  // The code is reserved while the model writes. A failed save does not stop the guest from getting the post.
+  const reserved = reserveSubmission({ brand, submissionId, answers: parsed.answers }).catch((error) => {
+    console.error(`[brand-submissions] brand=${brand.id} reserve failed: ${saveError(error)}`);
+    return null;
+  });
 
   const prompt = buildBrandPrompt(brand, parsed.answers, photos.length);
   let provider: "modelark" | "openai";
@@ -172,6 +186,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   logGenerationCost(cost);
   const post: StoredPost = {
     ...written.post,
+    requestId,
     hashtags: pickBrandHashtags(brand),
     provider,
     model: written.model,
@@ -180,18 +195,19 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
     createdAt: new Date(),
   };
 
-  let saved: { submissionId: string; redeemCode: string } | null = null;
-  try {
-    saved = await saveGeneratedPost({ brand, submissionId, answers: parsed.answers, photos, post });
-  } catch (error) {
-    // Like /api/generate: a failed save does not stop the guest from getting the post.
-    const reason = error instanceof BrandDatabaseConfigError ? error.message : error instanceof Error ? error.message : String(error);
-    console.error(`[brand-submissions] brand=${brand.id} save failed: ${reason}`);
+  const redeemCode = await reserved;
+  if (redeemCode) {
+    await runAfterResponse(async () => {
+      try {
+        await attachPost({ brand, submissionId, photos, post });
+      } catch (error) {
+        console.error(`[brand-submissions] brand=${brand.id} save failed: ${saveError(error)}`);
+      }
+    });
   }
 
   return Response.json({
     post: { title: post.title, body: post.body, cover: post.cover, hashtags: post.hashtags },
-    submissionId: saved?.submissionId ?? null,
-    redeemCode: saved?.redeemCode ?? null,
+    redeemCode,
   });
 }

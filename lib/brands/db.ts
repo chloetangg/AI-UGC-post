@@ -17,6 +17,8 @@ export const PHOTOS_COLLECTION = "brand_photos";
 export const REDEMPTIONS_COLLECTION = "brand_redemptions";
 
 export type StoredPost = BrandPost & {
+  /** One per tap on the generate button. A backup copy of the same request carries the same id, so it is saved once. */
+  requestId: string;
   hashtags: string[];
   provider: string;
   model: string;
@@ -35,10 +37,10 @@ export type SubmissionDocument = {
   /** The offer that was live when the guest took part. */
   reward: BrandConfig["reward"];
   photoIds: string[];
-  /** Every version the guest generated, oldest first. */
+  /** Every version the guest generated, oldest first. Empty until the first post is saved. */
   posts: StoredPost[];
-  /** Same as the last item of posts. */
-  latestPost: StoredPost;
+  /** Same as the last item of posts. Missing until the first post is saved. */
+  latestPost?: StoredPost;
   redeemed: boolean;
 };
 

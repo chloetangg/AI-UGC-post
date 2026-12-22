@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { BrandConfig } from "@/lib/brands/types";
-import { brandThemeStyle } from "../brand-flow-client";
+import { brandThemeStyle } from "../theme";
 import styles from "../brand.module.css";
 
 const PIN_HEADER = "x-staff-pin";
@@ -11,7 +11,7 @@ type Lookup = {
   redeemCode: string;
   createdAt: string;
   photoCount: number;
-  post: { title: string; body: string; hashtags: string[] };
+  post: { title: string; body: string; hashtags: string[] } | null;
   answers: { q8: string; q6: string; postLanguage: string };
   redemption: { staffName: string; postUrl: string; note: string; verifiedAt: string } | null;
 };
@@ -125,9 +125,15 @@ export function StaffClient({ brand }: { brand: BrandConfig }) {
                   <img key={url} src={url} alt="Guest photo" />
                 ))}
               </div>
-              <div className={styles.ptitle}>{found.post.title}</div>
-              <div className={styles.pbody}>{found.post.body}</div>
-              <div className={styles.tags}>{found.post.hashtags.join(" ")}</div>
+              {found.post ? (
+                <>
+                  <div className={styles.ptitle}>{found.post.title}</div>
+                  <div className={styles.pbody}>{found.post.body}</div>
+                  <div className={styles.tags}>{found.post.hashtags.join(" ")}</div>
+                </>
+              ) : (
+                <p className={styles.note}>The post for this code was not saved. Check the guest&apos;s published post on their phone.</p>
+              )}
 
               {found.redemption ? (
                 <p className={styles.ok}>
