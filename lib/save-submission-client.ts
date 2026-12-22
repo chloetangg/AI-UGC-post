@@ -1,3 +1,4 @@
+import { fetchWithBackup } from "@/lib/fetch-with-backup";
 import type { CustomerInfo } from "@/types/customer";
 
 export async function saveSubmissionToServer(input: {
@@ -12,7 +13,7 @@ export async function saveSubmissionToServer(input: {
   origin?: string;
   diningExperienceNote?: string;
 }) {
-  const response = await fetch("/api/submissions", {
+  const response = await fetchWithBackup("/api/submissions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -36,7 +37,7 @@ export async function saveSubmissionToServer(input: {
       diningExperienceNote: input.diningExperienceNote,
     }),
     keepalive: true,
-  });
+  }, { backupAfterMs: 8_000, giveUpAfterMs: 25_000 });
   if (!response.ok) {
     throw new Error("Could not save submission");
   }

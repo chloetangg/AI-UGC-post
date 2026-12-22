@@ -1,3 +1,4 @@
+import { fetchWithBackup } from "@/lib/fetch-with-backup";
 import { DEFAULT_COVER_FONT_ID, DEFAULT_COVER_TEMPLATE_ID } from "@/types/content";
 
 export { DEFAULT_COVER_FONT_ID, DEFAULT_COVER_TEMPLATE_ID };
@@ -105,10 +106,10 @@ export async function composeCoverImage(input: {
     form.append("images", extra);
   }
 
-  const response = await fetch("/api/compose-cover?raw=1", {
+  const response = await fetchWithBackup("/api/compose-cover?raw=1", {
     method: "POST",
     body: form,
-  });
+  }, { backupAfterMs: 12_000, giveUpAfterMs: 40_000 });
 
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok) {

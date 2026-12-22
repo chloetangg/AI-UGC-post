@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchWithBackup } from "@/lib/fetch-with-backup";
 import {
   createContext,
   useCallback,
@@ -653,10 +654,10 @@ export function CampaignFlowProvider({
     );
     uploadPhotos.forEach((file) => form.append("photos", file));
 
-    const response = await fetch("/api/generate", {
+    const response = await fetchWithBackup("/api/generate", {
       method: "POST",
       body: form,
-    });
+    }, { backupAfterMs: 20_000, giveUpAfterMs: 60_000 });
     let data: GeneratedContent & {
       error?: string;
       locationFormat?: string;
