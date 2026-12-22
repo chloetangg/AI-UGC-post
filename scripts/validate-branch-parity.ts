@@ -404,7 +404,8 @@ async function runChild() {
         .filter((message) => message.role === role)
         .flatMap((message) => message.content.map((part) => part.text ?? ""))
         .join("\n");
-    const label = body.text?.format?.name ?? "";
+    // The main request sends no response schema.
+    const label = body.text?.format?.name ?? "xiaohongshu_ugc_post";
     current?.modelArkCalls.push({ label, system: textOf("system"), user: textOf("user") });
     const output = label === "xiaohongshu_ugc_post" ? pendingModel : null;
     if (!output) throw new Error(`unexpected ModelArk call ${label}`);
@@ -527,6 +528,22 @@ function lineDiff(a: string, b: string, cw: Place, siam: Place, tag = "siam") {
   return out;
 }
 
+/** One Bangkok posts never show hours, so lines about hours and the drawn template may differ there. */
+const NO_HOURS_STORES = new Set(["baan-ying-one-bangkok"]);
+const HOURS_LINE =
+  /Official hours \(locked\)|Style: location (?:only, no|\+ official) hours|If hours are requested|THIS ROUND LOCATION PLAN: standalone/;
+/** A case that asks for a template with hours makes such a store draw another one, which shifts the later draws. */
+const DRAWN_LINE = /Restaurant, every time:|Hashtags use the same letters|short lines, one sentence per|^\s*\S+\+\s+(?:\d+ paragraphs|ONE paragraph)/;
+
+/** The story without the location block, paragraph breaks, or letter case. */
+function storyOnly(caption: string) {
+  return caption
+    .replace(/(?:就在\s*|这家分店就在|喜欢泰餐的快来|赶紧码住)?📍[\s\S]*$/u, "")
+    .replace(/\n\s*baan ying\s*$/i, "")
+    .replace(/\s/g, "")
+    .toLowerCase();
+}
+
 function postText(body: Record<string, unknown>) {
   return [
     ...((body.titles as string[] | undefined) ?? []),
@@ -567,16 +584,22 @@ function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
         if (result.modelArkCalls.length === 0) fail(a.id, `${name} made no ModelArk call`);
         const text = postText(result.body);
         const leaked = text.match(own.foreign);
+        if (NO_HOURS_STORES.has(own.deployment) && /⏰|营业时间|\d{1,2}[:：]\d{2}/.test(String(result.body.caption ?? ""))) {
+          fail(a.id, `${name} caption shows hours: ${String(result.body.caption)}`);
+        }
         if (leaked) fail(a.id, `${name} output names another branch: ${leaked[0]}`);
         if (testCase.invented && testCase.invented.test(text)) fail(a.id, `${name} kept an invented dish`);
       }
+      const noHours = NO_HOURS_STORES.has(otherId);
+      const redrawn = noHours && a.body.locationFormat !== b.body.locationFormat;
+      const expected = (line: string) => noHours && (HOURS_LINE.test(line) || (redrawn && DRAWN_LINE.test(line)));
       const labels = (r: CaseResult) => r.modelArkCalls.map((call) => call.label).join(",");
       if (labels(a) !== labels(b)) fail(a.id, `ModelArk calls cw=[${labels(a)}] ${tag}=[${labels(b)}]`);
       for (const [index, call] of a.modelArkCalls.entries()) {
         const otherCall = b.modelArkCalls[index];
         if (!otherCall) continue;
-        const sys = lineDiff(call.system, otherCall.system, cwPlace, otherPlace, tag);
-        const usr = lineDiff(call.user, otherCall.user, cwPlace, otherPlace, tag);
+        const sys = lineDiff(call.system, otherCall.system, cwPlace, otherPlace, tag).filter((line) => !expected(line));
+        const usr = lineDiff(call.user, otherCall.user, cwPlace, otherPlace, tag).filter((line) => !expected(line));
         if (sys.length) fail(a.id, `[${call.label}] ${tag} system prompt differs:\n${sys.join("\n")}`);
         if (usr.length) fail(a.id, `[${call.label}] ${tag} user prompt differs:\n${usr.join("\n")}`);
       }
@@ -587,8 +610,13 @@ function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
           field === "titles"
             ? ((body.titles as string[] | undefined) ?? []).map((title) => title.replace(/^🇹🇭/, "")).sort()
             : body[field];
-        const left = canon(JSON.stringify(value(a.body) ?? null), cwPlace);
-        const right = canon(JSON.stringify(value(b.body) ?? null), otherPlace);
+        if (redrawn && field === "locationFormat") continue;
+        const plain = (text: string) => {
+          if (noHours && field === "caption") return storyOnly(text);
+          return redrawn ? text.toLowerCase() : text;
+        };
+        const left = plain(canon(JSON.stringify(value(a.body) ?? null), cwPlace).replace(/\\n/g, "\n"));
+        const right = plain(canon(JSON.stringify(value(b.body) ?? null), otherPlace).replace(/\\n/g, "\n"));
         if (left !== right) fail(a.id, `${tag} ${field} differs\n    cw:   ${left}\n    ${tag}: ${right}`);
       }
     }

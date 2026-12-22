@@ -9,14 +9,12 @@ type GeneratingStateProps = {
   error?: boolean;
   errorMessage?: string;
   onRetry?: () => void;
-  phase?: "post" | "cover";
 };
 
 export function GeneratingState({
   error = false,
   errorMessage,
   onRetry,
-  phase = "post",
 }: GeneratingStateProps) {
   const t = useT();
   const [progress, setProgress] = useState(12);
@@ -56,7 +54,7 @@ export function GeneratingState({
         </div>
       </div>
       <p className="font-display text-2xl text-foreground">
-        {phase === "cover" ? t.generating.cover : t.generating.post}
+        {t.generating.post}
       </p>
       <p className="mt-2 text-sm text-muted-foreground">{t.generating.wait}</p>
       <div className="mt-8 w-full max-w-xs">

@@ -67,7 +67,10 @@ export const modelArkRewriteSchema = {
 export const MODELARK_OUTPUT_APPENDIX = `OUTPUT SHAPE FOR THIS CALL ONLY. Do not change the story, the titles, or the paragraph breaks.
 Return captionParagraphs as an array. Each item is one paragraph and must not contain a line break. The server joins the items with a blank line.
 Do not return evidenceSource, customerEvidenceUsed, selectedTemplateId, suitableTemplateIds, selectedKspId, selectedStorylineId, selectedContentAngleId, or selectedSearchKeyword. Those are chosen locally.
-titles has exactly 3 strings. hashtags has exactly 5 strings. mainTitle and subTitle stay separate strings.`;
+titles has exactly 3 strings. hashtags has exactly 5 strings. mainTitle and subTitle stay separate strings.
+Write the JSON minified on ONE line: no line breaks, no indentation, no Markdown fence, nothing before or after it.
+Return only this object, with these keys in this order and real content: {"titles":["..","..",".."],"captionParagraphs":[".."],"hashtags":["#..","#..","#..","#..","#.."],"mainTitle":"..","subTitle":"..","selectedPhotoIndex":0,"selectedPhotoIndexes":[0],"photoSelectionReason":"..","remainingPhotoOrder":[],"remainingOrderPattern":""}`;
+
 
 export const MODELARK_TITLE_RETRY_HINT = `The previous output was rejected because it did not contain exactly 3 non-empty titles. Return titles as an array of exactly 3 non-empty strings. Do not leave a title blank and do not return only 2 titles.`;
 

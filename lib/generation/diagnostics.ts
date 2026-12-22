@@ -27,6 +27,7 @@ export const DIAGNOSTIC_STAGE_ORDER = [
   "separateHeadlinesFromNote",
   "enforceCustomerEvidence",
   "ensureCaptionEmojis",
+  "applyCaptionLayout",
   "finalizeOfficialLocationTime",
   "ensureTitleFormats+fixFruitEmojisInTitles",
   "applyBrandSpelling",

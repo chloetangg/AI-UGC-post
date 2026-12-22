@@ -469,7 +469,8 @@ async function runChild() {
       response_format?: { json_schema?: { name?: string } };
     };
     if (target.includes("bytepluses.com/api/v3/responses")) {
-      const label = body.text?.format?.name ?? "";
+      // The main request sends no response schema.
+      const label = body.text?.format?.name ?? "xiaohongshu_ugc_post";
       current?.modelCalls.push(`modelark:${label}`);
       if (label !== "xiaohongshu_ugc_post") throw new Error(`unexpected ModelArk call ${label}`);
       return new Response(

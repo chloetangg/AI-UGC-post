@@ -136,7 +136,7 @@ export function withSentenceEnd(text: string) {
   return `${trimmed}。`;
 }
 
-function tidyEmojiPunctuation(text: string, keepClusters = false) {
+export function tidyEmojiPunctuation(text: string, keepClusters = false) {
   let next = text.replace(new RegExp(`(${EMOJI_CLUSTER})[ \\t]*[。．.，,！!？?；;]+`, "gu"), "$1 ");
   if (!keepClusters) {
     next = next.replace(new RegExp(`(${EMOJI_CLUSTER})(?:[ \\t]*${EMOJI_CLUSTER})+`, "gu"), "$1");
@@ -317,7 +317,7 @@ const FOOD_EMOJI_WORDS: Array<{ emoji: string; words: RegExp }> = [
   { emoji: "🍋", words: /柠檬|檸檬|青柠/ },
   { emoji: "🍛", words: /咖喱/ },
   { emoji: "🧋", words: /奶茶|泰奶|粉红奶|奶绿/ },
-  { emoji: "🍚", words: /饭/ },
+  { emoji: "🍚", words: /(?<![整顿这那餐吃])饭/ },
   { emoji: "🍜", words: /面条|拉面|炒面|汤面|河粉|米粉|粉丝/ },
   { emoji: "🌶️", words: /辣/ },
 ];

@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
+import { runAfterResponse } from "@/lib/after-response";
+import { applyCaptionLayout, pickCaptionLayout, repairSentenceStubs } from "@/lib/caption-layout";
+import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
-import { ensureCaptionEmojis, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
+import { ensureCaptionEmojis, tidyEmojiPunctuation, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
 import {
   buildSystemPrompt,
   buildUserPrompt,
@@ -36,9 +39,9 @@ import { selectOneValidSubtitle } from "@/lib/cover/subtitle-units";
 import { alignCoverWithCaption } from "@/lib/cover/cover-caption-fit";
 import { aggregateGenerationCost, logGenerationCost, usageFromCompletion, type OpenAICallUsage } from "@/lib/openai-usage";
 import { resolveAiProvider } from "@/lib/ai-provider";
-import { MODELARK_JSON_RETRY_HINT, MODELARK_OUTPUT_APPENDIX, MODELARK_TITLE_RETRY_HINT, modelArkPostSchema, modelArkRewriteSchema } from "@/lib/modelark/post-schema";
+import { MODELARK_JSON_RETRY_HINT, MODELARK_OUTPUT_APPENDIX, MODELARK_TITLE_RETRY_HINT, modelArkRewriteSchema } from "@/lib/modelark/post-schema";
 import { withModelArkJsonRetry } from "@/lib/modelark/json-retry";
-import { createModelArkResponse, ModelArkError, parseModelArkJsonText, type ModelArkContentPart } from "@/lib/modelark/responses";
+import { createModelArkResponse, jsonObjectText, ModelArkError, parseModelArkJsonText, type ModelArkContentPart } from "@/lib/modelark/responses";
 import { withModelArkTitleCheck } from "@/lib/modelark/title-check";
 import { ensureTitleFormats } from "@/lib/title-formats";
 import { enforceCustomerEvidence } from "@/lib/customer-evidence";
@@ -155,6 +158,16 @@ export async function POST(request: Request) {
     payload.requiredInlineLocationStyle = locationPlan.inlineStyle;
     payload.requiredInlineLocationSlot = locationPlan.inlineSlot;
     const analyticsSessionId = payload.analyticsSessionId?.trim() || "";
+    // The form answers are saved in full. Only the post itself is limited to 2–3 dishes.
+    const answers = {
+      recommendedDishes: payload.recommendedDishes,
+      recommendedDishOther: payload.recommendedDishOther,
+      recommendTo: payload.recommendTo,
+      diningExperienceNote: payload.diningExperienceNote,
+    };
+    Object.assign(payload, pickStoryScope(answers));
+    const captionLayout = pickCaptionLayout(payload.previousCaption);
+    payload.captionLayout = captionLayout;
 
     const photos = form
       .getAll("photos")
@@ -210,10 +223,11 @@ export async function POST(request: Request) {
         if (part.type === "text") userContent.push({ type: "input_text", text: part.text });
         else userContent.push({ type: "input_image", image_url: part.image_url.url });
       }
-      const request = (hint = "") =>
-        createModelArkResponse({
+      // No response schema here: in strict json_schema mode this model often emits thousands of blank lines or
+      // scrambled keys, and each broken reply costs a full second request. The reply is parsed and checked below.
+      const request = async (hint = "") => {
+        const reply = await createModelArkResponse({
           label: "generate",
-          schema: modelArkPostSchema,
           messages: [
             { role: "system", content: [{ type: "input_text", text: systemPrompt }] },
             {
@@ -222,6 +236,8 @@ export async function POST(request: Request) {
             },
           ],
         });
+        return { ...reply, text: jsonObjectText(reply.text) };
+      };
       requestModel = request;
       const generated = await withModelArkJsonRetry({
         first: await request(),
@@ -633,8 +649,14 @@ export async function POST(request: Request) {
       { titles: headlineTitles, caption: allocated.caption },
       { titles: headlineTitles, caption: locatedCaption },
     );
+    const laidOutCaption = applyCaptionLayout(repairSentenceStubs(locatedCaption), captionLayout);
+    snap(
+      "applyCaptionLayout",
+      { titles: headlineTitles, caption: locatedCaption },
+      { titles: headlineTitles, caption: laidOutCaption },
+    );
     const located = finalizeOfficialLocationTime({
-      caption: locatedCaption,
+      caption: laidOutCaption,
       branch: payload.branch,
       placement: locationPlan.placement,
       format: locationPlan.format,
@@ -646,7 +668,7 @@ export async function POST(request: Request) {
     });
     snap(
       "finalizeOfficialLocationTime",
-      { titles: headlineTitles, caption: locatedCaption },
+      { titles: headlineTitles, caption: laidOutCaption },
       { titles: headlineTitles, caption: located.caption },
     );
 
@@ -684,7 +706,7 @@ export async function POST(request: Request) {
     const spelledTitles = distinctHeadlines.titles.map((title) =>
       applyBrandSpelling(scrubForeignBranchFacts(title, payload.branch), brandSpelling),
     ) as typeof headlineTitles;
-    const spelledCaption = applyBrandSpelling(located.caption, brandSpelling);
+    const spelledCaption = applyBrandSpelling(tidyEmojiPunctuation(located.caption, true), brandSpelling);
     const spelledCover = {
       title: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch), brandSpelling),
       subtitle: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch), brandSpelling),
@@ -696,94 +718,98 @@ export async function POST(request: Request) {
     );
     snap("response", { titles: spelledTitles, caption: spelledCaption }, { titles: spelledTitles, caption: spelledCaption });
 
-    const session = await resolveAnalyticsSession(analyticsSessionId);
-    try {
-      await insertGeneration({
-        generationId,
-        campaignId: payload.campaignId,
-        brandId: payload.brandId,
-        branchId: payload.branchId,
-        submissionId: payload.submissionId,
-        sessionId: session.sessionId,
-        branch: payload.branch,
-        kspId: parsed.selectedKspId || payload.suggestedKspId || "",
-        storylineId: parsed.selectedStorylineId || payload.suggestedStorylineId || "",
-        contentAngleId: parsed.selectedContentAngleId || payload.suggestedContentAngle || "",
-        durationMs: Date.now() - startedAt,
-        customer: {
-          ageRange: payload.dinerAgeRange,
-          gender: payload.dinerGender,
-          location: payload.dinerOrigin,
-          countryIso2: payload.dinerCountryIso2,
-          countryCode: payload.dinerCountryCode,
-        },
-        customerType: payload.customerType,
-        visitFrequency: payload.visitFrequency,
-        mealExpenseThb: payload.totalMealExpense,
-        origin: payload.dinerOrigin,
-        titles: spelledTitles,
-        caption: spelledCaption,
-        hashtags,
-        coverTitle: spelledCover.title,
-        coverSubtitle: spelledCover.subtitle,
-        enjoyMost: payload.enjoyMost,
-        recommendedDishes: payload.recommendedDishes,
-        recommendedDishOther: payload.recommendedDishOther,
-        recommendTo: payload.recommendTo,
-        diningExperienceNote: payload.diningExperienceNote,
-        searchKeyword: parsed.selectedSearchKeyword || payload.suggestedSearchKeyword || "",
-        cost,
-      });
-    } catch (error) {
-      console.error("[generations] save failed");
-      const detail = error instanceof Error ? error.message : "";
-      if (detail) console.error("[generations]", detail);
-    }
-    if (payload.submissionId && payload.campaignId) {
-      try {
-        await upsertSubmission({
-          submissionId: payload.submissionId,
-          campaignId: payload.campaignId,
-          diningExperienceNote: payload.diningExperienceNote,
-        });
-      } catch (error) {
-        console.error("[submissions] memorable note save failed");
-        const detail = error instanceof Error ? error.message : "";
-        if (detail) console.error("[submissions]", detail);
-      }
-    }
-
     assertDeploymentOutput(
       [spelledTitles.join("\n"), spelledCaption, hashtags.join(" "), spelledCover.title, spelledCover.subtitle].join(
         "\n",
       ),
     );
-    await trace.finish({
-      titles: [...spelledTitles],
-      caption: spelledCaption,
-      hashtags: [...hashtags],
-      modelCalls: generationUsage.length,
-      complianceCalls: compliant.usage.length,
+    // The session cookie has to be set before the reply. Everything written to the database waits until after it.
+    const session = await resolveAnalyticsSession(analyticsSessionId);
+    const durationMs = Date.now() - startedAt;
+    console.info(`[generate] duration_ms=${durationMs} model_calls=${generationUsage.length + compliant.usage.length}`);
+    await runAfterResponse(async () => {
+      try {
+        await insertGeneration({
+          generationId,
+          campaignId: payload.campaignId,
+          brandId: payload.brandId,
+          branchId: payload.branchId,
+          submissionId: payload.submissionId,
+          sessionId: session.sessionId,
+          branch: payload.branch,
+          kspId: parsed.selectedKspId || payload.suggestedKspId || "",
+          storylineId: parsed.selectedStorylineId || payload.suggestedStorylineId || "",
+          contentAngleId: parsed.selectedContentAngleId || payload.suggestedContentAngle || "",
+          durationMs,
+          customer: {
+            ageRange: payload.dinerAgeRange,
+            gender: payload.dinerGender,
+            location: payload.dinerOrigin,
+            countryIso2: payload.dinerCountryIso2,
+            countryCode: payload.dinerCountryCode,
+          },
+          customerType: payload.customerType,
+          visitFrequency: payload.visitFrequency,
+          mealExpenseThb: payload.totalMealExpense,
+          origin: payload.dinerOrigin,
+          titles: spelledTitles,
+          caption: spelledCaption,
+          hashtags,
+          coverTitle: spelledCover.title,
+          coverSubtitle: spelledCover.subtitle,
+          enjoyMost: payload.enjoyMost,
+          recommendedDishes: answers.recommendedDishes,
+          recommendedDishOther: answers.recommendedDishOther,
+          recommendTo: answers.recommendTo,
+          diningExperienceNote: answers.diningExperienceNote,
+          searchKeyword: parsed.selectedSearchKeyword || payload.suggestedSearchKeyword || "",
+          cost,
+        });
+      } catch (error) {
+        console.error("[generations] save failed");
+        const detail = error instanceof Error ? error.message : "";
+        if (detail) console.error("[generations]", detail);
+      }
+      if (payload.submissionId && payload.campaignId) {
+        try {
+          await upsertSubmission({
+            submissionId: payload.submissionId,
+            campaignId: payload.campaignId,
+            diningExperienceNote: answers.diningExperienceNote,
+          });
+        } catch (error) {
+          console.error("[submissions] memorable note save failed");
+          const detail = error instanceof Error ? error.message : "";
+          if (detail) console.error("[submissions]", detail);
+        }
+      }
+      await trace.finish({
+        titles: [...spelledTitles],
+        caption: spelledCaption,
+        hashtags: [...hashtags],
+        modelCalls: generationUsage.length,
+        complianceCalls: compliant.usage.length,
+      });
+      const actionId = funnelId(payload.generationActionId);
+      const actionType = (GENERATE_ACTION_TYPES as readonly string[]).includes(payload.generationActionType ?? "")
+        ? payload.generationActionType ?? ""
+        : "";
+      const reviewId = funnelId(payload.reviewId);
+      await trackServerEvent(
+        "generation_complete",
+        {
+          source: "generate_api",
+          campaignId: payload.campaignId ?? "",
+          branchId: payload.branchId ?? "",
+          generationId,
+          ...(reviewId ? { reviewId } : {}),
+          ...(actionId ? { actionId } : {}),
+          ...(actionType ? { actionType } : {}),
+        },
+        analyticsSessionId || session.sessionId,
+        generationCompleteEventId(actionId, generationId),
+      );
     });
-    const actionId = funnelId(payload.generationActionId);
-    const actionType = (GENERATE_ACTION_TYPES as readonly string[]).includes(payload.generationActionType ?? "")
-      ? payload.generationActionType ?? ""
-      : "";
-    const reviewId = funnelId(payload.reviewId);
-    await trackServerEvent(
-      "generation_complete",
-      {
-        source: "generate_api",
-        campaignId: payload.campaignId,
-        branchId: payload.branchId,
-        generationId,
-        ...(reviewId ? { reviewId } : {}),
-        ...(actionId ? { actionId } : {}),
-        ...(actionType ? { actionType } : {}),
-      },
-      analyticsSessionId,
-      generationCompleteEventId(actionId, generationId),
-    );
 
     return Response.json({
       titles: spelledTitles,

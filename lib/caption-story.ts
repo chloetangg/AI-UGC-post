@@ -8,6 +8,11 @@ const ENJOY = /真是种享受|真是一种享受|是种享受/;
 
 type Slot = "scene" | "food" | "drink" | "feeling" | "close";
 
+/** A dish name only starts a new sentence after a finished judgment. After 最后用 / 再来 / 配着 it is the object, not a new topic. */
+const FINISHED_THOUGHT =
+  /(?:好吃|好喝|新鲜|开胃|提鲜|丰富|顺口|下饭|不错|满足|浓郁|刚好|合适|入味|过瘾|足|香|嫩|甜|棒|满意|舒服|及时|热情|周到|贴心|不腻|酸辣|清爽)$/u;
+const OPEN_VERB = /(?:用|配|配着|搭|搭配|来|来个|来份|来碗|吃|喝|点|上|加|选|要|有|是|再|还有|尤其|特别是|像|连|这|那|这口|这道|那道|一道|一份|一碗|推荐|最后)$/u;
+
 function splitGluedTopics(text: string) {
   const dish = "酸甜酱炒河虾|河虾冬阴功汤|咖喱蟹肉|青咖喱牛肉|菠萝炒饭|芒果糯米饭|青柠蒸鲈鱼|蒜炒虾仁|炒空心菜|冬阴功";
   const dishEdge = "酸甜酱炒河虾|河虾冬阴功汤|咖喱蟹肉|青咖喱牛肉|菠萝炒饭|芒果糯米饭|青柠蒸鲈鱼|蒜炒虾仁|炒空心菜";
@@ -17,6 +22,7 @@ function splitGluedTopics(text: string) {
     .replace(/(新鲜|开胃|提鲜|丰富|好吃|好喝)(店员|服务)/g, "$1。$2")
     .replace(new RegExp(`([^。！？!?\\n和与的、，\\s\\p{Extended_Pictographic}])(${dishEdge})`, "gu"), (full, before: string, name: string, offset: number, whole: string) => {
       const prefix = whole.slice(Math.max(0, offset - 12), offset + before.length);
+      if (!FINISHED_THOUGHT.test(prefix)) return full;
       if (/喜欢|是$|点了|吃了|选了|[选点]$|的$|和$|与$|还有|以及|里面|这几道|然后/.test(prefix)) return full;
       return `${before}。${name}`;
     });
@@ -24,6 +30,7 @@ function splitGluedTopics(text: string) {
     new RegExp(`([^。！？!?\\n和与的、，\\s])(\\p{Extended_Pictographic}\\uFE0F?)(${dishEdge})`, "gu"),
     (full, before: string, emoji: string, name: string, offset: number, whole: string) => {
       const prefix = whole.slice(Math.max(0, offset - 8), offset + before.length);
+      if (OPEN_VERB.test(prefix) && !/下次还想点的一道$/.test(prefix)) return full;
       if (/喜欢|是$|点了|吃了|选了|的$|和$|与$|还有|以及|然后/.test(prefix)) return full;
       return `${before}${emoji}。${name}`;
     },
@@ -657,7 +664,7 @@ export function collapseRepeatedSkeletons(caption: string) {
 const EMOJI_TAIL = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]/u;
 
 /** Sentence spans: a run of 。！？ ends one, so does an emoji after words. Emoji before any words lead the next sentence. */
-function sentenceSpans(text: string) {
+export function sentenceSpans(text: string) {
   const spans: Array<{ start: number; end: number }> = [];
   let start = 0;
   let words = false;
@@ -742,7 +749,7 @@ function polishInPlace(caption: string, note: string, evidence: string) {
     .map((block) => {
       const next = dropUnnotedTasteClauses(
         sentencesOf(block)
-          .map((sentence) => trimGenericClauses(sentence, note))
+          .map((sentence) => trimGenericClauses(sentence, note || evidence))
           .filter((sentence) => !isUnrequestedStock(sentence, evidence) && !isAddressLine(sentence)),
         note,
       ).map((sentence) => (slotOf(sentence) === "food" ? restoreNotedTastes(sentence, note) : sentence));
@@ -754,8 +761,10 @@ function polishInPlace(caption: string, note: string, evidence: string) {
 
 /** A caption that already has paragraphs, a real order, and the customer's reason stays in that order. */
 function keepsOwnShape(caption: string, note: string) {
-  if (!/\n\n/.test(caption)) return false;
   const counts = paragraphSentenceCounts(caption);
+  // The live route passes no note: its layout step sets the paragraphs, so one block or a long one is the model's choice.
+  if (!note.trim()) return counts.length > 0 && counts.every((count) => count <= 6);
+  if (!/\n\n/.test(caption)) return false;
   if (counts.length === 0 || counts.some((count) => count > 3)) return false;
   const arrival = /朋友|同事|听说|约上|终于|之前提过|推荐过来|老婆|老公|一家人|带着一家/;
   if (arrival.test(note) && !arrival.test(caption)) return false;

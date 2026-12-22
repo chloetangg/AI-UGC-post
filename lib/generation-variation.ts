@@ -1040,6 +1040,15 @@ function placeClauseTold(caption: string, fact: ExperienceFact, context: CoverTi
     .some((part) => pieces.every((piece) => part.includes(piece)));
 }
 
+/** 太下饭了 and 很下饭 are the same point. A filler line that only changes the degree word is not added. */
+function saidAlready(caption: string, line: string, context: CoverTitleContext) {
+  const bare = (text: string) => text.replace(/真的|特别|非常|挺|很|太|超|了|[^\p{Script=Han}A-Za-z0-9]/gu, "");
+  const dish = selectedDishNames(context).find((name) => line.includes(name)) ?? "";
+  if (!dish || !caption.includes(dish)) return false;
+  const point = bare(line.replace(dish, ""));
+  return point.length >= 2 && bare(caption).includes(point);
+}
+
 function dishesAlreadyTold(caption: string, context: CoverTitleContext) {
   const names = selectedDishNames(context);
   return names.length > 0 && names.every((name) => caption.includes(name));
@@ -1068,7 +1077,8 @@ function expandMentionOnly(
   const extras = structureFactOrder(facts, plan).filter((fact) => !used.has(fact.id));
   for (const fact of extras) {
     if (used.size >= needed) break;
-    sentences.push(descriptionFor(fact, context, seed + used.size, plan));
+    const line = descriptionFor(fact, context, seed + used.size, plan);
+    if (!saidAlready(sentences.join(""), line, context)) sentences.push(line);
     used.add(fact.id);
   }
   return joinSentences(sentences);
@@ -1096,7 +1106,8 @@ function expandToBand(
   for (const [index, fact] of structureFactOrder(facts, plan).entries()) {
     if (storyHanCount(next) >= plan.lengthMin) break;
     if (fact.markers.some((marker) => marker && next.includes(marker)) || placeClauseTold(next, fact, context)) continue;
-    next = joinSentences([...splitSentences(next), descriptionFor(fact, context, seed + index, plan)]);
+    const line = descriptionFor(fact, context, seed + index, plan);
+    if (!saidAlready(next, line, context)) next = joinSentences([...splitSentences(next), line]);
   }
   return joinSentences(splitSentences(next));
 }

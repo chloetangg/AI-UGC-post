@@ -183,8 +183,10 @@ export function officialLocationLine(branch: string) {
   return key ? OFFICIAL_LOCATIONS[key].officialLine : "";
 }
 
+/** Hours a post may show. One Bangkok posts never show hours, by the store's request. */
 export function captionHoursForBranch(branch: string) {
   const key = branchKey(branch);
+  if (key === "onebangkok") return "";
   return key ? OFFICIAL_LOCATIONS[key].hoursDisplay : "";
 }
 
@@ -245,8 +247,6 @@ export function sanitizeOfficialMallNames(text: string) {
   next = next.replace(/尚泰世界(?!购物中心)/g, official);
   return next;
 }
-
-const ONE_BANGKOK_HOURS = "周一至周六 10:30–21:30｜周日 10:30–21:00";
 
 export const LOCATION_PLACEMENTS = ["standalone", "inline"] as const;
 export type LocationPlacement = (typeof LOCATION_PLACEMENTS)[number];
@@ -454,9 +454,7 @@ export function locationTimePassesSelfCheck(
   if (key === "siam" && !section.includes("Siam Center")) return false;
   if (key === "terminal21" && !section.includes("terminal 21")) return false;
   if (key === "onebangkok" && !section.includes("one bangkok")) return false;
-  if (key === "onebangkok" && formatShowsHours(detected, hoursDisplay) && !section.includes(ONE_BANGKOK_HOURS)) {
-    return false;
-  }
+  if (key === "onebangkok" && /⏰|\d{1,2}:\d{2}/.test(section)) return false;
   return true;
 }
 
@@ -599,13 +597,13 @@ function splitLocationClauses(sentence: string) {
 function finishLocationSentence(text: string) {
   const trimmed = text.trim().replace(/[，、]+$/g, "").replace(/\s{2,}/g, " ");
   if (!trimmed) return "";
-  if (/[。！？!?]$/.test(trimmed) || /\p{Extended_Pictographic}$/u.test(trimmed)) return trimmed;
+  if (/[。！？!?]$/.test(trimmed) || /\p{Extended_Pictographic}\uFE0F?$/u.test(trimmed)) return trimmed;
   return `${trimmed}。`;
 }
 
 function hasSentenceBoundary(text: string) {
   const trimmed = text.trimEnd();
-  return /[。！？!?]$/.test(trimmed) || /\p{Extended_Pictographic}$/u.test(trimmed);
+  return /[。！？!?]$/.test(trimmed) || /\p{Extended_Pictographic}\uFE0F?$/u.test(trimmed);
 }
 
 /** Sentences split from separate lines still need a boundary before they are joined. */
@@ -1048,7 +1046,7 @@ export function planLocationTime(input: {
     format: "",
     inlineStyle: isInlineLocationStyle(input.inlineStyle)
       ? input.inlineStyle
-      : hasHours && Math.random() < 0.5
+      : Math.random() < 0.5 && hasHours
         ? "location-hours"
         : "location",
     inlineSlot: isInlineLocationSlot(input.inlineSlot)

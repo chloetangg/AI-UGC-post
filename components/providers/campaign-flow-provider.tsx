@@ -88,7 +88,6 @@ type PersistedFlow = {
   generationMemoryHistory: GenerationMemory[];
 };
 
-export type GeneratePhase = "post" | "cover";
 
 type CampaignFlowContextValue = {
   campaignId: string;
@@ -108,7 +107,7 @@ type CampaignFlowContextValue = {
   saveFeelExpense: () => Promise<void>;
   addPhotos: (files: File[]) => { added: number; rejected: number };
   removePhoto: (id: string) => void;
-  generatePost: (onPhase?: (phase: GeneratePhase) => void) => Promise<ResultDraft>;
+  generatePost: () => Promise<ResultDraft>;
   /** Call from the button that really starts a generation, after its own checks pass. */
   startGenerateAction: (actionType: GenerateActionType) => void;
   updateDraft: (draft: ResultDraft) => void;
@@ -424,12 +423,89 @@ export function CampaignFlowProvider({
     [campaignId],
   );
 
+  const composeCurrentCover = useCallback(async (next: Partial<CoverState> = {}) => {
+    const cover = getFlowSnapshot(campaignId).cover;
+    if (!cover) return;
+    const merged: CoverState = { ...cover, ...next, error: null };
+    patchFlow(campaignId, { cover: merged });
+    if (composeInFlightRef.current) await composeInFlightRef.current;
+
+    const latest = getFlowSnapshot(campaignId).cover ?? merged;
+    const title = latest.coverTitle;
+    const photoIndex = latest.selectedPhotoIndex;
+    const templateId = latest.selectedCoverTemplateId;
+    const fontId = latest.selectedFontId;
+
+    const run = (async () => {
+      await Promise.all([...photoPrepRef.current.values()]);
+      const files = photosRef.current.map((photo) => photo.file).filter(Boolean);
+      const photo = files[photoIndex] ?? files[0];
+      if (!photo || !title) {
+        patchFlow(campaignId, {
+          cover: { ...latest, error: "Cover generation failed" },
+        });
+        setCoverComposing(false);
+        return;
+      }
+      try {
+        setCoverComposing(true);
+        const imageUrl = await composeCoverFromState(
+          latest,
+          files,
+          getFlowSnapshot(campaignId).productFeedback.diningExperienceNote,
+        );
+        const after = getFlowSnapshot(campaignId).cover;
+        if (
+          after &&
+          after.selectedPhotoIndex === photoIndex &&
+          after.coverTitle === title &&
+          after.selectedCoverTemplateId === templateId &&
+          after.selectedFontId === fontId
+        ) {
+          patchFlow(campaignId, {
+            cover: {
+              ...after,
+              generatedCoverImageUrl: imageUrl,
+              error: null,
+            },
+          });
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Cover generation failed";
+        const after = getFlowSnapshot(campaignId).cover;
+        if (
+          after &&
+          after.selectedPhotoIndex === photoIndex &&
+          after.coverTitle === title &&
+          after.selectedCoverTemplateId === templateId &&
+          after.selectedFontId === fontId
+        ) {
+          patchFlow(campaignId, {
+            cover: {
+              ...after,
+              generatedCoverImageUrl: null,
+              error: message,
+            },
+          });
+        }
+      } finally {
+        setCoverComposing(false);
+      }
+    })();
+
+    composeInFlightRef.current = run;
+    void run.finally(() => {
+      if (composeInFlightRef.current === run) composeInFlightRef.current = null;
+    });
+    return run;
+  }, [campaignId]);
+
   /** Arms the click. `generate` is written only when generatePost really starts a request for it. */
   const startGenerateAction = useCallback((actionType: GenerateActionType) => {
     pendingActionRef.current = { actionId: createId(), actionType };
   }, []);
 
-  const generatePost = useCallback(async (onPhase?: (phase: GeneratePhase) => void) => {
+  const generatePost = useCallback(async () => {
     if (generateInFlightRef.current) {
       return generateInFlightRef.current;
     }
@@ -452,7 +528,6 @@ export function CampaignFlowProvider({
     }
 
     const run = (async () => {
-    onPhase?.("post");
     await Promise.all([...photoPrepRef.current.values()]);
     const current = getFlowSnapshot(campaignId);
     const campaign = getCampaign(campaignId);
@@ -767,44 +842,9 @@ export function CampaignFlowProvider({
       selectedCoverTemplateId: selectedTemplateId,
     });
 
-    onPhase?.("cover");
-    const coverFile = files[nextCover.selectedPhotoIndex] ?? files[0];
-    if (coverFile) {
-      try {
-        setCoverComposing(true);
-        const imageUrl = await composeCoverFromState(
-          nextCover,
-          files,
-          current.productFeedback.diningExperienceNote,
-        );
-        patchFlow(campaignId, {
-          cover: {
-            ...nextCover,
-            generatedCoverImageUrl: imageUrl,
-            error: null,
-          },
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Cover generation failed";
-        patchFlow(campaignId, {
-          cover: {
-            ...nextCover,
-            generatedCoverImageUrl: null,
-            error: message,
-          },
-        });
-      } finally {
-        setCoverComposing(false);
-      }
-    } else {
-      patchFlow(campaignId, {
-        cover: {
-          ...nextCover,
-          generatedCoverImageUrl: null,
-          error: "Cover generation failed",
-        },
-      });
-    }
+    // The text is ready, so the result page opens now. The cover finishes there, behind its own loading state.
+    setCoverComposing(true);
+    void composeCurrentCover();
 
     return nextDraft;
     })();
@@ -816,83 +856,7 @@ export function CampaignFlowProvider({
       }
     }).catch(() => {});
     return run;
-  }, [campaignId]);
-
-  const composeCurrentCover = useCallback(async (next: Partial<CoverState> = {}) => {
-    const cover = getFlowSnapshot(campaignId).cover;
-    if (!cover) return;
-    const merged: CoverState = { ...cover, ...next, error: null };
-    patchFlow(campaignId, { cover: merged });
-    if (composeInFlightRef.current) await composeInFlightRef.current;
-
-    const latest = getFlowSnapshot(campaignId).cover ?? merged;
-    const title = latest.coverTitle;
-    const photoIndex = latest.selectedPhotoIndex;
-    const templateId = latest.selectedCoverTemplateId;
-    const fontId = latest.selectedFontId;
-
-    const run = (async () => {
-      await Promise.all([...photoPrepRef.current.values()]);
-      const files = photosRef.current.map((photo) => photo.file).filter(Boolean);
-      const photo = files[photoIndex] ?? files[0];
-      if (!photo || !title) {
-        patchFlow(campaignId, {
-          cover: { ...latest, error: "Cover generation failed" },
-        });
-        return;
-      }
-      try {
-        setCoverComposing(true);
-        const imageUrl = await composeCoverFromState(
-          latest,
-          files,
-          getFlowSnapshot(campaignId).productFeedback.diningExperienceNote,
-        );
-        const after = getFlowSnapshot(campaignId).cover;
-        if (
-          after &&
-          after.selectedPhotoIndex === photoIndex &&
-          after.coverTitle === title &&
-          after.selectedCoverTemplateId === templateId &&
-          after.selectedFontId === fontId
-        ) {
-          patchFlow(campaignId, {
-            cover: {
-              ...after,
-              generatedCoverImageUrl: imageUrl,
-              error: null,
-            },
-          });
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Cover generation failed";
-        const after = getFlowSnapshot(campaignId).cover;
-        if (
-          after &&
-          after.selectedPhotoIndex === photoIndex &&
-          after.coverTitle === title &&
-          after.selectedCoverTemplateId === templateId &&
-          after.selectedFontId === fontId
-        ) {
-          patchFlow(campaignId, {
-            cover: {
-              ...after,
-              generatedCoverImageUrl: null,
-              error: message,
-            },
-          });
-        }
-      } finally {
-        setCoverComposing(false);
-      }
-    })();
-
-    composeInFlightRef.current = run;
-    void run.finally(() => {
-      if (composeInFlightRef.current === run) composeInFlightRef.current = null;
-    });
-    return run;
-  }, [campaignId]);
+  }, [campaignId, composeCurrentCover]);
 
   const retryCover = useCallback(async () => {
     await composeCurrentCover();

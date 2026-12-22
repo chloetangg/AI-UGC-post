@@ -475,7 +475,7 @@ CONTENT_LANGUAGE = "zh-CN"
 POST /api/generate
         ↓
 ModelArk：createModelArkResponse 1 次
-（structured JSON：titles[3] + captionParagraphs + hashtags[5] + mainTitle + subTitle + 选图字段）
+（JSON：titles[3] + captionParagraphs + hashtags[5] + mainTitle + subTitle + 选图字段。主请求不带 json_schema：严格模式下这个模型常输出大量空行或乱掉的 key，要整篇重跑一次。格式写在 prompt 里，回来后本地解析检查）
 OpenAI：openai.chat.completions.create 1 次
 （structured JSON：titles[3] + caption + hashtags[5] + mainTitle + subTitle + 选图字段 + 内部策略 id）
         ↓
@@ -647,6 +647,10 @@ KSP-03 Family Recipes & Heritage 是低频策略，不默认写 1999 / Auntie Yi
 **不要把问卷拼成一篇。** 只留这一轮最有用的 2–4 个点。多道菜是一次用餐，不是菜单。一道菜的味道说完，再写下一道。不要粘成「芒果糯米饭……加上青柠蒸鲈鱼……滑蛋饭……」。也不要每道菜各写一句相同的「X 是我这次还会想再点的一道 / X 很好吃 / X 吃起来」。本地发现相邻句子是同一句式时，会收成一句，不删掉菜名。
 
 **段落：** 先从来由写，再按顾客写到菜的顺序写菜，不按信息量把一道菜提前，最后才是服务或有依据的收尾。段数随内容变，不固定四段。一段最多 3 句，通常 2 或 3 句。模型已经分成段落、而且每段不超过 3 句时，本地保持原来的段落和句序，只在段内去掉没有依据的空话和重复味道，不再整篇重排成同一种「到店、菜、收尾」。没有段落、或某段超过 3 句时，才按这个顺序重组（`arrangeDiningStory`，由 `enforceCustomerEvidence` 调用）。4 句拆成 2+2，5 句拆成 3+2，不会为了凑规则拆成一句一段。一段只有 1 句只用于真正需要强调的时候。段和段之间是空行（caption 字符串里的 `\n\n`）。地点清理不再把空行收成空格。inline 会把地点句和紧跟着的「总算约上」并进同一段，合起来仍不超过 3 句。standalone 去掉商场名和店名，但留下「朋友之前提过」这类来由。返回给前端之前这段结构还在。
+
+**每篇的版式不一样：** `lib/caption-layout.ts` 每次抽一种版式：整段、短开头加正文、正文加一句补充、前后两半、一句一行、长短不一的三段。重新生成时不抽和上一篇段数相同的版式。版式写进 prompt，模型写完、本地整理完之后，`applyCaptionLayout` 再按句子重新分段，不增删、不改写、不移动句子。它在最后一步，所以上面说的段数和每段句数以这里为准。`repairSentenceStubs` 同时去掉「最后用。」这种半句话，把「对了。」接回下一句。
+
+**最多写 2–3 道菜：** 顾客选超过 3 道时，`lib/story-scope.ts` 只留 2–3 道来写。用餐说明里写到的菜优先，其余随机，所以重新生成可能换菜。问卷答案原样存进数据库，不受影响。
 
 **段落还原：** `ensureGenerationVariation` 和 `ensureContentLock` 按句处理，可能把模型写的段落压平。两处处理完都用 `keepParagraphBreaks`（`lib/caption-story.ts`）对照处理前的正文还原换行：原来每段的首句（去掉表情和标点后至少 4 个字）在原文里只出现一次、在处理后的正文里正好找到一处、而且和其他段的先后顺序一致，才在那句前面补回空行。它只插入空行，不新增、删除、改写或移动句子；某段首句对不上时，这段不还原，保持处理后的样子。`ensureGenerationVariation` 判定要重写整篇正文时，用重写后的结构，不做还原。
 
@@ -958,7 +962,7 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 | centralwOrld | 尚泰世界购物中心（centralwOrld）3楼 | 10:00–22:00 |
 | Siam Center | 暹罗中心（Siam Center）2楼 | 10:30–21:00 |
 | terminal 21 | terminal 21 5楼 | 10:00–22:00 |
-| one bangkok | one bangkok 3楼 | 周一至周六 10:30–21:30｜周日 10:30–21:00 |
+| one bangkok | one bangkok 3楼 | 帖子里不写营业时间（按店家要求） |
 | Baan Ying（无商场） | 不发明商场或楼层；地点写 `Baan Ying` | 不发明营业时间 |
 
 名称写法按当前分店抽，餐厅名和商场名各自独立：
@@ -979,7 +983,7 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 
 - `terminal 21`、`one bangkok` 必须保持英文、全小写；顾客写成 `Terminal 21` / `One Bangkok` 也统一改成小写
 - 中文商场名只允许 **尚泰世界购物中心**、**暹罗中心**
-- one bangkok 营业时间必须完整保留：`周一至周六 10:30–21:30｜周日 10:30–21:00`
+- one bangkok 的帖子不写营业时间，只写 `📍 one bangkok 3楼`。`captionHoursForBranch` 对它返回空，按「没有官方营业时间」处理（见 13.3）
 
 禁止：`终端21` / `One Bangkok 曼谷` / 自造中文商场名 / 自加楼层。
 
@@ -1108,7 +1112,7 @@ Baan Ying
 5. 商场英文和餐厅英文是否都是本轮抽中的那一种，并且全文一致？
 6. Terminal 21 是否保持英文？
 7. One Bangkok 是否保持英文？
-8. One Bangkok 是否完整包含周一至周六和周日营业时间？
+8. One Bangkok 是否完全没有写营业时间？
 9. 是否出现自造地点、楼层或营业时间？
 10. 没有官方营业时间时，是否错误生成了营业时间？
 11. Hashtag 是否完全没有出现在正文？
@@ -1308,7 +1312,11 @@ one bangkok 再加这 5 个：
 | `lib/openai-pricing.ts` | OpenAI 模型单价（每百万 token），改价只改这里 |
 | `lib/openai-usage.ts` | 从 API `usage` 取 token，汇总费用并打日志；`Calls:` 每次都打印 |
 | `lib/parse-generated.ts` | 解析标题 + 正文 + hashtags + mainTitle / subTitle + 封面选图。ModelArk 的 `captionParagraphs` 用空行拼成 `caption`。空标题滤掉后仍要 3 个非空标题 |
-| `lib/modelark/post-schema.ts` | ModelArk 的 JSON Schema。标题正好 3 个，每条至少 1 个字符 |
+| `lib/modelark/post-schema.ts` | 写进 prompt 的 JSON 格式要求，以及合规改写用的 JSON Schema。主请求不发 schema |
+| `lib/caption-layout.ts` | 每篇抽一种版式，最后按句子重新分段；清掉半句话 |
+| `lib/story-scope.ts` | 选超过 3 道菜时只写 2–3 道 |
+| `lib/after-response.ts` | 先返回文案，再写数据库 |
+| `scripts/validate-caption-layout.ts` | 检查版式、半句话、菜的数量、One Bangkok 不写时间 |
 | `lib/modelark/title-check.ts` | 只在正文还在且有效标题少于 3 个时再请求一次。失败不补标题，也不改走 OpenAI |
 | `lib/ai-provider.ts` | `AI_PROVIDER` 为空或 `modelark` 用 ModelArk；`openai` 用 OpenAI；其他值直接报错 |
 | `app/api/generate/route.ts` | 消费者主生成：1 次文本请求 → 本地补全 → 追加地点；最多 5 张图。ModelArk 的 JSON 重试和标题重试见 12.1 |

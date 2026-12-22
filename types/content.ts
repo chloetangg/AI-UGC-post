@@ -305,6 +305,8 @@ export type GeneratePostInput = {
   previousSearchKeyword?: string;
   previousTitle?: string;
   previousCaption?: string;
+  /** Set on the server for this one generation. */
+  captionLayout?: string;
   previousTitles?: string[];
   previousLocationFormat?: LocationTimeFormatId | "";
   previousLocationFormats?: LocationTimeFormatId[];

@@ -613,7 +613,10 @@ function sourceChecks(): Check[] {
   );
   const arm = provider.slice(provider.indexOf("const startGenerateAction"), provider.indexOf("const generatePost"));
   check("7. a click only arms the action; it writes nothing by itself", /pendingActionRef\.current = \{ actionId: createId\(\), actionType \}/.test(arm) && !/sendFunnelEvent/.test(arm));
-  const start = provider.slice(provider.indexOf("const generatePost"), provider.indexOf("const run = (async"));
+  const start = provider.slice(
+    provider.indexOf("const generatePost"),
+    provider.indexOf("const run = (async", provider.indexOf("const generatePost")),
+  );
   check(
     "7. generate is written when generatePost starts a request for an armed click",
     /pendingActionRef\.current = null;\s*if \(action\) \{[\s\S]*eventType: "generate"/.test(start),

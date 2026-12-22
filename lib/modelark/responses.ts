@@ -213,10 +213,22 @@ export function jsonStructureSkeleton(text: string, index: number) {
     .replace(/[^\s[\]{}":,0-9.\\-]/g, "x");
 }
 
+/** The model sometimes wraps the object in a Markdown fence or a stray word. The object itself has to be valid. */
+export function jsonObjectText(text: string) {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  return start >= 0 && end > start ? text.slice(start, end + 1) : text;
+}
+
 export function parseModelArkJsonText(text: string) {
   try {
     return JSON.parse(text) as unknown;
   } catch (error) {
+    try {
+      return JSON.parse(jsonObjectText(text)) as unknown;
+    } catch {
+      // Report the original error below.
+    }
     const message = error instanceof SyntaxError ? error.message : "invalid JSON";
     const indexMatch = /position (\d+)/.exec(message);
     const index = indexMatch ? Number(indexMatch[1]) : 0;

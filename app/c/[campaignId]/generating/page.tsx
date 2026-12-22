@@ -14,20 +14,15 @@ export default function GeneratingPage() {
   const [error, setError] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [phase, setPhase] = useState<"post" | "cover">("post");
   /** One Retry per failure, even when the button is tapped twice before it hides. */
   const retryArmed = useRef(false);
 
   useEffect(() => {
     if (!hydrated || !canAccess("generating")) return;
     let cancelled = false;
-    setPhase("post");
-
     void (async () => {
       try {
-        await generatePost((next) => {
-          if (!cancelled) setPhase(next);
-        });
+        await generatePost();
         if (!cancelled) {
           router.replace(campaignPath(campaignId, "result"));
         }
@@ -52,14 +47,12 @@ export default function GeneratingPage() {
         key={attempt}
         error={error}
         errorMessage={errorMessage}
-        phase={phase}
         onRetry={() => {
           if (!retryArmed.current) return;
           retryArmed.current = false;
           startGenerateAction("retry");
           setError(false);
           setErrorMessage("");
-          setPhase("post");
           setAttempt((current) => current + 1);
         }}
       />

@@ -288,8 +288,10 @@ function alignLineToPrimary(
 function restoreCustomerWords(caption: string, map: EvidenceMap, context: CoverTitleContext) {
   let next = caption;
   if (FORMAL.test(next)) next = next.replace(FORMAL, "挺合口味");
+  const bare = (text: string) => text.replace(/真的|特别|非常|挺|很|太|超|好(?=[香浓])/g, "");
+  const told = bare(next);
   const missing = map.customerWords.filter((word) => {
-    if (next.includes(word)) return false;
+    if (next.includes(word) || (bare(word).length >= 2 && told.includes(bare(word)))) return false;
     const core = word.replace(/^很/, "");
     return !(core !== word && next.includes(core));
   });

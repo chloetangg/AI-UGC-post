@@ -145,7 +145,7 @@ export default function ResultPage() {
             {saved ? t.result.saved : t.result.saveChanges}
           </Button>
         </div>
-        <Button className="w-full" onClick={goToPublish}>
+        <Button className="w-full" disabled={coverComposing} onClick={goToPublish}>
           {t.result.goToXiaohongshu}
         </Button>
       </div>
