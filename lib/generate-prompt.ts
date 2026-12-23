@@ -1,3 +1,4 @@
+import { formatDiscoveryMention } from "@/lib/discovery-mention";
 import { formatCaptionLayout, type CaptionLayoutId } from "@/lib/caption-layout";
 import { CONTENT_LANGUAGE } from "@/lib/i18n";
 import {
@@ -772,7 +773,7 @@ Pick selectedPhotoIndex from 0 to ${Math.max((input.photoCount || 1) - 1, 0)}. D
   }
 
 ${previousBlock}
-${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
+${input.discoveryMention ? `\n${formatDiscoveryMention(input.discoveryMention)}\n` : ""}${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
 ${
   lean
     ? "Return JSON with titles[3], captionParagraphs (story only), hashtags[5], mainTitle (the customer's angle, not a location headline), subTitle (a different fact, not a synonym of mainTitle), selectedPhotoIndex, selectedPhotoIndexes, photoSelectionReason, remainingPhotoOrder, remainingOrderPattern."

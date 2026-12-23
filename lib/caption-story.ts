@@ -187,7 +187,7 @@ function trimGenericClauses(sentence: string, note: string) {
     if (/印象(最|比较)?深/.test(part) && !/印象/.test(note)) return false;
     if (/还想点|还会想再点/.test(part) && !/还想点|再点/.test(note)) return false;
     if (/心情/.test(part) && !/心情/.test(note)) return false;
-    if (/汤头|顺口/.test(part) && !/汤头|顺口/.test(note)) return false;
+    if (/汤头|顺口/.test(part) && !/汤头|顺口/.test(note) && namesIn(part).length === 0) return false;
     if (/招呼/.test(part) && !/招呼/.test(note)) return false;
     if (/很舒服/.test(part) && !/舒服/.test(note) && /服务|店员/.test(sentence)) return false;
     return true;
@@ -247,7 +247,9 @@ function stripUnsupportedSpans(part: string, evidence: string, dishes: string[])
   if (/熟悉的泰式风味/.test(next) && !/熟悉的泰式风味/.test(evidence)) next = next.replace(/吃起来就是很熟悉的泰式风味|很熟悉的泰式风味|熟悉的泰式风味/g, "");
   if (/正宗/.test(next) && !/正宗/.test(evidence)) next = next.replace(/(?:味道|食物)?很?正宗/g, "");
   if (!/多吃|半碗|不知不觉/.test(evidence)) next = next.replace(/不知不觉就?多吃了半碗/g, "");
-  return next.replace(/^[，、\s]+|[，、\s]+$/g, "").replace(/[，、]{2,}/g, "，").trim();
+  const tidy = next.replace(/^[，、\s]+|[，、\s]+$/g, "").replace(/[，、]{2,}/g, "，").trim();
+  // 芒果糯米饭的甜润 without 甜润 must not leave 芒果糯米饭的.
+  return next === part ? tidy : tidy.replace(/的(?:味道|口感|香味)?$/u, "");
 }
 
 function clauseStillSaysSomething(part: string) {

@@ -652,6 +652,8 @@ KSP-03 Family Recipes & Heritage 是低频策略，不默认写 1999 / Auntie Yi
 
 **最多写 2–3 道菜：** 顾客选超过 3 道时，`lib/story-scope.ts` 只留 2–3 道来写。用餐说明里写到的菜优先，其余随机，所以重新生成可能换菜。问卷答案原样存进数据库，不受影响。
 
+**从哪里知道我们：** 问卷「你是怎么知道我们的？」的答案会写进正文（`lib/discovery-mention.ts`）。小红书写「小🍠推荐」，Google 地图和大众点评写「网上评价很高分」，朋友推荐写「朋友推荐」，路过进店写「路过进店」，「其他」不写。每次生成有三分之一的机会写，上一篇写过，重新生成的那篇就不写。用餐说明里已经写了怎么来的，就以顾客写的为准，不再加。只写在正文里，一篇一次；模型漏写时本地补一句。处理过程中先用「小红薯推荐」，最后才换成「小🍠推荐」，因为句子中间的表情会被当成句尾。
+
 **段落还原：** `ensureGenerationVariation` 和 `ensureContentLock` 按句处理，可能把模型写的段落压平。两处处理完都用 `keepParagraphBreaks`（`lib/caption-story.ts`）对照处理前的正文还原换行：原来每段的首句（去掉表情和标点后至少 4 个字）在原文里只出现一次、在处理后的正文里正好找到一处、而且和其他段的先后顺序一致，才在那句前面补回空行。它只插入空行，不新增、删除、改写或移动句子；某段首句对不上时，这段不还原，保持处理后的样子。`ensureGenerationVariation` 判定要重写整篇正文时，用重写后的结构，不做还原。
 
 `/api/generate` 里的顺序（`app/api/generate/route.ts`）：合规检查 → `ensureGenerationVariation` → `ensureContentLock` → `enforceCustomerEvidence`。合规检查触发第二次模型请求时，改写后的正文直接替换原正文，不对照改写前的正文还原段落；后面两道还原以改写后的正文为准。ModelArk 的改写要求按段返回 `captionParagraphs`，服务端用空行拼接；OpenAI 的改写只返回一条 `caption`，没有分段要求。待核实：改写模型实际是否保留原来的段落，取决于模型输出，代码不能保证，也还没有用真实请求验证。
@@ -1315,6 +1317,8 @@ one bangkok 再加这 5 个：
 | `lib/modelark/post-schema.ts` | 写进 prompt 的 JSON 格式要求，以及合规改写用的 JSON Schema。主请求不发 schema |
 | `lib/caption-layout.ts` | 每篇抽一种版式，最后按句子重新分段；清掉半句话 |
 | `lib/story-scope.ts` | 选超过 3 道菜时只写 2–3 道 |
+| `lib/discovery-mention.ts` | 把「你是怎么知道我们的？」的答案写进正文，大约 3 篇 1 次 |
+| `scripts/validate-discovery-mention.ts` | 检查用词、频率、不连续出现、不和顾客自己写的来由重复 |
 | `lib/after-response.ts` | 先返回文案，再写数据库 |
 | `lib/fetch-with-backup.ts` | 生成文案、合成封面、保存问卷都用它发请求。连接断了、结果没回来时，自动再发一次（文案 20 秒、封面 12 秒、问卷 8 秒），谁先回来用谁的；到上限（60 / 40 / 25 秒）还没有就报错，页面给重试按钮 |
 | `scripts/validate-fetch-with-backup.ts` | 检查结果丢失时会补发、不会一直等 |

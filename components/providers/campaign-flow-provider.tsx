@@ -643,6 +643,7 @@ export function CampaignFlowProvider({
     }),
       analyticsSessionId: clientAnalyticsSessionId(),
       reviewId: currentReviewId(campaignId),
+      discoverySource: current.productFeedback.discoverySource,
       generationActionId: action?.actionId ?? "",
       generationActionType: action?.actionType ?? "",
     };

@@ -306,6 +306,10 @@ export type GeneratePostInput = {
   previousCaption?: string;
   /** Set on the server for this one generation. */
   captionLayout?: string;
+  /** The diner's answer to "How do you know about us?". */
+  discoverySource?: string;
+  /** Set on the server: the words about it this post works in, or empty. */
+  discoveryMention?: string;
   previousTitles?: string[];
   previousLocationFormat?: LocationTimeFormatId | "";
   previousLocationFormats?: LocationTimeFormatId[];

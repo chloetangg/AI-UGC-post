@@ -1,6 +1,7 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
 import { applyCaptionLayout, CAPTION_LAYOUTS, pickCaptionLayout, repairSentenceStubs } from "../lib/caption-layout";
 import { arrangeDiningStory } from "../lib/caption-story";
+import { ensureContentLock } from "../lib/content-lock";
 import { finalizeOfficialLocationTime, LOCATION_TIME_FORMAT_IDS } from "../lib/locations";
 import { ensureGenerationVariation, planGenerationVariation } from "../lib/generation-variation";
 import { pickStoryScope } from "../lib/story-scope";
@@ -86,6 +87,20 @@ for (let variantIndex = 0; variantIndex < 12; variantIndex += 1) {
   }).caption;
   assert((out.match(/吃了两碗/g) ?? []).length === 1, `repeated 吃了两碗: ${out}`);
 }
+
+// A sentence that ended the post with an emoji keeps its own end when it is moved up, and keeps its dish.
+const moved = ensureContentLock({
+  titles: ["老板真的很帅", "青咖喱牛肉很下饭", "芒果糯米饭甜度刚好"],
+  caption: "青咖喱牛肉拌米饭特别下饭。在one bangkok的Baan Ying吃的这顿，店员也很热情。芒果糯米饭香甜顺口，吃起来不会腻🥭",
+  coverTitle: "青咖喱牛肉超下饭",
+  coverSubtitle: "老板很帅",
+  context: { ...visit, dishes: ["青咖喱牛肉", "芒果糯米饭"] },
+}).caption;
+assert(!/腻🥭?在/u.test(moved), `two sentences ran together: ${moved}`);
+const kept = arrangeDiningStory("芒果糯米饭香甜顺口，吃起来不会腻。", "", "芒果糯米饭香甜可口");
+assert(kept.includes("芒果糯米饭"), `lost the dish name: ${kept}`);
+const trimmed = arrangeDiningStory("芒果糯米饭的甜润，口感软软糯糯。", "", "老板很帅");
+assert(!/饭的[，。]/.test(trimmed), `left half a phrase: ${trimmed}`);
 
 for (const format of LOCATION_TIME_FORMAT_IDS) {
   const out = finalizeOfficialLocationTime({ caption: "咖喱蟹肉很下饭。", branch: "Baan Ying (one bangkok, 3rd Floor)", placement: "standalone", format }).caption;

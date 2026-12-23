@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
 import { runAfterResponse } from "@/lib/after-response";
 import { applyCaptionLayout, pickCaptionLayout, repairSentenceStubs } from "@/lib/caption-layout";
+import {
+  ensureDiscoveryMention,
+  finishDiscoveryMention,
+  pickDiscoveryMention,
+} from "@/lib/discovery-mention";
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { ensureCaptionEmojis, tidyEmojiPunctuation, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
@@ -168,6 +173,12 @@ export async function POST(request: Request) {
     Object.assign(payload, pickStoryScope(answers));
     const captionLayout = pickCaptionLayout(payload.previousCaption);
     payload.captionLayout = captionLayout;
+    const discoveryMention = pickDiscoveryMention({
+      source: payload.discoverySource,
+      note: answers.diningExperienceNote,
+      previousCaption: payload.previousCaption,
+    });
+    payload.discoveryMention = discoveryMention;
 
     const photos = form
       .getAll("photos")
@@ -649,7 +660,10 @@ export async function POST(request: Request) {
       { titles: headlineTitles, caption: allocated.caption },
       { titles: headlineTitles, caption: locatedCaption },
     );
-    const laidOutCaption = applyCaptionLayout(repairSentenceStubs(locatedCaption), captionLayout);
+    const laidOutCaption = applyCaptionLayout(
+      ensureDiscoveryMention(repairSentenceStubs(locatedCaption), discoveryMention),
+      captionLayout,
+    );
     snap(
       "applyCaptionLayout",
       { titles: headlineTitles, caption: locatedCaption },
@@ -706,7 +720,10 @@ export async function POST(request: Request) {
     const spelledTitles = distinctHeadlines.titles.map((title) =>
       applyBrandSpelling(scrubForeignBranchFacts(title, payload.branch), brandSpelling),
     ) as typeof headlineTitles;
-    const spelledCaption = applyBrandSpelling(tidyEmojiPunctuation(located.caption, true), brandSpelling);
+    const spelledCaption = finishDiscoveryMention(
+      applyBrandSpelling(tidyEmojiPunctuation(located.caption, true), brandSpelling),
+      discoveryMention,
+    );
     const spelledCover = {
       title: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch), brandSpelling),
       subtitle: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch), brandSpelling),

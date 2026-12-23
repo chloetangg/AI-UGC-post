@@ -326,6 +326,11 @@ function restoreCustomerWords(caption: string, map: EvidenceMap, context: CoverT
   return next;
 }
 
+/** 不会腻🥭 ends a sentence only while it is last. Give it a full stop, so it stays apart when sentences move. The emoji step tidies 🥭。 afterwards. */
+function closeEmojiEndings(caption: string) {
+  return caption.replace(/(?<=\p{Script=Han})((?:\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*)+)(?=[ \t]|\n|$)/gu, "$1。");
+}
+
 export function ensureContentLock(input: {
   titles: [string, string, string];
   caption: string;
@@ -335,7 +340,7 @@ export function ensureContentLock(input: {
 }) {
   const context = input.context ?? {};
   const map = buildEvidenceMap(context);
-  let caption = restoreCustomerWords(neutralizeSemanticConflicts(input.caption, context), map, context);
+  let caption = closeEmojiEndings(restoreCustomerWords(neutralizeSemanticConflicts(input.caption, context), map, context));
   const evidencedDishes = new Set([...selectedDishes(context), ...dishesInText(noteText(context))]);
   caption = caption
     .split(/(?<=[。！？!?])/)
