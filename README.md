@@ -1293,6 +1293,7 @@ one bangkok 再加这 5 个：
 | `lib/title-insight.ts` | 照搬原句、重复同一个点、冷模板、只剩「终于 / 不得不说」开头的标题，用顾客原文里的点换个说法；合格标题不动。封面主标题照搬原句时同样处理 |
 | `lib/caption-emoji.ts` | 正文表情按本轮 Human Style 的习惯放。只改表情，不动句子和段落。太少时补到常见下限（3 句以上通常 2 个），只补对得上那句的表情。顾客禁止时全部去掉 |
 | `lib/caption-story.ts` | 已经分段、而且每段不超过 3 句的正文保持原有段落和句序，只做事实清理；没有段落或某段超过 3 句才按来由、菜、收尾整理。`keepParagraphBreaks` 按原段首句还原被句子级整理压平的段落。笔记没写的空收尾和重复味道会拿掉 |
+| `lib/speech/reload-keep.ts` | iPhone 上 Safari 可能只听得到第一次录音（WebKit bug 321436）。听不到时提示客人重启麦克风：重新载入页面，答案和照片只在本机暂存一次，放回后立刻删除 |
 | `lib/caption-voice.ts` | 正文口吻、篇幅和段落。用餐说明留下意思再改写，不逐字解释。未写出的「正宗 / 很有记忆点」整类禁用 |
 | `lib/customer-evidence.ts` | 顾客自己写的食物、饮品、人和体验先进入标题和封面。商场不是默认的第二条标题 |
 | `lib/brand-spelling.ts` | 餐厅名 `Baan Ying` / `baan ying`。centralwOrld 商场名在 `Centralworld` / `centralworld` 里抽；Siam Center 固定 `Siam Center`。话题标签里的商场名和餐厅名都去掉空格 |

@@ -14,6 +14,12 @@ import {
 } from "@/lib/speech/web-speech";
 import { cn } from "@/lib/utils";
 
+/** Recordings begun since the page loaded. An iPhone may hear only the first one (WebKit bug 321436). */
+let recordingsBegun = 0;
+const DEAF_AFTER_MS = 5000;
+/** How long a new recording waits for the previous one to let go of the microphone. */
+const HANDOVER_MS = 1000;
+
 type VoiceError = "permission" | "recognize" | "unsupported" | null;
 
 export function ExperienceNoteField({
@@ -21,11 +27,16 @@ export function ExperienceNoteField({
   placeholder,
   invalid,
   onChange,
+  onRestoreMic,
+  micRestored,
 }: {
   value: string;
   placeholder: string;
   invalid?: boolean;
   onChange: (value: string) => void;
+  /** Reloads the page with the answers kept, which gives the microphone back. */
+  onRestoreMic: () => Promise<void>;
+  micRestored: boolean;
 }) {
   const { language, t } = useLanguage();
   const valueRef = useRef(value);
@@ -41,12 +52,21 @@ export function ExperienceNoteField({
   const networkFailsRef = useRef(0);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<VoiceError>(null);
+  const [deaf, setDeaf] = useState(false);
+  const [triedAfterRestore, setTriedAfterRestore] = useState(false);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const deafTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const handoverTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Words came from the recording begun by the latest tap. */
+  const wordsHeardRef = useRef(false);
 
   valueRef.current = value;
   onChangeRef.current = onChange;
 
   /** Stop following a recording. Nothing it still sends can reach the text. */
   function release() {
+    clearTimeout(deafTimerRef.current);
+    clearTimeout(handoverTimerRef.current);
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
     if (!recognition) return;
@@ -77,12 +97,47 @@ export function ExperienceNoteField({
     }
   }
 
+  function begin(recognition: LiveSpeechRecognition) {
+    recordingsBegun += 1;
+    clearTimeout(deafTimerRef.current);
+    if (recordingsBegun > 1 && !wordsHeardRef.current) {
+      deafTimerRef.current = setTimeout(() => setDeaf(true), DEAF_AFTER_MS);
+    }
+    recognition.start();
+  }
+
   function startListening() {
     if (listeningRef.current) return;
-    release();
+    setDeaf(false);
+    setTriedAfterRestore(true);
+    wordsHeardRef.current = false;
+    const previous = recognitionRef.current;
+    if (!previous) {
+      listen();
+      return;
+    }
+    // Two recordings at once fight over the microphone, so the new one waits until the previous one has ended.
+    listeningRef.current = true;
+    setListening(true);
+    const next = () => {
+      release();
+      if (listeningRef.current) listen();
+    };
+    previous.onresult = null;
+    previous.onerror = null;
+    previous.onend = next;
+    handoverTimerRef.current = setTimeout(next, HANDOVER_MS);
+    try {
+      previous.abort();
+    } catch {
+      /* already ended: the timer starts the new one */
+    }
+  }
+
+  function listen() {
     const recognition = canUseLiveSpeech() ? createLiveSpeechRecognition(language) : null;
     if (!recognition) {
-      setError("unsupported");
+      fail("unsupported");
       return;
     }
 
@@ -98,9 +153,14 @@ export function ExperienceNoteField({
       if (valueRef.current !== publishedRef.current) {
         if (!listeningRef.current) return;
         baseTextRef.current = valueRef.current;
-            skipRef.current = heardRef.current;
+        skipRef.current = heardRef.current;
       }
       const heard = transcriptOf(event);
+      if (heard) {
+        wordsHeardRef.current = true;
+        clearTimeout(deafTimerRef.current);
+        setDeaf(false);
+      }
       heardRef.current = heard;
       const fresh = heard.slice(skipRef.current.length);
       const next = appendSpokenText(baseTextRef.current, simplifyChineseIfPresent(fresh));
@@ -123,6 +183,8 @@ export function ExperienceNoteField({
     recognition.onend = () => {
       if (!listeningRef.current) {
         recognitionRef.current = null;
+        clearTimeout(deafTimerRef.current);
+        if (recordingsBegun > 1 && !wordsHeardRef.current) setDeaf(true);
         return;
       }
       baseTextRef.current = valueRef.current;
@@ -130,7 +192,7 @@ export function ExperienceNoteField({
       heardRef.current = "";
       skipRef.current = "";
       try {
-        recognition.start();
+        begin(recognition);
       } catch {
         listeningRef.current = false;
         setListening(false);
@@ -142,7 +204,7 @@ export function ExperienceNoteField({
     listeningRef.current = true;
     setListening(true);
     try {
-      recognition.start();
+      begin(recognition);
     } catch {
       recognitionRef.current = null;
       fail("unsupported");
@@ -157,6 +219,24 @@ export function ExperienceNoteField({
       release();
     };
   }, [language]);
+
+  // After the reload that restarts the microphone, bring the guest back to this field.
+  useEffect(() => {
+    if (!micRestored) return;
+    // The browser puts back its own scroll position first.
+    const timer = setTimeout(() => fieldRef.current?.scrollIntoView({ block: "center" }), 300);
+    return () => clearTimeout(timer);
+  }, [micRestored]);
+
+  async function restoreMic() {
+    stopListening();
+    try {
+      await onRestoreMic();
+    } catch {
+      setDeaf(false);
+      setError("recognize");
+    }
+  }
 
   function handleMicClick() {
     if (listening) {
@@ -176,7 +256,7 @@ export function ExperienceNoteField({
           : null;
 
   return (
-    <div className="space-y-2">
+    <div ref={fieldRef} className="space-y-2">
       <div className="relative">
         <Textarea
           value={value}
@@ -207,6 +287,19 @@ export function ExperienceNoteField({
           <button type="button" className="underline underline-offset-2" onClick={stopListening}>
             {t.experience.q7MicStop}
           </button>
+        </p>
+      ) : null}
+      {deaf ? (
+        <p className="text-sm text-foreground" role="alert">
+          {t.experience.q7MicDeaf}{" "}
+          <button type="button" className="font-medium underline underline-offset-2" onClick={restoreMic}>
+            {t.experience.q7MicRestore}
+          </button>
+        </p>
+      ) : null}
+      {micRestored && !listening && !deaf && !error && !triedAfterRestore ? (
+        <p className="text-sm font-medium text-foreground" aria-live="polite">
+          {t.experience.q7MicRestored}
         </p>
       ) : null}
       {errorMessage ? (

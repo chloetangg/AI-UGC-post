@@ -152,6 +152,9 @@ const en = {
     q7MicError: "Voice recognition lost connection. Please try again, or type instead.",
     q7MicPermission: "Microphone is unavailable. Allow microphone access in the browser and try again.",
     q7MicUnsupported: "Voice input is not supported in this browser yet. Please type instead.",
+    q7MicDeaf: "We can't hear you. Phones sometimes hear only the first recording.",
+    q7MicRestore: "Restart the microphone (your answers are kept)",
+    q7MicRestored: "The microphone is ready. Tap it and speak.",
     qOriginTitle: "Where are you from?",
   },
   upload: {
@@ -579,6 +582,9 @@ const zh: typeof en = {
     q7MicError: "语音识别暂时连不上，请再试一次，或直接输入文字。",
     q7MicPermission: "无法使用麦克风，请允许浏览器访问麦克风后重试。",
     q7MicUnsupported: "当前浏览器暂不支持语音输入，请直接输入文字。",
+    q7MicDeaf: "没有听到声音。有些手机只听得到第一次录音。",
+    q7MicRestore: "重启麦克风（已填的内容会保留）",
+    q7MicRestored: "麦克风好了，请再按一次开始讲。",
     qOriginTitle: "你来自的地方",
   },
   upload: {
@@ -1003,6 +1009,9 @@ const th: typeof en = {
     q7MicError: "การรู้จำเสียงขาดการเชื่อมต่อ กรุณาลองอีกครั้ง หรือพิมพ์เอง",
     q7MicPermission: "ใช้ไมโครโฟนไม่ได้ กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงไมโครโฟนแล้วลองใหม่",
     q7MicUnsupported: "เบราว์เซอร์นี้ยังไม่รองรับการพูดเพื่อพิมพ์ กรุณาพิมพ์เอง",
+    q7MicDeaf: "ไม่ได้ยินเสียง มือถือบางรุ่นได้ยินเฉพาะการอัดครั้งแรก",
+    q7MicRestore: "เริ่มไมโครโฟนใหม่ (คำตอบที่กรอกไว้จะยังอยู่)",
+    q7MicRestored: "ไมโครโฟนพร้อมแล้ว แตะแล้วพูดได้เลย",
     qOriginTitle: "คุณมาจากที่ไหน",
   },
   upload: {

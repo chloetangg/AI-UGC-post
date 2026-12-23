@@ -51,6 +51,8 @@ export function ExperiencePageClient() {
     addPhotos,
     removePhoto,
     startGenerateAction,
+    reloadKeepingAnswers,
+    answersRestored,
   } = useCampaignFlow();
   const t = useT();
   const [touched, setTouched] = useState(false);
@@ -227,6 +229,8 @@ export function ExperiencePageClient() {
             placeholder={t.experience.q7Placeholder}
             invalid={touched && !noteReady}
             onChange={(diningExperienceNote) => patchFeedback({ diningExperienceNote })}
+            onRestoreMic={reloadKeepingAnswers}
+            micRestored={answersRestored}
           />
           <p className="text-sm text-muted-foreground">
             {interpolate(t.experience.q7Hint, { count: noteCount })}

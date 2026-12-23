@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -64,6 +65,7 @@ import { saveSubmissionToServer } from "@/lib/save-submission-client";
 import { createId } from "@/lib/id";
 import { compressPhotoForGenerate, compressPhotosForGenerate, makePhotoThumbUrl } from "@/lib/compress-photo";
 import type { FlowStep } from "@/lib/flow";
+import { hasKeptAnswers, keepForReload, takeKeptAnswers } from "@/lib/speech/reload-keep";
 
 const MAX_PHOTOS = 5;
 const SERVER_DEFAULT = defaultPersisted();
@@ -108,6 +110,10 @@ type CampaignFlowContextValue = {
   saveFeelExpense: () => Promise<void>;
   addPhotos: (files: File[]) => { added: number; rejected: number };
   removePhoto: (id: string) => void;
+  /** Reloads the page with every answer and photo put back. Rejects, without reloading, when they cannot be kept. */
+  reloadKeepingAnswers: () => Promise<void>;
+  /** True after such a reload, once the answers are back. */
+  answersRestored: boolean;
   generatePost: () => Promise<ResultDraft>;
   /** Call from the button that really starts a generation, after its own checks pass. */
   startGenerateAction: (actionType: GenerateActionType) => void;
@@ -157,6 +163,8 @@ function defaultPersisted(): PersistedFlow {
     generationMemoryHistory: [],
   };
 }
+
+type KeptAnswers = Pick<PersistedFlow, "submissionId" | "customer" | "productFeedback"> & { files: File[] };
 
 function isReviewFormComplete(customer: CustomerInfo, productFeedback: ProductFeedback) {
   return (
@@ -423,6 +431,33 @@ export function CampaignFlowProvider({
     },
     [campaignId],
   );
+
+  const [answersRestored, setAnswersRestored] = useState(false);
+
+  const reloadKeepingAnswers = useCallback(async () => {
+    const { submissionId, customer, productFeedback } = getFlowSnapshot(campaignId);
+    const kept: KeptAnswers = {
+      submissionId,
+      customer,
+      productFeedback,
+      files: photosRef.current.map((photo) => photo.file),
+    };
+    await keepForReload(campaignId, kept);
+    window.location.reload();
+  }, [campaignId]);
+
+  useEffect(() => {
+    if (!hasKeptAnswers(campaignId)) return;
+    void takeKeptAnswers<KeptAnswers>(campaignId)
+      .then((kept) => {
+        if (!kept) return;
+        const { files, ...answers } = kept;
+        patchFlow(campaignId, answers);
+        if (files.length > 0) addPhotos(files);
+        setAnswersRestored(true);
+      })
+      .catch((error) => console.error("[voice] answers not restored after reload", error));
+  }, [addPhotos, campaignId]);
 
   const composeCurrentCover = useCallback(async (next: Partial<CoverState> = {}) => {
     const cover = getFlowSnapshot(campaignId).cover;
@@ -953,6 +988,8 @@ export function CampaignFlowProvider({
       saveFeelExpense,
       addPhotos,
       removePhoto,
+      reloadKeepingAnswers,
+      answersRestored,
       generatePost,
       startGenerateAction,
       updateDraft,
@@ -980,6 +1017,8 @@ export function CampaignFlowProvider({
       saveFeelExpense,
       addPhotos,
       removePhoto,
+      reloadKeepingAnswers,
+      answersRestored,
       generatePost,
       startGenerateAction,
       updateDraft,
