@@ -280,7 +280,7 @@ export function extractExperienceFacts(context: CoverTitleContext = {}): Experie
     });
   }
 
-  if (/刚刚翻新环境很好/.test(enjoy) || /翻新/.test(spoken)) {
+  if (/翻新/.test(spoken)) {
     add({
       id: "renovated",
       kind: "atmosphere",

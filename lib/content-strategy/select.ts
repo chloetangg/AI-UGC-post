@@ -82,7 +82,6 @@ export function readStrategySignals(input: StrategyEvidence): Signals {
   const comfort =
     COMFORT_RE.test(note) ||
     enjoy.has("餐厅风格有满满的家庭式温馨氛围") ||
-    enjoy.has("刚刚翻新环境很好") ||
     enjoy.has("店员服务热情周到");
   const heritage = HERITAGE_RE.test(note);
   const returnIntent = confirmedRepeat || RETURN_RE.test(note);
