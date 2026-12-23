@@ -57,13 +57,24 @@ export function createLiveSpeechRecognition(language: Language) {
   return recognition;
 }
 
-export function splitTranscripts(event: SpeechRecognitionEventLike) {
-  let finals = "";
-  let interim = "";
+/** "good" + "food" needs a space. Chinese and Thai pieces of one recording join as the browser gives them. */
+function joinPiece(text: string, piece: string) {
+  return /[A-Za-z0-9,.!?]$/.test(text) && /^[A-Za-z0-9]/.test(piece) ? `${text} ${piece}` : `${text}${piece}`;
+}
+
+/**
+ * One recording's results as text. Chrome on Android sends each finished result again with the words before it
+ * ("很好", then "很好吃"), so a result that starts with the previous one replaces it instead of repeating it.
+ */
+export function transcriptOf(event: SpeechRecognitionEventLike) {
+  const pieces: string[] = [];
   for (let index = 0; index < event.results.length; index += 1) {
     const piece = event.results[index]?.[0]?.transcript ?? "";
-    if (event.results[index]?.isFinal) finals += piece;
-    else interim += piece;
+    const words = piece.trim().toLowerCase();
+    if (!words) continue;
+    const previous = pieces.at(-1)?.trim().toLowerCase();
+    if (previous && words.startsWith(previous)) pieces[pieces.length - 1] = piece;
+    else pieces.push(piece);
   }
-  return { finals, interim };
+  return pieces.reduce(joinPiece, "");
 }
