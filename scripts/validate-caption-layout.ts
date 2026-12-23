@@ -1,6 +1,8 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
 import { applyCaptionLayout, CAPTION_LAYOUTS, pickCaptionLayout, repairSentenceStubs } from "../lib/caption-layout";
-import { arrangeDiningStory } from "../lib/caption-story";
+import { arrangeDiningStory, rejoinCutSentences } from "../lib/caption-story";
+import { ensureCaptionEmojis } from "../lib/caption-emoji";
+import { extractExperienceFacts } from "../lib/content-evidence";
 import { ensureContentLock } from "../lib/content-lock";
 import { finalizeOfficialLocationTime, LOCATION_TIME_FORMAT_IDS } from "../lib/locations";
 import { ensureGenerationVariation, planGenerationVariation } from "../lib/generation-variation";
@@ -101,6 +103,41 @@ const kept = arrangeDiningStory("芒果糯米饭香甜顺口，吃起来不会�
 assert(kept.includes("芒果糯米饭"), `lost the dish name: ${kept}`);
 const trimmed = arrangeDiningStory("芒果糯米饭的甜润，口感软软糯糯。", "", "老板很帅");
 assert(!/饭的[，。]/.test(trimmed), `left half a phrase: ${trimmed}`);
+
+// 最喜欢的一道，… is one sentence. It was once cut after 喜欢, and the rest was moved below two other dishes.
+for (const line of ["菠萝炒饭是这次最喜欢的一道，小孩子也很爱吃。", "我最喜欢他家的冬阴功，酸辣很开胃。", "比较喜欢吃辣的，这道很合适。"]) {
+  const context = { ...visit, diningNote: "小孩子很喜欢菠萝炒饭", dishes: ["菠萝炒饭", "炒空心菜"], recommendTo: [] };
+  const titles = ["菠萝炒饭小朋友很喜欢", "炒空心菜很特别", "这顿很满足"] as [string, string, string];
+  const caption = `${line}炒空心菜放了虾酱，吃起来味道挺特别的。`;
+  const varied = ensureGenerationVariation({
+    titles, caption, coverTitle: "菠萝炒饭", coverSubtitle: "很喜欢", plan: planGenerationVariation({ context, variantIndex: 1 }), context, variantIndex: 1,
+  }).caption;
+  assert(!/喜欢。(?:的|他家|吃)/.test(varied), `cut after 喜欢: ${varied}`);
+}
+assert(rejoinCutSentences("这次最喜欢。的一道，很香。的确好吃。") === "这次最喜欢的一道，很香。的确好吃。", "a cut sentence was not rejoined");
+assert(/我比较喜欢。这次去的是/.test(arrangeDiningStory("这个口味我比较喜欢这次去的是one bangkok，菜很好吃。", "", "菜很好吃")) , "two sentences stayed glued");
+for (const id of CAPTION_LAYOUTS) {
+  const out = applyCaptionLayout("芒果糯米饭很香。口感也很软。老板很帅。青咖喱牛肉很下饭。配着饭吃刚好。", id);
+  assert(!/\n(?:口感|配着)/.test(out), `${id} left a follow-up alone: ${out}`);
+}
+
+// An emoji that stood in for a full stop must not take the sentence break with it when it is replaced.
+const swapped = ensureCaptionEmojis("小朋友很喜欢，是这次最开心的一道🧋 顺手点的青柠蒸鲈鱼，刺少很省心。", undefined, "");
+assert(!/一道顺手/.test(swapped), `an emoji took the full stop with it: ${swapped}`);
+const emojiKept = arrangeDiningStory("菠萝炒饭每一口都能吃到不同的料🍚。炒空心菜放了虾酱，挺特别🍤。\n\n店里有中文菜单。", "", "菠萝炒饭 炒空心菜 虾酱");
+assert(!/料🍚炒/.test(emojiKept), `two sentences were glued at the emoji: ${emojiKept}`);
+// A line without a dish name follows its dish when the dishes are reordered.
+const follow = ensureContentLock({
+  titles: ["菠萝炒饭配料很足", "炒空心菜很特别", "有中文菜单"],
+  caption: "小朋友很喜欢这道菠萝炒饭。\n\n配料给得很足，是这次最喜欢的一道。炒空心菜加了虾酱，吃起来挺特别。有中文菜单，点单省事。",
+  coverTitle: "菠萝炒饭",
+  coverSubtitle: "配料很足",
+  context: { ...visit, diningNote: "小孩子很喜欢菠萝炒饭", dishes: ["菠萝炒饭", "炒空心菜"], recommendTo: ["菠萝炒饭配料很足"] },
+}).caption;
+assert(follow.indexOf("最喜欢的一道") < follow.indexOf("炒空心菜"), `the follow-up line lost its dish: ${follow}`);
+// Half of the diner's sentence is not a line of its own.
+const facts = extractExperienceFacts({ ...visit, diningNote: "小孩子很喜欢菠萝炒饭，是这次最喜欢的一道" });
+assert(!facts.some((fact) => /^是/.test(fact.captionLine)), "a clause with no subject became its own line");
 
 for (const format of LOCATION_TIME_FORMAT_IDS) {
   const out = finalizeOfficialLocationTime({ caption: "咖喱蟹肉很下饭。", branch: "Baan Ying (one bangkok, 3rd Floor)", placement: "standalone", format }).caption;

@@ -375,6 +375,9 @@ export function extractExperienceFacts(context: CoverTitleContext = {}): Experie
   return facts;
 }
 
+/** 是这次最喜欢的一道 means nothing without the clause before it, so it cannot stand alone as a title or a line. 是朋友推荐来的 can. */
+const LEANS_ON_PREVIOUS = /^(?:是(?!.{0,8}(?:推荐|介绍|带|来))|的|也|又|而且|所以|但|不过|还是)/u;
+
 function addUncoveredCustomerClause(
   note: string,
   add: (fact: ExperienceFact) => void,
@@ -385,7 +388,7 @@ function addUncoveredCustomerClause(
     .map((item) => item.trim())
     .filter((item) => item.length >= 4 && item.length <= 18);
   const hook = clauses.find((clause) => {
-    if (/第一次/.test(clause)) return false;
+    if (/第一次/.test(clause) || LEANS_ON_PREVIOUS.test(clause)) return false;
     return !facts.some((fact) => fact.markers.some((marker) => marker.length >= 2 && clause.includes(marker)));
   });
   if (!hook) return;

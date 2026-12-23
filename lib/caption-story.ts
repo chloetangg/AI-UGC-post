@@ -57,15 +57,24 @@ function isDishOnlyFragment(part: string) {
   return Boolean(dish) && body.slice(dish.length).trim() === "";
 }
 
+/** What can open a new sentence right after 喜欢: a new moment, a new subject with its own judgment, or a turn. */
+const NEW_CLAUSE =
+  /^(?:(?:这次|今天|那天)(?!点?的)|(?:店员|服务员?|老板|环境|氛围|餐厅|店里)[^，的]{0,6}(?:很|真|也|都|挺|特别|太|蛮)|(?:另外|然后|最后|对了|整体))/u;
+
 /**
- * Insert a boundary only when the text after 喜欢 is its own clause.
- * A dish name, a short object, or an existing comma stays attached.
+ * Insert a boundary only when the text after 喜欢 is its own clause: 我比较喜欢这次去的是… is two sentences.
+ * 最喜欢的一道，小孩子也很爱吃 is one. When in doubt it stays attached.
  */
 function isIndependentContinuation(rest: string) {
   const body = rest.replace(/^\p{Extended_Pictographic}\uFE0F?/u, "").trim();
   if (!body || /^[，,、]/.test(body)) return false;
-  if (isDishOnlyFragment(body) || dishAtStart(leadOf(body))) return false;
+  if (!NEW_CLAUSE.test(body)) return false;
   return /[，,、]/.test(body) || /是/.test(body) || /很|挺|特别|十分|可以/.test(body);
+}
+
+/** No sentence starts with 的 or 了. When one does, it was cut from the line before it, so it goes back before anything moves. */
+export function rejoinCutSentences(caption: string) {
+  return caption.replace(/(?<=\p{Script=Han})[。！？!?]\s*(?=的(?!确|士)|了(?!解|不起))/gu, "");
 }
 
 function separatePreferenceRunOn(text: string) {
@@ -102,6 +111,13 @@ function sentencesOf(caption: string) {
     else if (words.length >= 2 || (words.length > 0 && merged.length === 0)) merged.push(part);
   }
   return rejoinDangling(merged);
+}
+
+/** An emoji can end a sentence without a full stop. The space keeps the next one apart, even if the emoji is replaced later. */
+function joinLines(lines: string[]) {
+  return lines
+    .filter(Boolean)
+    .reduce((text, line) => (/\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*$/u.test(text) ? `${text} ${line}` : `${text}${line}`), "");
 }
 
 function withEnd(text: string) {
@@ -263,8 +279,8 @@ export function stripUnsupportedAdditions(caption: string, evidence = "") {
   return caption
     .split(/\n\n+/)
     .map((block) =>
-      sentencesOf(block)
-        .flatMap((sentence) => {
+      joinLines(
+        sentencesOf(block).flatMap((sentence) => {
           const body = sentence.replace(/[。！？!?]+$/g, "");
           const sentenceDishes = namesIn(body);
           const kept = body
@@ -276,8 +292,8 @@ export function stripUnsupportedAdditions(caption: string, evidence = "") {
             .filter(clauseStillSaysSomething);
           if (kept.length === 0) return [];
           return [withEnd(kept.join("，"))];
-        })
-        .join(""),
+        }),
+      ),
     )
     .filter((block) => block.replace(/[。！？!?\s]/g, "").length >= 2)
     .join("\n\n");
@@ -480,7 +496,7 @@ function dedupeRepeatedFacts(caption: string) {
     const cleaned = tidyJoin(sentence);
     if (cleaned.replace(/[。！？!?\s，,]/g, "").length >= 2) out.push(withEnd(cleaned));
   }
-  return out.map(withEnd).join("");
+  return joinLines(out.map(withEnd));
 }
 
 function isAddressLine(sentence: string) {
@@ -534,7 +550,7 @@ function attachFoodDetails(foods: string[]) {
 }
 
 function paragraph(sentences: string[]) {
-  return sentences.map(withEnd).filter(Boolean).join("");
+  return joinLines(sentences.map(withEnd));
 }
 
 function namedFood() {
@@ -597,11 +613,11 @@ function isSingleDishReorder(sentence: string) {
 /** Keep each dish's own words. A shared reorder frame can fold; an unclear pairing stays as written. */
 function compressReorderRun(sentences: string[]) {
   const parsed = sentences.map(parseReorderSentence);
-  if (parsed.some((item) => item === "ambiguous" || item === "skip")) return sentences.map(withEnd).join("");
+  if (parsed.some((item) => item === "ambiguous" || item === "skip")) return joinLines(sentences.map(withEnd));
   const items = parsed as { name: string; judgment: string }[];
   const judgments = items.map((item) => item.judgment);
   if (judgments.every((item) => item === "")) return `这次还会想再点的是${listNames(items.map((item) => item.name))}。`;
-  if (judgments.some((item) => item === "")) return sentences.map(withEnd).join("");
+  if (judgments.some((item) => item === "")) return joinLines(sentences.map(withEnd));
   const shared = judgments[0] ?? "";
   if (judgments.every((item) => item === shared) && /^很[^，。]{1,12}$/.test(shared)) {
     return `${listNames(items.map((item) => item.name))}都${shared}，这次还会想再点。`;
@@ -657,7 +673,7 @@ export function collapseRepeatedSkeletons(caption: string) {
         } else if (run[0]) next.push(run[0]);
         index = end;
       }
-      return next.map(withEnd).filter(Boolean).join("");
+      return joinLines(next.map(withEnd));
     })
     .filter((block) => block.replace(/[。！？!?\s]/g, "").length >= 2)
     .join("\n\n");
@@ -755,7 +771,7 @@ function polishInPlace(caption: string, note: string, evidence: string) {
           .filter((sentence) => !isUnrequestedStock(sentence, evidence) && !isAddressLine(sentence)),
         note,
       ).map((sentence) => (slotOf(sentence) === "food" ? restoreNotedTastes(sentence, note) : sentence));
-      return next.map(withEnd).filter(Boolean).join("");
+      return joinLines(next.map(withEnd));
     })
     .filter((block) => block.replace(/[。！？!?\s]/g, "").length >= 2)
     .join("\n\n");
@@ -794,7 +810,7 @@ export function arrangeDiningStory(caption: string, note = "", evidence = note) 
   const ending = [...mergeRoom(buckets.feeling), ...drinks, ...buckets.close];
   const cleaned = sentencesOf(
     dedupeRepeatedFacts(
-      [...mergeScenes(buckets.scene.filter((sentence) => !isAddressLine(sentence)), ""), ...hero, ...sides, ...ending].join(""),
+      joinLines([...mergeScenes(buckets.scene.filter((sentence) => !isAddressLine(sentence)), ""), ...hero, ...sides, ...ending]),
     ),
   );
   const kept = cleaned

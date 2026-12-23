@@ -1070,6 +1070,11 @@ function dishesAlreadyTold(caption: string, context: CoverTitleContext) {
   return names.length > 0 && names.every((name) => caption.includes(name));
 }
 
+/** One visit has one favourite. Once the caption names it, an added dish line gives its detail and does not claim to be the pick. */
+function planForAddedLines(caption: string, plan: GenerationVariationPlan): GenerationVariationPlan {
+  return /最(?:喜欢|中意|爱|想|开心|惊喜)|比较喜欢|只选一道/.test(caption) ? { ...plan, dishEntryPattern: "direct-describe" } : plan;
+}
+
 function expandMentionOnly(
   caption: string,
   context: CoverTitleContext,
@@ -1093,7 +1098,7 @@ function expandMentionOnly(
   const extras = structureFactOrder(facts, plan).filter((fact) => !used.has(fact.id));
   for (const fact of extras) {
     if (used.size >= needed) break;
-    const line = descriptionFor(fact, context, seed + used.size, plan);
+    const line = descriptionFor(fact, context, seed + used.size, planForAddedLines(sentences.join(""), plan));
     if (!saidAlready(sentences.join(""), line, context)) sentences.push(line);
     used.add(fact.id);
   }
@@ -1122,7 +1127,7 @@ function expandToBand(
   for (const [index, fact] of structureFactOrder(facts, plan).entries()) {
     if (storyHanCount(next) >= plan.lengthMin) break;
     if (fact.markers.some((marker) => marker && next.includes(marker)) || placeClauseTold(next, fact, context)) continue;
-    const line = descriptionFor(fact, context, seed + index, plan);
+    const line = descriptionFor(fact, context, seed + index, planForAddedLines(next, plan));
     if (!saidAlready(next, line, context)) next = joinSentences([...splitSentences(next), line]);
   }
   return joinSentences(splitSentences(next));

@@ -9,7 +9,7 @@ import {
 } from "@/lib/discovery-mention";
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
-import { ensureCaptionEmojis, tidyEmojiPunctuation, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
+import { closeEmojiEndings, ensureCaptionEmojis, tidyEmojiPunctuation, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
 import {
   buildSystemPrompt,
   buildUserPrompt,
@@ -539,7 +539,7 @@ export async function POST(request: Request) {
     });
     const varied = ensureGenerationVariation({
       titles: finalTitles,
-      caption: diversified.caption,
+      caption: closeEmojiEndings(diversified.caption),
       coverTitle: finalCover.title,
       coverSubtitle: finalCover.subtitle,
       plan: variationPlan,

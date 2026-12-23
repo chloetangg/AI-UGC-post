@@ -61,9 +61,23 @@ function sizesFor(id: CaptionLayoutId, count: number): number[] {
 
 const EMOJI_END = /\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*$/u;
 
+const LEANS_BACK = /^\p{Extended_Pictographic}?\uFE0F?(?:口感|味道|吃起来|吃着|喝起来|配着|拌着|配饭|拌饭|一口|这道|它|而且|所以|不过|也|还|连)/u;
+
+function joinSentence(text: string, sentence: string) {
+  return EMOJI_END.test(text) ? `${text} ${sentence}` : `${text}${sentence}`;
+}
+
 /** Groups the finished sentences by this round's layout. No sentence is added, dropped, moved, or reworded. */
 export function applyCaptionLayout(story: string, id: CaptionLayoutId) {
-  const sentences = sentenceSpans(story).map((span) => story.slice(span.start, span.end).trim());
+  // 口感也很软。 and 配着饭吃刚好。 have no subject of their own, so they stay beside the sentence they continue.
+  const sentences = sentenceSpans(story)
+    .map((span) => story.slice(span.start, span.end).trim())
+    .reduce<string[]>((units, sentence) => {
+      const previous = units.at(-1);
+      if (previous && LEANS_BACK.test(sentence)) units[units.length - 1] = joinSentence(previous, sentence);
+      else units.push(sentence);
+      return units;
+    }, []);
   if (sentences.length < 2) return story;
   let at = 0;
   return sizesFor(id, sentences.length)
@@ -71,7 +85,7 @@ export function applyCaptionLayout(story: string, id: CaptionLayoutId) {
     .map((size) => {
       const group = sentences.slice(at, at + size);
       at += size;
-      return group.reduce((text, sentence) => (EMOJI_END.test(text) ? `${text} ${sentence}` : `${text}${sentence}`), "");
+      return group.reduce((text, sentence) => (text ? joinSentence(text, sentence) : sentence), "");
     })
     .join("\n\n");
 }

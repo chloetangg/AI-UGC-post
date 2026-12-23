@@ -136,6 +136,17 @@ export function withSentenceEnd(text: string) {
   return `${trimmed}。`;
 }
 
+/**
+ * 不会腻🥭 and 一道🍚 顺手… end a sentence with an emoji alone. Give it a full stop first, so the two sentences stay apart
+ * when a line moves or the emoji is taken out. tidyEmojiPunctuation removes the stop again where the emoji stays.
+ */
+export function closeEmojiEndings(caption: string) {
+  return caption.replace(
+    /(?<=\p{Script=Han})((?:\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*)+)(?=[ \t]|\n|$)/gu,
+    "$1。",
+  );
+}
+
 export function tidyEmojiPunctuation(text: string, keepClusters = false) {
   let next = text.replace(new RegExp(`(${EMOJI_CLUSTER})[ \\t]*[。．.，,！!？?；;]+`, "gu"), "$1 ");
   if (!keepClusters) {
@@ -524,7 +535,7 @@ export function ensureCaptionEmojis(caption: string, style?: HumanStyleSelection
   const withLocation = (body: string) => (location ? `${body}\n\n${location}` : body);
   if (customerBannedEmoji(note)) return withLocation(stripCaptionEmojis(story));
   const placed = attachOrphanEmoji(
-    tidyEmojiPunctuation(fixCaptionFoodEmojis(settleCaptionEmojiPlacement(fixCaptionFoodEmojis(story))), keepClusters),
+    tidyEmojiPunctuation(fixCaptionFoodEmojis(settleCaptionEmojiPlacement(fixCaptionFoodEmojis(closeEmojiEndings(story)))), keepClusters),
   );
   return withLocation(topUpRelatedEmojis(placed, style, seeded));
 }

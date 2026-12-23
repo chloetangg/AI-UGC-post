@@ -1,3 +1,4 @@
+import { closeEmojiEndings } from "@/lib/caption-emoji";
 import { collectFullDishNames, coverDishShortName, chineseFullDishName, OFFICIAL_COVER_DISHES } from "@/lib/cover/dish-names";
 import { selectedCoverLocation, type CoverTitleContext } from "@/lib/cover/cover-rules";
 import type { RecommendedDish } from "@/types/content";
@@ -5,7 +6,7 @@ import { ensureNarrativeFlow, ownerOfPhrase } from "@/lib/narrative-flow";
 import { isUnnaturalHeadline, naturalCoverFallback } from "@/lib/cover/cover-natural";
 import { stripUnsupportedFirstThaiMeal } from "@/lib/first-visit-wording";
 import { mallText } from "@/lib/branches/mall-text";
-import { keepParagraphBreaks } from "@/lib/caption-story";
+import { keepParagraphBreaks, rejoinCutSentences } from "@/lib/caption-story";
 import { contradictsNote, noteExperienceLine, positiveNoteText } from "@/lib/evidence-priority";
 
 export type EvidenceMap = {
@@ -326,11 +327,6 @@ function restoreCustomerWords(caption: string, map: EvidenceMap, context: CoverT
   return next;
 }
 
-/** 不会腻🥭 ends a sentence only while it is last. Give it a full stop, so it stays apart when sentences move. The emoji step tidies 🥭。 afterwards. */
-function closeEmojiEndings(caption: string) {
-  return caption.replace(/(?<=\p{Script=Han})((?:\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*)+)(?=[ \t]|\n|$)/gu, "$1。");
-}
-
 export function ensureContentLock(input: {
   titles: [string, string, string];
   caption: string;
@@ -340,7 +336,9 @@ export function ensureContentLock(input: {
 }) {
   const context = input.context ?? {};
   const map = buildEvidenceMap(context);
-  let caption = closeEmojiEndings(restoreCustomerWords(neutralizeSemanticConflicts(input.caption, context), map, context));
+  let caption = closeEmojiEndings(
+    rejoinCutSentences(restoreCustomerWords(neutralizeSemanticConflicts(input.caption, context), map, context)),
+  );
   const evidencedDishes = new Set([...selectedDishes(context), ...dishesInText(noteText(context))]);
   caption = caption
     .split(/(?<=[。！？!?])/)
