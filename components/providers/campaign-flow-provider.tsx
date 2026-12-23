@@ -693,7 +693,7 @@ export function CampaignFlowProvider({
     const response = await fetchWithBackup("/api/generate", {
       method: "POST",
       body: form,
-    }, { backupAfterMs: 20_000, giveUpAfterMs: 60_000 });
+    }, { backupAfterMs: 30_000, giveUpAfterMs: 70_000 });
     let data: GeneratedContent & {
       error?: string;
       locationFormat?: string;

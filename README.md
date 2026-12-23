@@ -1321,8 +1321,8 @@ one bangkok 再加这 5 个：
 | `lib/discovery-mention.ts` | 把「你是怎么知道我们的？」的答案写进正文，大约 3 篇 1 次 |
 | `scripts/validate-discovery-mention.ts` | 检查用词、频率、不连续出现、不和顾客自己写的来由重复 |
 | `lib/after-response.ts` | 先返回文案，再写数据库 |
-| `lib/fetch-with-backup.ts` | 生成文案、合成封面、保存问卷都用它发请求。连接断了、结果没回来时，自动再发一次（文案 20 秒、封面 12 秒、问卷 8 秒），谁先回来用谁的；到上限（60 / 40 / 25 秒）还没有就报错，页面给重试按钮 |
-| `scripts/validate-fetch-with-backup.ts` | 检查结果丢失时会补发、不会一直等 |
+| `lib/fetch-with-backup.ts` | 生成文案、合成封面、保存问卷都用它发请求。连接断了、结果没回来时，自动再发一次（文案 30 秒、封面 12 秒、问卷 8 秒），谁先回来用谁的；连接直接断掉时，停 0.7 秒、2.5 秒各再试一次；到上限（70 / 40 / 25 秒）还没有就报错，页面给重试按钮 |
+| `scripts/validate-fetch-with-backup.ts` | 检查结果丢失或连接断掉时会补发、不会一直等 |
 | `scripts/validate-voice-input.ts` | 检查语音输入：中 / 英 / 泰页面各用自己的识别语言，停顿后不漏字、不粘字、不重复 |
 | `scripts/validate-caption-layout.ts` | 检查版式、半句话、菜的数量、One Bangkok 不写时间 |
 | `lib/modelark/title-check.ts` | 只在正文还在且有效标题少于 3 个时再请求一次。失败不补标题，也不改走 OpenAI |
