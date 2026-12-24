@@ -1,15 +1,14 @@
 import type { BrandConfig } from "@/lib/brands/types";
 
 /**
- * ORANUCH: content and questions moved from the claude.ai test page
- * (seedai-new-brands/oranuch/index.html, artifact version 1797776693-45b6, 20 Dec 2026) and its README.
- * Thai and Chinese labels were drafted by Claude and still need a native check.
- * The brand README marks the ฿100 reward as pending final client confirmation; storyline 4 (celebrity) is left out because no source names the celebrity.
+ * Oranuch Thai Dining: content from the onboarding tracker sheet (tabs "3- Brand AI Setup" and "2- Brand Info"),
+ * approved by the client on 24 Dec 2026. Where the tabs differ, tab 3 is used (Q2 has its 8 dishes).
+ * Page wording and Thai labels that are not in the sheet were drafted by Claude and still need a native check.
  */
 export const ORANUCH: BrandConfig = {
   id: "oranuch",
-  displayName: "ORANUCH",
-  headerSub: "Thai Dining · BTS Asok, Bangkok",
+  displayName: "Oranuch Thai Dining",
+  headerSub: "BTS Asok, Bangkok",
   rewardBadge: "฿100",
   reward: {
     "summary": "฿100 off when you post on RedNote, min. spend ฿1,000 per bill",
@@ -32,16 +31,16 @@ export const ORANUCH: BrandConfig = {
   cover: {
     "background": "#1c3a26",
     "badgeColor": "#b5561b",
-    "badgeText": "ORANUCH",
+    "badgeText": "Oranuch Thai Dining",
     "accentLine": "#ffd9a8",
     "footer": "Oranuch · BTS Asok, Bangkok",
     "fileName": "oranuch-cover.jpg"
   },
   ui: {
     "zh": {
-      "h1": "分享这一餐，立减 ฿100",
+      "h1": "分享这一餐，享 ฿100 优惠",
       "sub": "回答几个小问题，再上传照片，我们帮你写好小红书笔记。",
-      "rewardLine": "在小红书发布评价即可立减 · 单笔消费满 ฿1,000",
+      "rewardLine": "小红书发布评价，即享 ฿100 优惠（单笔消费满 ฿1,000）",
       "steps": [
         "关于你",
         "你的感受",
@@ -67,7 +66,7 @@ export const ORANUCH: BrandConfig = {
       "addPhotos": "点这里添加照片",
       "addPhotosSub": "JPG、PNG 或 WebP",
       "coverTag": "封面",
-      "q8": "今天是哪位店员为你服务？",
+      "q8": "服务你的服务员是谁？",
       "q8Hint": "选填",
       "q8Placeholder": "店员名字",
       "postLanguage": "笔记语言",
@@ -81,10 +80,12 @@ export const ORANUCH: BrandConfig = {
       "again": "换一版",
       "saveCover": "保存封面",
       "openRednote": "打开小红书",
+      "openDianping": "打开大众点评",
+      "dianpingHint": "正文已复制。请在大众点评的店铺页点「写评价」，粘贴正文并选择照片。",
       "howTitle": "怎么领 ฿100 优惠",
       "redeem1": "复制笔记，保存封面图。",
       "redeem2": "在小红书发布，记得带上你的照片。",
-      "redeem3": "把已发布的笔记给店员看，即可立减 ฿100（单笔消费满 ฿1,000）。",
+      "redeem3": "把已发布的笔记给店员看，即享 ฿100 优惠（单笔消费满 ฿1,000）。",
       "editAnswers": "修改我的回答",
       "fail": "写的时候出了点问题，请再试一次。",
       "limit": "尝试太频繁了，请稍等一下再试。",
@@ -139,6 +140,8 @@ export const ORANUCH: BrandConfig = {
       "again": "Write another version",
       "saveCover": "Save cover",
       "openRednote": "Open RedNote",
+      "openDianping": "Open Dianping",
+      "dianpingHint": "Text copied. On the Dianping shop page, write a review, paste the text and add your photos.",
       "howTitle": "How to get ฿100 off",
       "redeem1": "Copy the post and save the cover.",
       "redeem2": "Post it on RedNote with your photos.",
@@ -157,7 +160,7 @@ export const ORANUCH: BrandConfig = {
     "th": {
       "h1": "แชร์มื้อนี้ รับส่วนลด ฿100",
       "sub": "ตอบคำถามสั้นๆ และเพิ่มรูปของคุณ แล้วเราจะเขียนโพสต์ RedNote ให้คุณ",
-      "rewardLine": "เมื่อโพสต์รีวิวบน RedNote · ยอดขั้นต่ำ ฿1,000 ต่อบิล",
+      "rewardLine": "รีวิวบน RedNote รับส่วนลด ฿100 (ยอดขั้นต่ำ ฿1,000 ต่อบิล)",
       "steps": [
         "เกี่ยวกับคุณ",
         "ความรู้สึก",
@@ -197,6 +200,8 @@ export const ORANUCH: BrandConfig = {
       "again": "เขียนอีกแบบ",
       "saveCover": "บันทึกปก",
       "openRednote": "เปิด RedNote",
+      "openDianping": "เปิด Dianping",
+      "dianpingHint": "คัดลอกข้อความแล้ว ในหน้าร้านบน Dianping ให้เขียนรีวิว วางข้อความ และเพิ่มรูปของคุณ",
       "howTitle": "วิธีรับส่วนลด ฿100",
       "redeem1": "คัดลอกโพสต์และบันทึกรูปปก",
       "redeem2": "โพสต์บน RedNote พร้อมรูปของคุณ",
@@ -230,14 +235,9 @@ export const ORANUCH: BrandConfig = {
       "zh": "家常泰式风味"
     },
     {
-      "en": "Authentic Thai food, very delicious",
-      "th": "อาหารไทยแท้ อร่อยมาก",
-      "zh": "正宗泰国菜，非常好吃"
-    },
-    {
-      "en": "Photo-worthy dishes and garden corners",
-      "th": "อาหารและมุมสวนสวย ถ่ายรูปสวย",
-      "zh": "菜品和花园角落都很出片"
+      "en": "Tender roast chicken",
+      "th": "ไก่อบเนื้อนุ่ม",
+      "zh": "鲜嫩多汁的烤鸡"
     },
     {
       "en": "The warm, attentive service",
@@ -250,59 +250,116 @@ export const ORANUCH: BrandConfig = {
       "zh": "位置方便，靠近 BTS Asok"
     },
     {
-      "en": "Great for gatherings",
-      "th": "เหมาะกับการรวมตัวสังสรรค์",
-      "zh": "适合聚会"
+      "en": "Signature Papaya Salad",
+      "th": "ส้มตำสูตรพิเศษของร้าน",
+      "zh": "招牌青木瓜沙拉"
+    },
+    {
+      "en": "Great for sharing with family and friends",
+      "th": "เหมาะกับการแชร์กับครอบครัวและเพื่อน",
+      "zh": "适合和家人朋友一起分享"
     }
   ],
   q2: [
     {
-      "en": "Oranuch Roasted Chicken (Whole)",
-      "th": "ไก่อบ Oranuch (ทั้งตัว)",
-      "zh": "Oranuch 招牌烤鸡（整只）",
-      "promptZh": "Oranuch 招牌烤鸡（整只）"
+      "en": "Roasted Chicken",
+      "th": "ไก่อบ Oranuch",
+      "zh": "招牌烤鸡",
+      "promptZh": "招牌烤鸡",
+      "coverZh": "招牌烤鸡",
+      "reasonsZh": [
+        "外皮烤得很香",
+        "配几种蘸酱一起吃",
+        "适合多人分享",
+        "搭配蒜香糯米饭很美味"
+      ]
     },
     {
-      "en": "Oranuch Signature Papaya Salad",
+      "en": "Signature Papaya Salad",
       "th": "ส้มตำสูตรพิเศษ Oranuch",
-      "zh": "Oranuch 招牌青木瓜沙拉",
-      "promptZh": "Oranuch 招牌青木瓜沙拉"
+      "zh": "招牌木瓜沙拉",
+      "promptZh": "招牌木瓜沙拉",
+      "coverZh": "木瓜沙拉",
+      "reasonsZh": [
+        "酸辣爽口很开胃",
+        "来泰国必点",
+        "很解腻"
+      ]
     },
     {
       "en": "Tom Yum River Prawn",
       "th": "ต้มยำกุ้งแม่น้ำ",
-      "zh": "冬阴功河虾",
-      "promptZh": "冬阴功河虾"
+      "zh": "河虾冬阴功",
+      "promptZh": "河虾冬阴功",
+      "coverZh": "河虾冬阴功",
+      "reasonsZh": [
+        "汤头很鲜美",
+        "河虾很新鲜大只",
+        "经典泰式风味",
+        "冬阴功汤很下饭"
+      ]
     },
     {
       "en": "Grilled Ribeye with Sticky Rice & Cheese",
       "th": "ริบอายย่าง ข้าวเหนียว และชีส",
       "zh": "烤肋眼牛排配糯米饭和芝士",
-      "promptZh": "烤肋眼牛排配糯米饭和芝士"
+      "promptZh": "烤肋眼牛排配糯米饭和芝士",
+      "coverZh": "肋眼牛排",
+      "reasonsZh": [
+        "分量很足",
+        "牛排配糯米饭和芝士很特别",
+        "牛排烤的刚好"
+      ]
     },
     {
       "en": "Crab Meat in Egg Curry",
       "th": "เนื้อปูผัดผงกะหรี่",
-      "zh": "咖喱炒蟹肉",
-      "promptZh": "咖喱炒蟹肉"
+      "zh": "咖喱蟹肉",
+      "promptZh": "咖喱蟹肉",
+      "coverZh": "咖喱蟹肉",
+      "reasonsZh": [
+        "咖喱和蛋的比例刚好",
+        "蟹肉很舍得，给的很多",
+        "很下饭",
+        "店里的招牌菜"
+      ]
     },
     {
       "en": "Running-Yolk Crab Omelette with Spicy and Sour Sauce",
       "th": "ไข่ข้นปูไข่แดงเยิ้ม ราดซอสเปรี้ยวเผ็ด",
-      "zh": "流心蟹肉煎蛋配酸辣酱",
-      "promptZh": "流心蟹肉煎蛋配酸辣酱"
+      "zh": "蟹肉滑蛋配酸辣酱",
+      "promptZh": "蟹肉滑蛋配酸辣酱",
+      "coverZh": "蟹肉滑蛋",
+      "reasonsZh": [
+        "滑蛋煮的刚好，很嫩",
+        "蟹肉放得很多",
+        "配酸辣酱很开胃"
+      ]
     },
     {
       "en": "Pork & Shrimp in Plum Soup",
       "th": "ต้มบ๊วยหมูและกุ้ง",
-      "zh": "酸梅猪肉鲜虾汤",
-      "promptZh": "酸梅猪肉鲜虾汤"
+      "zh": "猪肉鲜虾酸梅汤",
+      "promptZh": "猪肉鲜虾酸梅汤",
+      "coverZh": "酸梅汤",
+      "reasonsZh": [
+        "酸酸的很开胃",
+        "汤里有猪肉和鲜虾",
+        "很特别，喝起来很开胃"
+      ]
     },
     {
       "en": "Mango Sticky Rice",
       "th": "ข้าวเหนียวมะม่วง",
       "zh": "芒果糯米饭",
-      "promptZh": "芒果糯米饭"
+      "promptZh": "芒果糯米饭",
+      "coverZh": "芒果糯米饭",
+      "reasonsZh": [
+        "糯米饭不会太粘",
+        "椰浆香浓",
+        "吃完泰餐的完美收尾",
+        "芒果很新鲜，香甜"
+      ]
     },
     {
       "en": "Others",
@@ -314,7 +371,7 @@ export const ORANUCH: BrandConfig = {
     {
       "en": "Google Maps",
       "th": "Google Maps",
-      "zh": "Google Maps"
+      "zh": "谷歌地图"
     },
     {
       "en": "RedNote",
@@ -337,9 +394,14 @@ export const ORANUCH: BrandConfig = {
       "zh": "Facebook"
     },
     {
-      "en": "TikTok / Douyin",
-      "th": "TikTok / Douyin",
-      "zh": "TikTok / 抖音"
+      "en": "TikTok",
+      "th": "TikTok",
+      "zh": "TikTok"
+    },
+    {
+      "en": "Douyin",
+      "th": "Douyin",
+      "zh": "抖音"
     },
     {
       "en": "Friend recommendation",
@@ -438,45 +500,53 @@ export const ORANUCH: BrandConfig = {
   ],
   q3MinWords: 10,
   q8MaxLength: 40,
+  dianpingShopId: "Ha4YEHQkuGOMvc5W",
   hashtags: {
-    fixed: [
-    "#Oranuch曼谷"
-  ],
-    pool: [
-    "#OranuchThaiDining",
-    "#冬阴功汤",
-    "#曼谷氛围感餐厅",
-    "#泰国菜",
-    "#曼谷必吃",
-    "#曼谷美食",
-    "#森系餐厅",
-    "#氛围感餐厅",
-    "#泰式料理",
-    "#曼谷泰餐",
-    "#Asok区美食",
-    "#泰国旅游",
-    "#芒果糯米饭",
-    "#曼谷Asok",
-    "#曼谷漂亮饭",
-    "#曼谷素坤逸",
-    "#蟹肉咖喱",
-    "#曼谷旅游",
-    "#泰式烤鸡",
-    "#泰国旅游攻略"
-  ],
-    pickFromPool: 7,
+    "fixed": [
+      "#Oranuch曼谷"
+    ],
+    "pool": [
+      "#OranuchThaiDining",
+      "#冬阴功汤",
+      "#曼谷氛围感餐厅",
+      "#泰国菜",
+      "#曼谷必吃",
+      "#曼谷美食",
+      "#森系餐厅",
+      "#氛围感餐厅",
+      "#泰式料理",
+      "#曼谷泰餐",
+      "#Asok区美食",
+      "#泰国旅游",
+      "#芒果糯米饭",
+      "#曼谷Asok",
+      "#曼谷漂亮饭",
+      "#曼谷素坤逸",
+      "#蟹肉咖喱",
+      "#曼谷旅游",
+      "#泰式烤鸡",
+      "#泰国旅游攻略",
+      "#Asok泰餐",
+      "#Asok必吃泰餐"
+    ],
+    "pickFromPool": 7
   },
+  promptTone: "温柔有氛围感，像朋友推荐 (gentle and atmospheric, like a friend's recommendation)",
   promptFacts: [
-    "Name: Oranuch (also written Oranuch Thai Dining). A Thai restaurant in a lush garden setting, a short walk from BTS Asok on Sukhumvit, Bangkok.",
-    "Hero dishes (feature only the ones the guest picked or described): Oranuch roast chicken (泰式烤鸡), crab curry (咖喱蟹肉 / yellow curry crab), Oranuch signature papaya salad (青木瓜沙拉), tom yum river prawn (冬阴功河虾), mango sticky rice (芒果糯米饭).",
-    "Selling points: authentic Thai flavours with a refined, contemporary touch; premium-quality ingredients and beautifully presented dishes; a lush, tranquil garden atmosphere in the heart of Bangkok; warm, attentive service and genuine Thai hospitality; an elegant yet welcoming setting for family gatherings, romantic dinners and special occasions; a convenient location for travellers near BTS Asok.",
-    "Story angles you may use (pick the one that fits the guest best; use an angle that names a dish only if the guest picked or described that dish): a Thai restaurant near BTS Asok that feels like a tropical garden; a must-try authentic Thai family restaurant in Asok; a Thai restaurant in Asok with a great atmosphere for gatherings; a must-eat Thai yellow curry crab in Asok; come for the crab curry, don't skip the roast chicken; a restaurant in Asok that is good for both photos and food; where to eat after shopping at Terminal 21.",
-    "Search keywords to work in naturally (Chinese posts): Asok区必吃泰餐, Asok区美食, 曼谷森系餐厅, 森系餐厅, Oranuch. Frame it as an Asok must-eat Thai restaurant and a Bangkok garden-style restaurant, not as a generic Bangkok Thai restaurant ranking."
+    "Name: Oranuch Thai Dining (no Chinese name; write Oranuch). A refined Thai restaurant near BTS Asok that feels like a tropical garden (一家在 BTS Asok 附近、像热带花园一样的精致泰餐厅).",
+    "Location: 36/1 Soi Sukhumvit 23, Bangkok, near BTS Asok and MRT Sukhumvit; an easy stop after shopping at Terminal 21.",
+    "Opening hours: 11:30–22:00. Include the opening hours in the post.",
+    "Brand story: hidden in the centre of Asok, it serves refined Thai food that keeps traditional Thai flavours, in a comfortable, elegant garden setting surrounded by greenery.",
+    "More facts: a small white villa surrounded by garden greenery (白色小别墅，被花园绿植环绕); signature dishes are roast chicken, crab curry, papaya salad, tom yum river prawn and mango sticky rice.",
+    "Celebrity: 明星（孙俪）同款, a place the celebrity Sun Li (孙俪) has also been to. You may mention it in a few words; say nothing more about it.",
+    "Selling points: authentic Thai flavours with a refined, contemporary touch; premium-quality ingredients and beautifully presented dishes; a lush, tranquil garden atmosphere in the heart of Bangkok; warm, attentive service and genuine Thai hospitality; an elegant yet welcoming setting for family gatherings, romantic dinners and special occasions; a prime location for tourists at BTS Asok.",
+    "Story angles you may use (pick the one that fits the guest best; use an angle that names a dish only if the guest picked or described it): a Thai restaurant near BTS Asok that feels like a tropical garden; what to order for two at Oranuch; want to try Thai crab curry but worried it is too spicy (suggest asking whether the spice level can be adjusted); come for the crab curry, but don't skip the roast chicken; a restaurant that is good for photos and for a proper Thai meal; where to eat after Terminal 21 without getting back on the train.",
+    "Search keywords to work in naturally (Chinese posts). Main: Oranuch, 森系餐厅, 曼谷泰餐, 曼谷美食. Secondary, use at most one: 曼谷森林系泰餐, Asok区美食, Oranuch Thai Dining."
   ],
   promptDoNot: [
-    "Do not mention any celebrity, influencer or famous visitor.",
+    "Do not mention any celebrity other than Sun Li (孙俪). Do not say when she came, what she ate or what she said, and do not say she recommends or endorses the restaurant.",
     "Do not give a star rating, review count, ranking, list position or price you were not told. Do not call it cheap or budget.",
-    "Do not say the food is always fresh or served piping hot. Do not call the beef tender or the fried rice a must-order.",
+    "Do not say all the food is always fresh or served piping hot. Do not call the beef tender or the fried rice a must-order.",
     "Describe spice level only for a dish the guest described; do not call the whole menu mild or spicy.",
     "Do not promise walk-in seating, no queue, no waiting or a private room. Do not give a walking time from BTS Asok or Terminal 21.",
     "Do not claim it is the most authentic or 100% authentic Thai food.",
