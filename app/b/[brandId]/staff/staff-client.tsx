@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { PageTitle } from "@/components/campaign/PageTitle";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { BrandConfig } from "@/lib/brands/types";
-import { brandThemeStyle } from "../theme";
-import styles from "../brand.module.css";
+import { BrandShell } from "../brand-shell";
 
 const PIN_HEADER = "x-staff-pin";
 
@@ -79,93 +81,91 @@ export function StaffClient({ brand }: { brand: BrandConfig }) {
   }
 
   return (
-    <div className={styles.page} style={brandThemeStyle(brand)}>
-      <header className={styles.header}>
-        <div className={styles.top}>
-          <div className={styles.brand}>
-            {brand.displayName}
-            <small>Staff check · {brand.reward.summary}</small>
-          </div>
-        </div>
-      </header>
-      <main className={styles.main}>
-        <section className={styles.section}>
-          <div className={styles.staffGrid}>
-            <label>
-              Staff PIN
-              <input className={styles.field} type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
-            </label>
-            <label>
-              Guest code (6 characters)
-              <input
-                className={styles.field}
-                value={code}
-                maxLength={8}
-                autoCapitalize="characters"
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-              />
-            </label>
-            <button type="button" className={styles.btn} disabled={busy || !pin || code.trim().length < 6} onClick={lookUp}>
-              Find guest
-            </button>
-          </div>
-          <p className={styles.err} role="alert">{message}</p>
+    <BrandShell name={brand.displayName} detail="Staff check">
+      <PageTitle title="Staff check" subtitle={brand.reward.summary} />
+      <div className="space-y-6 pb-8">
+        <section className="space-y-4 rounded-3xl border border-border bg-card p-4 shadow-sm">
+          <Field label="Staff PIN">
+            <Input type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
+          </Field>
+          <Field label="Guest code (6 characters)">
+            <Input
+              value={code}
+              maxLength={8}
+              autoCapitalize="characters"
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+          </Field>
+          <Button className="w-full" disabled={busy || !pin || code.trim().length < 6} onClick={lookUp}>
+            Find guest
+          </Button>
+          {message ? (
+            <p className="text-sm text-destructive" role="alert">
+              {message}
+            </p>
+          ) : null}
         </section>
 
         {found && (
-          <section className={styles.section}>
-            <div className={styles.post}>
-              <p className={styles.note}>
-                Code {found.redeemCode} · {new Date(found.createdAt).toLocaleString()} · spend {found.answers.q6}
-                {found.answers.q8 ? ` · served by ${found.answers.q8}` : ""}
-              </p>
-              <div className={styles.photos}>
-                {photoUrls.map((url) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={url} src={url} alt="Guest photo" />
-                ))}
-              </div>
-              {found.post ? (
-                <>
-                  <div className={styles.ptitle}>{found.post.title}</div>
-                  <div className={styles.pbody}>{found.post.body}</div>
-                  <div className={styles.tags}>{found.post.hashtags.join(" ")}</div>
-                </>
-              ) : (
-                <p className={styles.note}>The post for this code was not saved. Check the guest&apos;s published post on their phone.</p>
-              )}
-
-              {found.redemption ? (
-                <p className={styles.ok}>
-                  Already redeemed on {new Date(found.redemption.verifiedAt).toLocaleString()} by {found.redemption.staffName}.
-                </p>
-              ) : (
-                <div className={styles.staffGrid}>
-                  <p className={styles.note}>
-                    Check the guest&apos;s published RedNote post matches, and the bill is at least ฿
-                    {brand.reward.minSpendThb.toLocaleString()}.
-                  </p>
-                  <label>
-                    Your name
-                    <input className={styles.field} value={staffName} maxLength={60} onChange={(e) => setStaffName(e.target.value)} />
-                  </label>
-                  <label>
-                    RedNote post link (optional)
-                    <input className={styles.field} value={postUrl} maxLength={500} onChange={(e) => setPostUrl(e.target.value)} />
-                  </label>
-                  <label>
-                    Note (optional)
-                    <input className={styles.field} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
-                  </label>
-                  <button type="button" className={styles.btn} disabled={busy || !staffName.trim()} onClick={confirm}>
-                    Post checked, give discount
-                  </button>
-                </div>
-              )}
+          <section className="space-y-4 rounded-3xl border border-border bg-card p-4 shadow-sm">
+            <p className="text-sm text-muted-foreground">
+              Code {found.redeemCode} · {new Date(found.createdAt).toLocaleString()} · spend {found.answers.q6}
+              {found.answers.q8 ? ` · served by ${found.answers.q8}` : ""}
+            </p>
+            <div className="grid grid-cols-3 gap-2.5">
+              {photoUrls.map((url) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={url} src={url} alt="Guest photo" className="aspect-square w-full rounded-2xl object-cover" />
+              ))}
             </div>
+            {found.post ? (
+              <>
+                <h2 className="text-base font-semibold">{found.post.title}</h2>
+                <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{found.post.body}</p>
+                <p className="break-words text-sm text-muted-foreground">{found.post.hashtags.join(" ")}</p>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                The post for this code was not saved. Check the guest&apos;s published post on their phone.
+              </p>
+            )}
+
+            {found.redemption ? (
+              <p className="rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground">
+                Already redeemed on {new Date(found.redemption.verifiedAt).toLocaleString()} by {found.redemption.staffName}.
+              </p>
+            ) : (
+              <div className="space-y-4 border-t border-border pt-4">
+                <p className="text-sm text-muted-foreground">
+                  Check the guest&apos;s published RedNote post (they may have edited the text), and the bill is at least ฿
+                  {brand.reward.minSpendThb.toLocaleString()}.
+                </p>
+                <Field label="Your name">
+                  <Input value={staffName} maxLength={60} onChange={(e) => setStaffName(e.target.value)} />
+                </Field>
+                <Field label="RedNote post link (optional)">
+                  <Input value={postUrl} maxLength={500} onChange={(e) => setPostUrl(e.target.value)} />
+                </Field>
+                <Field label="Note (optional)">
+                  <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+                </Field>
+                <Button className="w-full" disabled={busy || !staffName.trim()} onClick={confirm}>
+                  Post checked, give discount
+                </Button>
+              </div>
+            )}
           </section>
         )}
-      </main>
-    </div>
+      </div>
+    </BrandShell>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-1.5 text-sm font-medium text-foreground">
+      <span className="block">{label}</span>
+      {children}
+    </label>
   );
 }

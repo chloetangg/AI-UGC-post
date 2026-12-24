@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PageTitle } from "@/components/campaign/PageTitle";
 import { brandPrivacyText } from "@/lib/brands/privacy";
 import { brandForRequest } from "@/lib/brands/registry";
 import { UI_LANGUAGES, type UiLanguage } from "@/lib/brands/types";
-import { brandThemeStyle } from "../theme";
-import styles from "../brand.module.css";
+import { cn } from "@/lib/utils";
+import { BrandShell } from "../brand-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,11 @@ type Props = {
   searchParams: Promise<{ lang?: string }>;
 };
 
-const LANGUAGE_LABEL: Record<UiLanguage, string> = { en: "EN", th: "ไทย", zh: "中文" };
+const LANGUAGES = [
+  ["en", "EN"],
+  ["zh", "中文"],
+  ["th", "ไทย"],
+] as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const brand = brandForRequest((await params).brandId);
@@ -32,48 +37,45 @@ export default async function BrandPrivacyPage({ params, searchParams }: Props) 
   const text = brandPrivacyText(lang, brand.displayName);
 
   return (
-    <div className={styles.page} style={brandThemeStyle(brand)} lang={lang === "zh" ? "zh-Hans" : lang}>
-      <header className={styles.header}>
-        <div className={styles.top}>
-          <div className={styles.brand}>
-            {brand.displayName}
-            <small>{brand.headerSub}</small>
-          </div>
-          <nav className={styles.langs} aria-label="Language">
-            {(["en", "th", "zh"] as const).map((code) => (
+    <div className="flex flex-1 flex-col" lang={lang === "zh" ? "zh-Hans" : lang}>
+      <BrandShell
+        name={brand.displayName}
+        detail={brand.headerSub}
+        aside={
+          <nav className="flex shrink-0 items-center gap-1 text-[11px] font-semibold tracking-[0.06em]" aria-label="Language">
+            {LANGUAGES.map(([code, label]) => (
               <Link
                 key={code}
                 href={`/b/${brand.id}/privacy?lang=${code}`}
                 aria-current={code === lang ? "page" : undefined}
                 replace
+                className={cn("px-1 py-1", code === lang ? "text-primary" : "text-muted-foreground")}
               >
-                {LANGUAGE_LABEL[code]}
+                {label}
               </Link>
             ))}
           </nav>
-        </div>
-        <div className={styles.hero}>
-          <h1>{text.title}</h1>
-          <p>{text.subtitle}</p>
-        </div>
-      </header>
-      <main className={styles.main}>
-        <article className={`${styles.section} ${styles.privacy}`}>
+        }
+      >
+        <PageTitle title={text.title} subtitle={text.subtitle} />
+        <div className="space-y-6 pb-8">
           {text.sections.map((section, index) => (
-            <section key={index}>
-              {section.title ? <h2>{section.title}</h2> : null}
-              {section.body ? <p>{section.body}</p> : null}
-              {section.items ? (
-                <ul>
-                  {section.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              ) : null}
+            <section key={index} className="space-y-2">
+              {section.title ? <h2 className="text-base font-semibold text-foreground">{section.title}</h2> : null}
+              <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
+                {section.body ? <p>{section.body}</p> : null}
+                {section.items ? (
+                  <ul className="list-disc space-y-1 pl-5">
+                    {section.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             </section>
           ))}
-        </article>
-      </main>
+        </div>
+      </BrandShell>
     </div>
   );
 }

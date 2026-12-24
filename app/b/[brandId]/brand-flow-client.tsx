@@ -1,27 +1,43 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { compressPhotosForGenerate } from "@/lib/compress-photo";
-import { fetchWithBackup } from "@/lib/fetch-with-backup";
-import { countWords, type BrandAnswers } from "@/lib/brands/answers";
-import { dianpingShopUrl } from "@/lib/brands/dianping";
+import { LanguageSwitch } from "@/components/campaign/LanguageSwitch";
+import { PageTitle } from "@/components/campaign/PageTitle";
+import { StickyAction } from "@/components/campaign/StickyAction";
+import { ExperienceNoteField } from "@/components/experience/ExperienceNoteField";
+import { GeneratingState } from "@/components/generation/GeneratingState";
+import { ChoiceChip } from "@/components/preferences/ChoiceChip";
+import { LanguageProvider, useLanguage } from "@/components/providers/language-provider";
+import { CaptionEditor } from "@/components/result/CaptionEditor";
+import { PostSlideshow } from "@/components/result/PostSlideshow";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { MenuSelect } from "@/components/ui/menu-select";
+import { countWords, Q3_MAX_LENGTH, type BrandAnswers } from "@/lib/brands/answers";
 import { brandPrivacyText } from "@/lib/brands/privacy";
 import type { BrandConfig, BrandOption, PostLanguage, UiLanguage } from "@/lib/brands/types";
+import { compressPhotosForGenerate } from "@/lib/compress-photo";
+import type { FinalSlide } from "@/lib/cover/post-layout";
+import { fetchWithBackup } from "@/lib/fetch-with-backup";
+import { BrandShell, StepProgress } from "./brand-shell";
+import { CountryField } from "./country-field";
 import { drawBrandCover } from "./cover";
-import { notoSansSc, notoSansThai, spaceGrotesk } from "./fonts";
-import { brandThemeStyle } from "./theme";
-import styles from "./brand.module.css";
+import { notoSansSc, notoSansThai } from "./fonts";
+import { MAX_PHOTOS, PhotoField, type Photo } from "./photo-field";
+import { ShareStep, usePublishPackage } from "./share-step";
 
-type Photo = { file: File; url: string };
 type Post = { title: string; body: string; cover: string[]; hashtags: string[] };
-type Step = 0 | 1 | 2 | 3;
+type View = "review" | "generating" | "post" | "share";
 
-const MAX_PHOTOS = 5;
 const PHOTO_TYPES = /^image\/(jpeg|png|webp)$/;
-
-function label(option: BrandOption, lang: UiLanguage) {
-  return option[lang];
-}
+/** Same key as components/providers/language-provider.tsx, which starts in English when nothing is stored. */
+const LANGUAGE_KEY = "xhs-ugc-ui-language";
+const POST_LANGUAGE_OPTIONS = [
+  { value: "zh", label: "中文" },
+  { value: "en", label: "English" },
+  { value: "th", label: "ไทย" },
+];
+const EMPTY_TAGS: string[] = [];
 
 const noopSubscribe = () => () => {};
 
@@ -35,127 +51,122 @@ function newId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Country names come from the browser (as on the test page); the server renders the ISO code until then. */
-function useInBrowser() {
-  return useSyncExternalStore(noopSubscribe, () => true, () => false);
-}
-
-/** Names the brand sheets spell differently from the browser. */
-const REGION_NAMES: Record<UiLanguage, Record<string, string>> = {
-  zh: { HK: "中国香港", MO: "中国澳门", TW: "中国台湾" },
-  en: { HK: "Hong Kong" },
-  th: { HK: "ฮ่องกง" },
-};
-
-function regionName(code: string, lang: UiLanguage, inBrowser = true) {
-  // Codes only until the browser takes over: names sort differently on the server.
-  if (!inBrowser) return code;
-  const fixed = REGION_NAMES[lang][code];
-  if (fixed) return fixed;
+function startInBrandLanguage(language: UiLanguage) {
+  if (typeof window === "undefined") return;
   try {
-    return new Intl.DisplayNames([lang === "zh" ? "zh-Hans" : lang], { type: "region" }).of(code) ?? code;
+    if (!window.localStorage.getItem(LANGUAGE_KEY)) window.localStorage.setItem(LANGUAGE_KEY, language);
   } catch {
-    return code;
+    // Storage blocked: the page starts in English and the guest can switch.
   }
 }
 
 export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
-  const [lang, setLang] = useState<UiLanguage>(brand.defaultUiLanguage);
-  const [step, setStep] = useState<Step>(0);
-  const [q4, setQ4] = useState<string | null>(null);
-  const [q5, setQ5] = useState<string | null>(null);
-  const [q6, setQ6] = useState<string | null>(null);
+  useState(() => startInBrandLanguage(brand.defaultUiLanguage));
+  return (
+    <LanguageProvider>
+      <BrandFlow brand={brand} />
+    </LanguageProvider>
+  );
+}
+
+function toggle(list: string[], value: string) {
+  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
+
+/** Guest flow in the Baan Ying layout: one form page, then the post, then sharing. */
+function BrandFlow({ brand }: { brand: BrandConfig }) {
+  const { language: lang, t } = useLanguage();
+  const text = brand.ui[lang];
+  const privacy = brandPrivacyText(lang, brand.displayName);
+  /** The server renders English; stay hidden until the stored language is known. */
+  const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
+
+  const [view, setView] = useState<View>("review");
   const [q1, setQ1] = useState<string[]>([]);
   const [q2, setQ2] = useState<string[]>([]);
   const [q3, setQ3] = useState("");
+  const [q4, setQ4] = useState<string | null>(null);
+  const [q5, setQ5] = useState<string | null>(null);
+  const [q6, setQ6] = useState<string | null>(null);
   const [q8, setQ8] = useState("");
   const [postLanguage, setPostLanguage] = useState<PostLanguage>(brand.defaultPostLanguage);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [error, setError] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const [touched, setTouched] = useState(false);
+
   const [post, setPost] = useState<Post | null>(null);
-  const [generating, setGenerating] = useState(false);
-  const [redeemCode, setRedeemCode] = useState<string | null>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
-  const [copyLabel, setCopyLabel] = useState("");
-  const [saveLabel, setSaveLabel] = useState("");
-  const [dianpingOpened, setDianpingOpened] = useState(false);
-  const coverBlob = useRef<Blob | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  /** Where "back" goes when writing fails: a failed rewrite keeps the post the guest already had. */
+  const [startedFrom, setStartedFrom] = useState<"review" | "post">("review");
+  const [redeemCode, setRedeemCode] = useState<string | null>(null);
   /** One id per guest, kept for every regenerate so the guest keeps one redeem code. */
   const submissionId = useRef<string | null>(null);
   /** Only the reply to the latest tap is shown. */
   const latestRequest = useRef(0);
+  const formRef = useRef<HTMLDivElement>(null);
 
-  const inBrowser = useInBrowser();
-  const t = brand.ui[lang];
-  const privacy = brandPrivacyText(lang, brand.displayName);
   const words = countWords(q3, lang);
+  const q3Ready = words >= brand.q3MinWords;
 
+  // The phone's back button moves between the steps, as it does between the Baan Ying pages.
   useEffect(() => {
-    document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
-  }, [lang]);
+    const onPopState = (event: PopStateEvent) => {
+      latestRequest.current += 1;
+      const step = (event.state as { brandStep?: View } | null)?.brandStep;
+      setFailure(null);
+      setView(step === "post" || step === "share" ? step : "review");
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
-  useEffect(() => () => photos.forEach((photo) => URL.revokeObjectURL(photo.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const otherCountries = useMemo(
-    () =>
-      brand.q5Others
-        .map((code) => [code, regionName(code, lang, inBrowser)] as const)
-        .sort((a, b) => a[1].localeCompare(b[1])),
-    [brand.q5Others, lang, inBrowser],
-  );
-
-  function go(next: Step) {
-    if (next > step) {
-      if (step === 0 && (!q4 || !q5 || !q6)) return setError(t.needAnswer);
-      if (step === 1 && (!q1.length || !q2.length || words < brand.q3MinWords)) return setError(t.needAnswer);
-      if (step === 2 && !photos.length) return setError(t.needPhoto);
-    }
-    setError("");
-    setStep(next);
-    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  function show(next: View, history: "push" | "replace") {
+    const state = { ...window.history.state, brandStep: next };
+    if (history === "push") window.history.pushState(state, "");
+    else window.history.replaceState(state, "");
+    setView(next);
+    window.scrollTo({ top: 0 });
   }
 
-  function toggle(list: string[], value: string) {
-    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  }
-
-  function addFiles(list: FileList | null) {
-    if (!list) return;
-    setError("");
-    const next = [...photos];
-    for (const file of Array.from(list)) {
-      if (!PHOTO_TYPES.test(file.type)) continue;
-      if (next.length >= MAX_PHOTOS) {
-        setError(t.maxPhotos);
-        break;
-      }
-      next.push({ file, url: URL.createObjectURL(file) });
-    }
-    setPhotos(next);
+  function addPhotos(files: File[]) {
+    const images = files.filter((file) => PHOTO_TYPES.test(file.type));
+    const added = images.slice(0, MAX_PHOTOS - photos.length);
+    setPhotoError(images.length > added.length ? text.maxPhotos : "");
+    setPhotos([...photos, ...added.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
   }
 
   function removePhoto(index: number) {
     URL.revokeObjectURL(photos[index].url);
+    setPhotoError("");
     setPhotos(photos.filter((_, i) => i !== index));
   }
 
-  async function generate() {
-    if (!photos.length) return setError(t.needPhoto);
-    setError("");
-    setPost(null);
-    setCoverUrl(null);
-    setStep(3);
-    setGenerating(true);
+  function submitForm() {
+    setTouched(true);
+    if (!q1.length || !q2.length || !q3Ready || !q4 || !q5 || !q6 || !photos.length) {
+      window.setTimeout(() => {
+        formRef.current?.querySelector("[data-missing]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 0);
+      return;
+    }
+    setStartedFrom("review");
+    void generate("push");
+  }
+
+  async function generate(history: "push" | "replace") {
     const ticket = ++latestRequest.current;
+    const current = () => ticket === latestRequest.current;
     submissionId.current ??= newId();
+    setFailure(null);
+    setAttempt((value) => value + 1);
+    show("generating", history);
     const answers: BrandAnswers = { uiLanguage: lang, postLanguage, q4: q4!, q5: q5!, q6: q6!, q1, q2, q3, q8 };
     try {
       const form = new FormData();
-      form.set(
-        "payload",
-        JSON.stringify({ answers, submissionId: submissionId.current, requestId: newId() }),
-      );
+      form.set("payload", JSON.stringify({ answers, submissionId: submissionId.current, requestId: newId() }));
       for (const file of await compressPhotosForGenerate(photos.map((photo) => photo.file))) {
         form.append("photos", file);
       }
@@ -165,347 +176,272 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
         { method: "POST", body: form },
         { backupAfterMs: 20_000, giveUpAfterMs: 60_000 },
       );
-      if (ticket !== latestRequest.current) return;
-      const data = (await response.json().catch(() => ({}))) as {
-        post?: Post;
-        redeemCode?: string | null;
-        error?: string;
-      };
-      if (!response.ok || !data.post) {
-        setError(response.status === 429 ? t.limit : t.fail);
-        return;
-      }
-      setPost(data.post);
-      setRedeemCode(data.redeemCode ?? redeemCode);
-      setSaveFailed(!data.redeemCode && !redeemCode);
-      setCopyLabel("");
-      setSaveLabel("");
-      setDianpingOpened(false);
+      const data = (await response.json().catch(() => ({}))) as { post?: Post; redeemCode?: string | null };
+      if (!current()) return;
+      if (!response.ok || !data.post) return setFailure(response.status === 429 ? text.limit : text.fail);
       const blob = await drawBrandCover({
         style: brand.cover,
         photoUrl: photos[0]?.url ?? null,
         lines: data.post.cover.length ? data.post.cover : [data.post.title],
-        displayFont: spaceGrotesk.style.fontFamily,
         textFont: `${notoSansSc.style.fontFamily}, ${notoSansThai.style.fontFamily}, sans-serif`,
       });
-      coverBlob.current = blob;
-      setCoverUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return blob ? URL.createObjectURL(blob) : null;
-      });
+      if (!current()) return;
+      if (coverUrl) URL.revokeObjectURL(coverUrl);
+      setCoverUrl(blob ? URL.createObjectURL(blob) : null);
+      setPost(data.post);
+      setRedeemCode((code) => data.redeemCode ?? code);
+      show("post", "replace");
     } catch {
-      if (ticket === latestRequest.current) setError(t.fail);
-    } finally {
-      if (ticket === latestRequest.current) setGenerating(false);
+      if (current()) setFailure(text.fail);
     }
   }
 
-  async function copyPost() {
-    if (!post) return;
-    const text = `${post.title}\n\n${post.body}\n\n${post.hashtags.join(" ")}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyLabel(t.copied);
-      window.setTimeout(() => setCopyLabel(""), 1800);
-    } catch {
-      setCopyLabel("");
-    }
-  }
-
-  /** Dianping takes the text without hashtags, as on the Baan Ying share page. The link itself opens the shop. */
-  function copyForDianping() {
-    if (!post) return;
-    navigator.clipboard?.writeText(post.body).catch(() => {});
-    setDianpingOpened(true);
-  }
-
-  async function saveCover() {
-    const blob = coverBlob.current;
-    if (!blob) return setSaveLabel(t.longPressToSave);
-    const file = new File([blob], brand.cover.fileName, { type: "image/jpeg" });
-    try {
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file] });
-        return setSaveLabel(t.saved);
-      }
-    } catch (err) {
-      if ((err as Error).name === "AbortError") return;
-    }
-    if (coverUrl) {
-      const a = document.createElement("a");
-      a.href = coverUrl;
-      a.download = brand.cover.fileName;
-      a.click();
-      setSaveLabel(t.saved);
-    } else {
-      setSaveLabel(t.longPressToSave);
-    }
-  }
-
-  const chip = (selected: boolean, text: string, onClick: () => void, key: string) => (
-    <button key={key} type="button" aria-pressed={selected} onClick={onClick}>
-      {text}
-    </button>
+  const photoUrls = useMemo(() => photos.map((photo) => photo.url), [photos]);
+  const slides = useMemo<FinalSlide[]>(
+    () => [
+      ...(coverUrl ? [{ id: "cover", src: coverUrl, kind: "cover" as const }] : []),
+      ...photoUrls.map((url) => ({ id: url, src: url, kind: "photo" as const })),
+    ],
+    [coverUrl, photoUrls],
   );
+  const pkg = usePublishPackage({
+    title: post?.title ?? "",
+    body: post?.body ?? "",
+    hashtags: post?.hashtags ?? EMPTY_TAGS,
+    coverUrl,
+    photoUrls,
+  });
+
+  const chips = (options: BrandOption[], selected: (value: string) => boolean, pick: (value: string) => void) => (
+    <div className="flex flex-wrap gap-2">
+      {options.map((option) => (
+        <ChoiceChip key={option.en} label={option[lang]} selected={selected(option.en)} onClick={() => pick(option.en)} />
+      ))}
+    </div>
+  );
+  const missing = (show: boolean, message = text.needAnswer) =>
+    touched && show ? (
+      <p data-missing className="text-sm text-destructive" role="alert">
+        {message}
+      </p>
+    ) : null;
 
   return (
-    <div className={styles.page} style={brandThemeStyle(brand)}>
-      <div className={styles.testbar}>Preview for internal testing · not live yet</div>
-      <header className={styles.header}>
-        <div className={styles.top}>
-          <div className={styles.brand}>
-            {brand.displayName}
-            <small>{brand.headerSub}</small>
-          </div>
-          <div className={styles.langs} role="group" aria-label="Language">
-            {(["en", "th", "zh"] as const).map((code) => (
-              <button key={code} type="button" aria-pressed={lang === code} onClick={() => setLang(code)}>
-                {code === "en" ? "EN" : code === "th" ? "ไทย" : "中文"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className={styles.hero}>
-          <h1>{t.h1}</h1>
-          <p>{t.sub}</p>
-          <div className={styles.reward}>
-            <b>{brand.rewardBadge}</b>
-            <span>{t.rewardLine}</span>
-          </div>
-        </div>
-      </header>
+    <div className={ready ? "flex flex-1 flex-col" : "invisible flex flex-1 flex-col"}>
+      <BrandShell
+        name={brand.displayName}
+        detail={brand.headerSub}
+        aside={<LanguageSwitch />}
+        backLabel={t.common.goBack}
+        onBack={view === "post" || view === "share" ? () => window.history.back() : undefined}
+      >
+        {view !== "generating" ? (
+          <StepProgress
+            labels={[t.nav.review, t.nav.post, t.nav.share]}
+            current={view === "review" ? 0 : view === "post" ? 1 : 2}
+          />
+        ) : null}
 
-      <main className={styles.main}>
-        <div className={styles.steps}>
-          {t.steps.map((name, i) => (
-            <div key={name} className={i === step ? styles.on : i < step ? styles.done : ""}>
-              {name}
-            </div>
-          ))}
-        </div>
+        {view === "review" ? (
+          <>
+            <PageTitle title={text.h1} subtitle={text.sub} />
+            <div ref={formRef} className="space-y-7 pb-28">
+              <div className="flex items-center gap-4 rounded-3xl bg-accent/70 p-4 text-accent-foreground">
+                <strong className="shrink-0 font-display text-[2rem] font-normal leading-none">{brand.rewardBadge}</strong>
+                <span className="text-sm leading-relaxed">{text.rewardLine}</span>
+              </div>
 
-        {step === 0 && (
-          <section className={styles.section}>
-            <div className={styles.q}>
-              <h3>{t.q4}</h3>
-              <p className={styles.hint}>{t.one}</p>
-              <div className={styles.chips}>
-                {brand.q4.map((o) => chip(q4 === o.en, label(o, lang), () => { setQ4(o.en); setError(""); }, o.en))}
-              </div>
-            </div>
-            <div className={styles.q}>
-              <h3>{t.q5}</h3>
-              <p className={styles.hint}>{t.one}</p>
-              <div className={styles.chips}>
-                {brand.q5QuickPicks.map((code) =>
-                  chip(q5 === code, regionName(code, lang, inBrowser), () => { setQ5(code); setError(""); }, code),
-                )}
-              </div>
-              <select
-                className={styles.field}
-                aria-label={t.otherCountry}
-                value={q5 && !brand.q5QuickPicks.includes(q5) ? q5 : ""}
-                onChange={(e) => { if (e.target.value) { setQ5(e.target.value); setError(""); } }}
-              >
-                <option value="">{t.otherCountry}</option>
-                {otherCountries.map(([code, name]) => (
-                  <option key={code} value={code}>{name}</option>
-                ))}
-              </select>
-            </div>
-            <div className={styles.q}>
-              <h3>{t.q6}</h3>
-              <p className={styles.hint}>{t.one}</p>
-              <div className={styles.chips}>
-                {brand.q6.map((v) => chip(q6 === v, v, () => { setQ6(v); setError(""); }, v))}
-              </div>
-            </div>
-            <p className={styles.err} role="alert">{error}</p>
-            <div className={styles.nav}>
-              <button type="button" className={styles.btn} onClick={() => go(1)}>{t.next}</button>
-            </div>
-          </section>
-        )}
+              <section className="space-y-3">
+                <Question title={text.q1} hint={text.many} />
+                {chips(brand.q1, (value) => q1.includes(value), (value) => setQ1(toggle(q1, value)))}
+                {missing(!q1.length)}
+              </section>
 
-        {step === 1 && (
-          <section className={styles.section}>
-            <div className={styles.q}>
-              <h3>{t.q1}</h3>
-              <p className={styles.hint}>{t.many}</p>
-              <div className={styles.chips}>
-                {brand.q1.map((o) => chip(q1.includes(o.en), label(o, lang), () => { setQ1(toggle(q1, o.en)); setError(""); }, o.en))}
-              </div>
-            </div>
-            <div className={styles.q}>
-              <h3>{t.q2}</h3>
-              <p className={styles.hint}>{t.many}</p>
-              <div className={styles.chips}>
-                {brand.q2.map((o) => chip(q2.includes(o.en), label(o, lang), () => { setQ2(toggle(q2, o.en)); setError(""); }, o.en))}
-              </div>
-            </div>
-            <div className={styles.q}>
-              <h3><label htmlFor="q3">{t.q3}</label></h3>
-              <p className={styles.hint}>{t.q3Hint}</p>
-              <textarea
-                id="q3"
-                className={styles.field}
-                placeholder={t.q3Placeholder}
-                value={q3}
-                maxLength={1500}
-                onChange={(e) => { setQ3(e.target.value); setError(""); }}
-              />
-              <div className={`${styles.count} ${words >= brand.q3MinWords ? styles.ok : ""}`}>
-                {words} / {brand.q3MinWords} {t.words}
-              </div>
-            </div>
-            <p className={styles.err} role="alert">{error}</p>
-            <div className={styles.nav}>
-              <button type="button" className={styles.btnAlt} onClick={() => go(0)}>{t.back}</button>
-              <button type="button" className={styles.btn} onClick={() => go(2)}>{t.next}</button>
-            </div>
-          </section>
-        )}
+              <section className="space-y-3">
+                <Question title={text.q2} hint={text.many} />
+                {chips(brand.q2, (value) => q2.includes(value), (value) => setQ2(toggle(q2, value)))}
+                {missing(!q2.length)}
+              </section>
 
-        {step === 2 && (
-          <section className={styles.section}>
-            <div className={styles.q}>
-              <h3>{t.q7}</h3>
-              <p className={styles.hint}>{t.q7Hint}</p>
-              <label className={styles.drop}>
-                <b>{t.addPhotos}</b>
-                <span className={styles.note}>{t.addPhotosSub} · {photos.length}/{MAX_PHOTOS}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
+              <section className="space-y-3">
+                <Question title={text.q3} hint={text.q3Hint} />
+                <ExperienceNoteField
+                  value={q3}
+                  placeholder={text.q3Placeholder}
+                  invalid={touched && !q3Ready}
+                  onChange={(value) => setQ3(value.slice(0, Q3_MAX_LENGTH))}
                 />
-              </label>
-              <div className={styles.thumbs}>
-                {photos.map((photo, i) => (
-                  <figure key={photo.url}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.url} alt="" />
-                    <button type="button" aria-label={t.removePhoto} onClick={() => removePhoto(i)}>×</button>
-                    {i === 0 && <span className={styles.coverTag}>{t.coverTag}</span>}
-                  </figure>
-                ))}
-              </div>
-            </div>
-            <div className={styles.q}>
-              <h3><label htmlFor="q8">{t.q8}</label></h3>
-              <p className={styles.hint}>{t.q8Hint}</p>
-              <input
-                id="q8"
-                type="text"
-                className={styles.field}
-                placeholder={t.q8Placeholder}
-                value={q8}
-                maxLength={brand.q8MaxLength}
-                onChange={(e) => setQ8(e.target.value)}
-              />
-            </div>
-            <div className={styles.row}>
-              <label htmlFor="plang">{t.postLanguage}</label>
-              <select
-                id="plang"
-                className={styles.field}
-                value={postLanguage}
-                onChange={(e) => setPostLanguage(e.target.value as PostLanguage)}
-              >
-                <option value="zh">中文</option>
-                <option value="en">English</option>
-                <option value="th">ไทย</option>
-              </select>
-            </div>
-            <p className={styles.err} role="alert">{error}</p>
-            <div className={styles.nav}>
-              <button type="button" className={styles.btnAlt} onClick={() => go(1)}>{t.back}</button>
-              <button type="button" className={styles.btn} onClick={generate}>{t.generate}</button>
-            </div>
-            <p className={styles.consent}>
-              {privacy.notice}
-              {lang === "zh" ? "" : " "}
-              <a href={`/b/${brand.id}/privacy?lang=${lang}`} target="_blank" rel="noopener">
-                {privacy.noticeLink}
-              </a>
-              {privacy.noticeEnd}
-            </p>
-          </section>
-        )}
+                <p className="text-sm text-muted-foreground">
+                  {words} / {brand.q3MinWords} {text.words}
+                </p>
+                {missing(!q3Ready)}
+              </section>
 
-        {step === 3 && (
-          <section className={styles.section}>
-            {!post ? (
-              <>
-                {generating && (
-                  <div className={styles.wait}>
-                    <span className={styles.dot} />
-                    <span>{t.writing}</span>
-                  </div>
-                )}
-                <p className={styles.err} role="alert">{error}</p>
-                <div className={styles.nav}>
-                  <button type="button" className={styles.btnAlt} onClick={() => go(2)}>{t.back}</button>
-                  {!generating && (
-                    <button type="button" className={styles.btn} onClick={generate}>{t.again}</button>
-                  )}
+              <section className="space-y-3">
+                <Question title={text.q4} />
+                {chips(brand.q4, (value) => q4 === value, setQ4)}
+                {missing(!q4)}
+              </section>
+
+              <section className="space-y-3">
+                <Question title={text.q6} />
+                <div className="flex flex-wrap items-start gap-2">
+                  {brand.q6.map((range) => (
+                    <ChoiceChip key={range} label={range} selected={q6 === range} onClick={() => setQ6(range)} />
+                  ))}
                 </div>
-              </>
-            ) : (
-              <div className={styles.post}>
-                {coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className={styles.cover} src={coverUrl} alt="Cover" />
-                ) : (
-                  <div className={styles.cover} />
-                )}
-                <p className={styles.note}>{t.coverNote}</p>
-                <div className={styles.ptitle}>{post.title}</div>
-                <div className={styles.pbody}>{post.body}</div>
-                <div className={styles.tags}>{post.hashtags.join(" ")}</div>
-                <div className={styles.actions}>
-                  <button type="button" className={styles.btn} onClick={copyPost}>{copyLabel || t.copy}</button>
-                  <button type="button" className={styles.btnAlt} onClick={saveCover}>{saveLabel || t.saveCover}</button>
-                  <a className={`${styles.btnAlt} ${styles.link}`} href="https://www.xiaohongshu.com/" target="_blank" rel="noopener noreferrer">
-                    {t.openRednote}
-                  </a>
-                  <a
-                    className={`${styles.btnAlt} ${styles.link}`}
-                    href={dianpingShopUrl(brand.dianpingShopId)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={copyForDianping}
-                  >
-                    {t.openDianping}
-                  </a>
-                  <button type="button" className={styles.btnAlt} onClick={generate} disabled={generating}>
-                    {t.again}
-                  </button>
+                {missing(!q6)}
+              </section>
+
+              <section className="space-y-3">
+                <Question title={text.q5} />
+                <CountryField
+                  brand={brand}
+                  lang={lang}
+                  value={q5}
+                  invalid={touched && !q5}
+                  label={text.q5}
+                  noMatches={t.customer.locationNoMatches}
+                  onChange={setQ5}
+                />
+                {missing(!q5)}
+              </section>
+
+              <section className="space-y-3">
+                <Question title={text.q7} hint={text.q7Hint} />
+                <PhotoField photos={photos} text={text} onAdd={addPhotos} onRemove={removePhoto} />
+                {photoError ? <p className="text-sm text-destructive">{photoError}</p> : null}
+                {missing(!photos.length, text.needPhoto)}
+              </section>
+
+              <section className="space-y-3">
+                <Question title={text.q8} hint={text.q8Hint} />
+                <Input
+                  value={q8}
+                  aria-label={text.q8}
+                  placeholder={text.q8Placeholder}
+                  maxLength={brand.q8MaxLength}
+                  onChange={(event) => setQ8(event.target.value)}
+                />
+              </section>
+
+              <section className="space-y-3">
+                <Question title={text.postLanguage} />
+                <MenuSelect
+                  value={postLanguage}
+                  placeholder={text.postLanguage}
+                  aria-label={text.postLanguage}
+                  options={POST_LANGUAGE_OPTIONS}
+                  onChange={(value) => setPostLanguage(value as PostLanguage)}
+                />
+              </section>
+
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {privacy.notice}
+                {lang === "zh" ? "" : " "}
+                <a
+                  href={`/b/${brand.id}/privacy?lang=${lang}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="font-medium text-primary underline underline-offset-2"
+                >
+                  {privacy.noticeLink}
+                </a>
+                {privacy.noticeEnd}
+              </p>
+            </div>
+            <StickyAction onClick={submitForm}>{text.generate}</StickyAction>
+          </>
+        ) : null}
+
+        {view === "generating" ? (
+          <>
+            <GeneratingState
+              key={attempt}
+              error={failure != null}
+              errorMessage={failure ?? undefined}
+              onRetry={() => void generate("replace")}
+            />
+            {failure != null ? (
+              <Button
+                variant="ghost"
+                className="mx-auto mb-6"
+                onClick={() => (startedFrom === "post" ? show("post", "replace") : window.history.back())}
+              >
+                {t.common.goBack}
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+
+        {view === "post" && post ? (
+          <>
+            <PageTitle title={t.result.title} />
+            <div className="space-y-7 pb-6">
+              <section className="space-y-4">
+                <h2 className="text-base font-semibold">{t.result.coverLabel}</h2>
+                <PostSlideshow slides={slides} resetKey={coverUrl ?? ""} />
+              </section>
+              <section className="space-y-3">
+                <div className="flex items-end justify-between">
+                  <h2 className="text-base font-semibold">{t.result.titleLabel}</h2>
+                  <span className="text-xs text-muted-foreground">
+                    {t.result.characters.replace("{count}", String(post.title.length))}
+                  </span>
                 </div>
-                {dianpingOpened && <p className={styles.note} role="status">{t.dianpingHint}</p>}
-                <p className={styles.err} role="alert">{error}</p>
-                <div className={styles.redeem}>
-                  <b>{t.howTitle}</b>
-                  <ol>
-                    <li>{t.redeem1}</li>
-                    <li>{t.redeem2}</li>
-                    <li>{t.redeem3}</li>
-                  </ol>
-                  {redeemCode ? (
-                    <div className={styles.code}>
-                      <span>{t.redeemCode}</span>
-                      <strong>{redeemCode}</strong>
-                    </div>
-                  ) : null}
-                  <p className={styles.note}>{redeemCode ? t.redeemCodeHint : saveFailed ? t.notSaved : ""}</p>
+                <Input
+                  value={post.title}
+                  aria-label={t.result.titleLabel}
+                  className="text-[15px]"
+                  onChange={(event) => setPost({ ...post, title: event.target.value })}
+                />
+              </section>
+              <CaptionEditor value={post.body} onChange={(body) => setPost({ ...post, body })} />
+              <section className="space-y-3">
+                <h2 className="text-base font-semibold">{t.result.hashtags}</h2>
+                <div className="flex flex-wrap gap-2">
+                  {post.hashtags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground"
+                    >
+                      {tag}
+                    </span>
+                  ))}
                 </div>
-                <button type="button" className={styles.btnAlt} onClick={() => go(0)}>{t.editAnswers}</button>
-              </div>
-            )}
-          </section>
-        )}
-      </main>
+              </section>
+            </div>
+            <div className="sticky bottom-0 z-10 -mx-5 space-y-2 bg-gradient-to-t from-background via-background/95 to-transparent px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  setStartedFrom("post");
+                  void generate("replace");
+                }}
+              >
+                {t.result.regenerate}
+              </Button>
+              <Button className="w-full" onClick={() => show("share", "push")}>
+                {t.result.goToXiaohongshu}
+              </Button>
+            </div>
+          </>
+        ) : null}
+
+        {view === "share" && post ? (
+          <ShareStep brand={brand} text={text} pkg={pkg} slides={slides} redeemCode={redeemCode} />
+        ) : null}
+      </BrandShell>
+    </div>
+  );
+}
+
+function Question({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <div>
+      <h2 className="text-base font-semibold">{title}</h2>
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

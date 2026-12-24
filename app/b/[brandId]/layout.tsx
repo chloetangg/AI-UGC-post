@@ -1,6 +1,19 @@
 import type { ReactNode } from "react";
-import { brandFontVariables } from "./fonts";
+import { brandForRequest } from "@/lib/brands/registry";
+import { brandThemeCss } from "./theme";
 
-export default function BrandLayout({ children }: { children: ReactNode }) {
-  return <div className={`${brandFontVariables} w-full flex-1`}>{children}</div>;
+export default async function BrandLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{ brandId: string }>;
+}) {
+  const brand = brandForRequest((await params).brandId);
+  return (
+    <>
+      {brand ? <style>{brandThemeCss(brand)}</style> : null}
+      {children}
+    </>
+  );
 }

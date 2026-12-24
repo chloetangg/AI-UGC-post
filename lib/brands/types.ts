@@ -28,12 +28,7 @@ export type BrandUiText = {
   h1: string;
   sub: string;
   rewardLine: string;
-  steps: [string, string, string, string];
-  one: string;
   many: string;
-  next: string;
-  back: string;
-  otherCountry: string;
   q4: string;
   q5: string;
   q6: string;
@@ -56,28 +51,18 @@ export type BrandUiText = {
   needAnswer: string;
   needPhoto: string;
   maxPhotos: string;
-  writing: string;
-  copy: string;
-  copied: string;
-  again: string;
-  saveCover: string;
-  openRednote: string;
-  openDianping: string;
-  dianpingHint: string;
   howTitle: string;
   redeem1: string;
   redeem2: string;
   redeem3: string;
-  editAnswers: string;
   fail: string;
   limit: string;
-  coverNote: string;
-  saved: string;
-  longPressToSave: string;
   removePhoto: string;
   redeemCode: string;
   redeemCodeHint: string;
   notSaved: string;
+  /** Link under the Dianping dialog, in case the app did not open. */
+  dianpingFallback: string;
 };
 
 export type BrandCoverStyle = {
@@ -102,9 +87,7 @@ export type BrandTheme = {
   mute: string;
   line: string;
   deep: string;
-  accent: string;
   accentSoft: string;
-  done: string;
 };
 
 export type BrandConfig = {

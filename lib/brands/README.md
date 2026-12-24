@@ -1,16 +1,17 @@
 # /b 品牌页（Baan Ying 以外的新品牌）
 
-新品牌的扫码页、AI 写笔记接口和员工核对都放在这几个新目录里，**没有改 Baan Ying 的任何文件**（`lib/deployment`、`lib/branches`、`lib/brand`、`types/content.ts`、`/c/...`、`/api/generate` 都没动）。只引用了几个通用模块：`lib/modelark/*`、`lib/ai-provider.ts`、`lib/openai-*.ts`、`lib/compress-photo.ts`、`lib/fetch-with-backup.ts`、`lib/after-response.ts`。
+新品牌的扫码页、AI 写笔记接口和员工核对都放在这几个新目录里，**没有改 Baan Ying 的任何文件**（`lib/deployment`、`lib/branches`、`lib/brand`、`types/content.ts`、`/c/...`、`/api/generate` 都没动）。只引用了 Baan Ying 的界面组件（`components/`、`lib/publish/share.ts`、`lib/rednote-publish.ts`）和几个通用模块：`lib/modelark/*`、`lib/ai-provider.ts`、`lib/openai-*.ts`、`lib/compress-photo.ts`、`lib/fetch-with-backup.ts`、`lib/after-response.ts`。
 
 | 路径 | 作用 |
 | --- | --- |
 | `lib/brands/<brand>.ts` | 品牌内容：卖点、故事线、Q1–Q8 三语选项、菜品理由、hashtag、关键词、优惠、AI 不能写的内容。照客户确认的 Onboarding Tracker sheet 填 |
 | `lib/brands/registry.ts` | 品牌列表；每个部署用 `BRAND_ID` 只开一个品牌 |
 | `lib/brands/prompt.ts` | 写笔记的 prompt（照测试页 `buildPrompt()`），hashtag 由服务器按品牌规则挑 |
-| `lib/brands/dianping.ts` | 大众点评店铺链接。结果页「打开大众点评」会先复制正文（不带 hashtag），再打开店铺页 |
+| `lib/brands/dianping.ts` | 大众点评店铺链接。发布页要先复制正文（不带 hashtag），才能打开店铺 |
+| `app/b/[brandId]/` | 顾客页、隐私页、店员页。字体、布局和流程与 Baan Ying 相同，直接使用它的通用组件；每个品牌只换颜色（`theme.ts` 覆盖 `globals.css` 的颜色变量） |
 | `lib/brands/db.ts`、`submissions.ts` | MongoDB：`brand_submissions`（顾客回答 + 每一版笔记 + 核对码）、`brand_photos`（压缩后的照片）、`brand_redemptions`（员工核对记录） |
 | `lib/brands/privacy.ts` | 隐私说明三语文案（照 Baan Ying 隐私政策的结构，写明照片和笔记会保存、店员能看到） |
-| `app/b/[brandId]` | 顾客页：关于你 → 你的感受 → 上传照片 → 你的笔记（封面、复制、保存、核对码）。「帮我写笔记」下方有隐私说明链接 |
+| `app/b/[brandId]` | 顾客页：一页问卷和照片 → 你的笔记（封面、可改标题和正文）→ 发布（小红书 / 大众点评、核对码）。「帮我写笔记」下方有隐私说明链接 |
 | `app/b/[brandId]/privacy` | 隐私说明页，`?lang=zh|en|th`，在新标签页打开，不会清掉表单 |
 | `app/b/[brandId]/staff` | 员工核对页：输入 PIN 和顾客核对码，看笔记和照片，记录已核对 |
 | `app/api/b/[brandId]/generate` | 服务端写笔记：跟 `/api/generate` 一样默认 ModelArk，`AI_PROVIDER=openai` 时走 OpenAI |

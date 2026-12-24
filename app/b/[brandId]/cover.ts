@@ -1,7 +1,8 @@
 import type { BrandCoverStyle } from "@/lib/brands/types";
 
 const W = 1080;
-const H = 1440;
+/** 4:5, the shape the Baan Ying slideshow shows. */
+const H = 1350;
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
   const out: string[] = [];
@@ -35,7 +36,6 @@ export async function drawBrandCover(input: {
   style: BrandCoverStyle;
   photoUrl: string | null;
   lines: string[];
-  displayFont: string;
   textFont: string;
 }): Promise<Blob | null> {
   const canvas = document.createElement("canvas");
@@ -47,7 +47,6 @@ export async function drawBrandCover(input: {
     await Promise.all([
       document.fonts.load(`700 104px ${input.textFont}`),
       document.fonts.load(`500 38px ${input.textFont}`),
-      document.fonts.load(`700 34px ${input.displayFont}`),
     ]);
   } catch {
     // Draw with fallback fonts.
@@ -66,7 +65,7 @@ export async function drawBrandCover(input: {
   c.fillStyle = g;
   c.fillRect(0, 0, W, H);
 
-  c.font = `700 34px ${input.displayFont}`;
+  c.font = `700 34px ${input.textFont}`;
   const badgeWidth = c.measureText(input.style.badgeText).width + 56;
   c.fillStyle = input.style.badgeColor;
   c.beginPath();
