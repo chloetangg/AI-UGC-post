@@ -30,17 +30,31 @@ function countryNameEn(code: string) {
   }
 }
 
+export type DishReason = { dish: string; reason: string };
+
+/**
+ * One approved reason per recommended dish, at random: the same rule as Baan Ying's pickRecommendationReasons().
+ * The guest did not type these, so they are stored with the post (dishReasons).
+ */
+export function pickDishReasons(brand: BrandConfig, dishes: string[], random: () => number = Math.random): DishReason[] {
+  return dishes.flatMap((dish) => {
+    const reasons = brand.q2.find((option) => option.en === dish)?.reasonsZh ?? [];
+    return reasons.length ? [{ dish, reason: reasons[Math.floor(random() * reasons.length)] ?? reasons[0] }] : [];
+  });
+}
+
 /**
  * The same prompt the test page built in buildPrompt(), with the brand facts and DO NOT rules
  * from the brand config. Hashtags are not written by the model; the server adds them.
  */
-export function buildBrandPrompt(brand: BrandConfig, answers: BrandAnswers, photoCount: number) {
-  const dishName = (value: string) => brand.q2.find((option) => option.en === value)?.promptZh;
+export function buildBrandPrompt(brand: BrandConfig, answers: BrandAnswers, photoCount: number, reasons: DishReason[] = []) {
   const dishes = answers.q2
     .map((value) => {
       if (value === "Others") return "another dish (see their own words)";
-      const zh = dishName(value);
-      return zh ? `${value} (${zh})` : value;
+      const option = brand.q2.find((item) => item.en === value);
+      const names = [option?.promptZh, option?.coverZh && `short name for the cover: ${option.coverZh}`].filter(Boolean);
+      const reason = reasons.find((item) => item.dish === value)?.reason;
+      return `${value}${names.length ? ` (${names.join("; ")})` : ""}${reason ? ` - why they recommend it: ${reason}` : ""}`;
     })
     .join("; ");
 
@@ -66,9 +80,10 @@ THE GUEST'S ANSWERS
 ${photosLine}
 
 STYLE
+- Tone of voice: ${brand.promptTone}
 - Natural, warm, like a real guest sharing a find. Short paragraphs, a few fitting emoji, easy to scan on a phone.
 - Body 120 to 220 Chinese characters (or 80 to 150 words in English or Thai). Include the location so travellers can find it.
-- Keep the guest's own words and feelings at the centre.
+- Keep the guest's own words and feelings at the centre. If a "why they recommend it" point disagrees with their own words, follow their own words and leave the point out.
 
 Reply with only this JSON. Put each paragraph of the body in its own string; do not put a line break inside a string:
 {"title":"post title, max 20 Chinese characters or 40 Latin characters, may include 1 emoji","bodyParagraphs":["paragraph 1","paragraph 2"],"cover":["cover line 1, max 10 characters","cover line 2, max 12 characters"]}`;

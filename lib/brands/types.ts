@@ -18,6 +18,10 @@ export type BrandOption = {
   zh: string;
   /** Chinese name given to the model next to the English value (dishes). */
   promptZh?: string;
+  /** Short Chinese name(s) for the cover (dishes). */
+  coverZh?: string;
+  /** Approved reasons to recommend the dish, from the brand sheet. One is picked at random per post. */
+  reasonsZh?: string[];
 };
 
 export type BrandUiText = {
@@ -58,6 +62,8 @@ export type BrandUiText = {
   again: string;
   saveCover: string;
   openRednote: string;
+  openDianping: string;
+  dianpingHint: string;
   howTitle: string;
   redeem1: string;
   redeem2: string;
@@ -137,14 +143,18 @@ export type BrandConfig = {
   q3MinWords: number;
   /** Q8 maximum characters. */
   q8MaxLength: number;
+  /** Dianping shop id, from the shop link in the brand sheet. */
+  dianpingShopId: string;
   hashtags: {
     fixed: string[];
     pool: string[];
     /** How many to pick at random from the pool for each post. */
     pickFromPool: number;
   };
+  /** Tone of voice from the brand sheet. */
+  promptTone: string;
   /**
-   * Brand facts and DO NOT rules given to the model, exactly as approved for the test page.
+   * Brand facts and DO NOT rules given to the model, from the client-approved brand sheet.
    * Each line is written to the prompt as is.
    */
   promptFacts: string[];

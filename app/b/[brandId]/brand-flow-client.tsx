@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { compressPhotosForGenerate } from "@/lib/compress-photo";
 import { fetchWithBackup } from "@/lib/fetch-with-backup";
 import { countWords, type BrandAnswers } from "@/lib/brands/answers";
+import { dianpingShopUrl } from "@/lib/brands/dianping";
 import { brandPrivacyText } from "@/lib/brands/privacy";
 import type { BrandConfig, BrandOption, PostLanguage, UiLanguage } from "@/lib/brands/types";
 import { drawBrandCover } from "./cover";
@@ -39,8 +40,18 @@ function useInBrowser() {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
 }
 
+/** Names the brand sheets spell differently from the browser. */
+const REGION_NAMES: Record<UiLanguage, Record<string, string>> = {
+  zh: { HK: "中国香港", MO: "中国澳门", TW: "中国台湾" },
+  en: { HK: "Hong Kong" },
+  th: { HK: "ฮ่องกง" },
+};
+
 function regionName(code: string, lang: UiLanguage, inBrowser = true) {
+  // Codes only until the browser takes over: names sort differently on the server.
   if (!inBrowser) return code;
+  const fixed = REGION_NAMES[lang][code];
+  if (fixed) return fixed;
   try {
     return new Intl.DisplayNames([lang === "zh" ? "zh-Hans" : lang], { type: "region" }).of(code) ?? code;
   } catch {
@@ -68,6 +79,7 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [copyLabel, setCopyLabel] = useState("");
   const [saveLabel, setSaveLabel] = useState("");
+  const [dianpingOpened, setDianpingOpened] = useState(false);
   const coverBlob = useRef<Blob | null>(null);
   /** One id per guest, kept for every regenerate so the guest keeps one redeem code. */
   const submissionId = useRef<string | null>(null);
@@ -168,6 +180,7 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
       setSaveFailed(!data.redeemCode && !redeemCode);
       setCopyLabel("");
       setSaveLabel("");
+      setDianpingOpened(false);
       const blob = await drawBrandCover({
         style: brand.cover,
         photoUrl: photos[0]?.url ?? null,
@@ -197,6 +210,13 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
     } catch {
       setCopyLabel("");
     }
+  }
+
+  /** Dianping takes the text without hashtags, as on the Baan Ying share page. The link itself opens the shop. */
+  function copyForDianping() {
+    if (!post) return;
+    navigator.clipboard?.writeText(post.body).catch(() => {});
+    setDianpingOpened(true);
   }
 
   async function saveCover() {
@@ -450,10 +470,20 @@ export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
                   <a className={`${styles.btnAlt} ${styles.link}`} href="https://www.xiaohongshu.com/" target="_blank" rel="noopener noreferrer">
                     {t.openRednote}
                   </a>
+                  <a
+                    className={`${styles.btnAlt} ${styles.link}`}
+                    href={dianpingShopUrl(brand.dianpingShopId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={copyForDianping}
+                  >
+                    {t.openDianping}
+                  </a>
                   <button type="button" className={styles.btnAlt} onClick={generate} disabled={generating}>
                     {t.again}
                   </button>
                 </div>
+                {dianpingOpened && <p className={styles.note} role="status">{t.dianpingHint}</p>}
                 <p className={styles.err} role="alert">{error}</p>
                 <div className={styles.redeem}>
                   <b>{t.howTitle}</b>

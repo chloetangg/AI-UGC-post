@@ -4,9 +4,10 @@
 
 | 路径 | 作用 |
 | --- | --- |
-| `lib/brands/<brand>.ts` | 品牌内容：卖点、故事线、Q1–Q8 三语选项、hashtag、关键词、优惠、AI 不能写的内容。从客户确认稿测试页迁过来 |
+| `lib/brands/<brand>.ts` | 品牌内容：卖点、故事线、Q1–Q8 三语选项、菜品理由、hashtag、关键词、优惠、AI 不能写的内容。照客户确认的 Onboarding Tracker sheet 填 |
 | `lib/brands/registry.ts` | 品牌列表；每个部署用 `BRAND_ID` 只开一个品牌 |
 | `lib/brands/prompt.ts` | 写笔记的 prompt（照测试页 `buildPrompt()`），hashtag 由服务器按品牌规则挑 |
+| `lib/brands/dianping.ts` | 大众点评店铺链接。结果页「打开大众点评」会先复制正文（不带 hashtag），再打开店铺页 |
 | `lib/brands/db.ts`、`submissions.ts` | MongoDB：`brand_submissions`（顾客回答 + 每一版笔记 + 核对码）、`brand_photos`（压缩后的照片）、`brand_redemptions`（员工核对记录） |
 | `lib/brands/privacy.ts` | 隐私说明三语文案（照 Baan Ying 隐私政策的结构，写明照片和笔记会保存、店员能看到） |
 | `app/b/[brandId]` | 顾客页：关于你 → 你的感受 → 上传照片 → 你的笔记（封面、复制、保存、核对码）。「帮我写笔记」下方有隐私说明链接 |
@@ -21,6 +22,10 @@
 2. 服务器在 AI 写的同时，按 `submissionId` 占一个核对码并存下回答。同一位顾客、同一份补发请求拿到的都是同一个码。
 3. AI 写完就把笔记和核对码返回给顾客；照片和笔记在返回之后再写库（`runAfterResponse`）。照片 id 是 `<submissionId>:<序号>`，同一个 `requestId` 的笔记只存一次，所以补发的请求不会多存。
 4. 数据库写失败不挡住顾客：占码失败时页面显示"没有保存成功"，请顾客直接给店员看笔记；占码成功但笔记没存上时，员工页会提示去看顾客手机上的笔记。
+
+## 菜品理由
+
+跟 Baan Ying 一样，每道推荐菜从 sheet 的理由里随机挑一条交给 AI。这不是顾客自己写的，所以每版笔记都存下用了哪几条（`posts[].dishReasons`）；跟顾客自己写的话矛盾时，prompt 要求以顾客的话为准。
 
 ## 部署（照根目录 README 2.2「加一家新店」）
 

@@ -20,6 +20,8 @@ export type StoredPost = BrandPost & {
   /** One per tap on the generate button. A backup copy of the same request carries the same id, so it is saved once. */
   requestId: string;
   hashtags: string[];
+  /** The approved reason given to the model for each recommended dish. Not typed by the guest. */
+  dishReasons: { dish: string; reason: string }[];
   provider: string;
   model: string;
   costUsd: number | null;

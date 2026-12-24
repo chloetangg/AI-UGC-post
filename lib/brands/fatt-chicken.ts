@@ -1,14 +1,13 @@
 import type { BrandConfig } from "@/lib/brands/types";
 
 /**
- * FATT CHICKEN × SLIM PIG: content and questions moved from the claude.ai test page
- * (seedai-new-brands/fatt-chicken/index.html, artifact version 1797776736-6a6b, 20 Dec 2026) and its README.
- * Thai and Chinese labels were drafted by Claude and still need a native check.
- * The brand README marks the questions, selling points, storylines and reward as pending client sign-off (target 25 Dec 2026).
+ * Fatt Chicken x Slim Pig: content from the onboarding tracker sheet (tabs "3- Brand AI Setup" and "2- Brand Info"),
+ * approved by the client on 24 Dec 2026. Where the tabs differ, tab 3 is used (Q2 has its 10 dishes).
+ * Page wording and Thai labels that are not in the sheet were drafted by Claude and still need a native check.
  */
 export const FATT_CHICKEN: BrandConfig = {
   id: "fatt-chicken",
-  displayName: "FATT CHICKEN × SLIM PIG",
+  displayName: "Fatt Chicken x Slim Pig",
   headerSub: "福鸡饭 · Siam Paragon 4F, Eatelier",
   rewardBadge: "10%",
   reward: {
@@ -32,16 +31,16 @@ export const FATT_CHICKEN: BrandConfig = {
   cover: {
     "background": "#16262b",
     "badgeColor": "#a8452a",
-    "badgeText": "FATT CHICKEN × SLIM PIG",
+    "badgeText": "Fatt Chicken x Slim Pig",
     "accentLine": "#ffd9a8",
     "footer": "福鸡饭 · Siam Paragon 4F",
     "fileName": "fatt-chicken-cover.jpg"
   },
   ui: {
     "zh": {
-      "h1": "分享这一餐，享 9 折优惠",
+      "h1": "分享这一餐，享 10% 折扣",
       "sub": "回答几个小问题，再上传照片，我们帮你写好小红书笔记。",
-      "rewardLine": "在小红书发布评价即可享受 · 单笔消费满 ฿1,000",
+      "rewardLine": "小红书发布评价，即享 10% 折扣（单笔消费满 ฿1,000）",
       "steps": [
         "关于你",
         "你的感受",
@@ -67,7 +66,7 @@ export const FATT_CHICKEN: BrandConfig = {
       "addPhotos": "点这里添加照片",
       "addPhotosSub": "JPG、PNG 或 WebP",
       "coverTag": "封面",
-      "q8": "今天是哪位店员为你服务？",
+      "q8": "服务你的服务员是谁？",
       "q8Hint": "选填",
       "q8Placeholder": "店员名字",
       "postLanguage": "笔记语言",
@@ -81,10 +80,12 @@ export const FATT_CHICKEN: BrandConfig = {
       "again": "换一版",
       "saveCover": "保存封面",
       "openRednote": "打开小红书",
-      "howTitle": "怎么领 9 折优惠",
+      "openDianping": "打开大众点评",
+      "dianpingHint": "正文已复制。请在大众点评的店铺页点「写评价」，粘贴正文并选择照片。",
+      "howTitle": "怎么领 10% 折扣",
       "redeem1": "复制笔记，保存封面图。",
       "redeem2": "在小红书发布，记得带上你的照片。",
-      "redeem3": "把已发布的笔记给店员看，即可享受 9 折（单笔消费满 ฿1,000）。",
+      "redeem3": "把已发布的笔记给店员看，即享 10% 折扣（单笔消费满 ฿1,000）。",
       "editAnswers": "修改我的回答",
       "fail": "写的时候出了点问题，请再试一次。",
       "limit": "尝试太频繁了，请稍等一下再试。",
@@ -139,6 +140,8 @@ export const FATT_CHICKEN: BrandConfig = {
       "again": "Write another version",
       "saveCover": "Save cover",
       "openRednote": "Open RedNote",
+      "openDianping": "Open Dianping",
+      "dianpingHint": "Text copied. On the Dianping shop page, write a review, paste the text and add your photos.",
       "howTitle": "How to get 10% off",
       "redeem1": "Copy the post and save the cover.",
       "redeem2": "Post it on RedNote with your photos.",
@@ -157,7 +160,7 @@ export const FATT_CHICKEN: BrandConfig = {
     "th": {
       "h1": "แชร์มื้อนี้ รับส่วนลด 10%",
       "sub": "ตอบคำถามสั้นๆ และเพิ่มรูปของคุณ แล้วเราจะเขียนโพสต์ RedNote ให้คุณ",
-      "rewardLine": "เมื่อโพสต์รีวิวบน RedNote · ยอดขั้นต่ำ ฿1,000 ต่อบิล",
+      "rewardLine": "รีวิวบน RedNote รับส่วนลด 10% (ยอดขั้นต่ำ ฿1,000 ต่อบิล)",
       "steps": [
         "เกี่ยวกับคุณ",
         "ความรู้สึก",
@@ -197,6 +200,8 @@ export const FATT_CHICKEN: BrandConfig = {
       "again": "เขียนอีกแบบ",
       "saveCover": "บันทึกปก",
       "openRednote": "เปิด RedNote",
+      "openDianping": "เปิด Dianping",
+      "dianpingHint": "คัดลอกข้อความแล้ว ในหน้าร้านบน Dianping ให้เขียนรีวิว วางข้อความ และเพิ่มรูปของคุณ",
       "howTitle": "วิธีรับส่วนลด 10%",
       "redeem1": "คัดลอกโพสต์และบันทึกรูปปก",
       "redeem2": "โพสต์บน RedNote พร้อมรูปของคุณ",
@@ -217,12 +222,12 @@ export const FATT_CHICKEN: BrandConfig = {
     {
       "en": "Tender Hainanese chicken",
       "th": "ไก่ไหหลำเนื้อนุ่ม",
-      "zh": "鸡肉鲜嫩的海南鸡"
+      "zh": "鲜嫩的海南鸡"
     },
     {
       "en": "Fragrant chicken rice",
       "th": "ข้าวมันไก่หอม",
-      "zh": "喷香的鸡饭"
+      "zh": "香喷喷的鸡油饭"
     },
     {
       "en": "Easy ordering with a Chinese menu",
@@ -242,12 +247,12 @@ export const FATT_CHICKEN: BrandConfig = {
     {
       "en": "Friendly and attentive staff",
       "th": "พนักงานเป็นมิตรและใส่ใจ",
-      "zh": "店员亲切又周到"
+      "zh": "服务员友善又贴心"
     },
     {
       "en": "Convenient location inside Siam Paragon",
       "th": "ทำเลสะดวกในสยามพารากอน",
-      "zh": "就在 Siam Paragon 里，位置方便"
+      "zh": "位于暹罗百丽宫，位置方便"
     },
     {
       "en": "Good value for money",
@@ -259,44 +264,126 @@ export const FATT_CHICKEN: BrandConfig = {
     {
       "en": "Hainanese Poached Chicken Rice",
       "th": "ข้าวมันไก่สิงคโปร์",
-      "zh": "海南白切鸡饭",
-      "promptZh": "海南白切鸡饭"
+      "zh": "海南鸡饭",
+      "promptZh": "海南鸡饭",
+      "coverZh": "海南鸡饭/鸡饭",
+      "reasonsZh": [
+        "鸡肉很嫩",
+        "鸡油饭很香",
+        "有新加坡和泰国的特色蘸酱",
+        "店里的招牌必点"
+      ]
     },
     {
       "en": "Hainanese Fried Chicken Rice",
       "th": "ข้าวมันไก่ทอด",
       "zh": "海南炸鸡饭",
-      "promptZh": "海南炸鸡饭"
+      "promptZh": "海南炸鸡饭",
+      "coverZh": "炸鸡饭",
+      "reasonsZh": [
+        "炸鸡外皮香脆",
+        "配鸡油饭很满足",
+        "不吃白切鸡也可以选它",
+        "鸡肉嫩又多汁"
+      ]
     },
     {
       "en": "Bak Kut Teh",
       "th": "บักกุ๊ดเต๋",
       "zh": "肉骨茶",
-      "promptZh": "肉骨茶"
+      "promptZh": "肉骨茶",
+      "coverZh": "肉骨茶",
+      "reasonsZh": [
+        "经典新加坡美食",
+        "汤喝起来很暖胃",
+        "配饭一起吃很满足",
+        "汤有药材香气"
+      ]
     },
     {
       "en": "Hong Kong Crispy Roast Pork",
       "th": "หมูกรอบฮ่องกง",
       "zh": "港式脆皮烧肉",
-      "promptZh": "港式脆皮烧肉"
+      "promptZh": "港式脆皮烧肉",
+      "coverZh": "脆皮烧肉/烧肉",
+      "reasonsZh": [
+        "外皮香脆",
+        "肥瘦刚好，有层次",
+        "港式烧味必点"
+      ]
     },
     {
-      "en": "Hong Kong Honey Char Siu",
+      "en": "Hong Kong Honey Charsiu",
       "th": "หมูแดงฮ่องกง",
       "zh": "港式蜜汁叉烧",
-      "promptZh": "港式蜜汁叉烧"
+      "promptZh": "港式蜜汁叉烧",
+      "coverZh": "蜜汁叉烧/叉烧",
+      "reasonsZh": [
+        "叉烧香甜软嫩",
+        "蜜汁酱料很香",
+        "配饭很下饭"
+      ]
     },
     {
-      "en": "Soy Sauce Chicken with Rice",
-      "th": "ไก่ซีอิ๊วฮ่องกงกับข้าว",
-      "zh": "豉油鸡饭",
-      "promptZh": "豉油鸡饭"
+      "en": "Soy Sauce Chicken (Half)",
+      "th": "ไก่ต้มซีอิ๊วฮ่องกง (ครึ่งตัว)",
+      "zh": "酱油鸡",
+      "promptZh": "酱油鸡",
+      "coverZh": "酱油鸡",
+      "reasonsZh": [
+        "酱香味很足",
+        "鸡肉嫩滑",
+        "港式经典烧味"
+      ]
+    },
+    {
+      "en": "Pork Rib Honey Charsiu",
+      "th": "ซี่โครงหมูฮ่องกง",
+      "zh": "港式叉烧排骨",
+      "promptZh": "港式叉烧排骨",
+      "coverZh": "叉烧排骨",
+      "reasonsZh": [
+        "蜜汁香甜",
+        "适合大家一起分享",
+        "排骨软烂脱骨"
+      ]
+    },
+    {
+      "en": "Turnip Cake with Royal X.O. Sauce",
+      "th": "ขนมผักกาด",
+      "zh": "XO酱萝卜糕",
+      "promptZh": "XO酱萝卜糕",
+      "coverZh": "萝卜糕",
+      "reasonsZh": [
+        "很特别的风味",
+        "XO酱很香",
+        "开胃小吃"
+      ]
+    },
+    {
+      "en": "Singapore Chilli Crab with Fried Homemade Mantou Buns",
+      "th": "เนื้อปูซอสสิงคโปร์สไปซี่",
+      "zh": "新加坡辣椒蟹配炸馒头",
+      "promptZh": "新加坡辣椒蟹配炸馒头",
+      "coverZh": "辣椒蟹",
+      "reasonsZh": [
+        "酱汁很香浓",
+        "炸馒头蘸酱汁超好吃",
+        "适合多人分享",
+        "香辣口味"
+      ]
     },
     {
       "en": "Chicken Claypot Rice",
       "th": "ข้าวอบหม้อดินไก่หมัก",
       "zh": "鸡肉煲仔饭",
-      "promptZh": "鸡肉煲仔饭"
+      "promptZh": "鸡肉煲仔饭",
+      "coverZh": "煲仔饭",
+      "reasonsZh": [
+        "砂锅焗饭香气足",
+        "有锅巴，超级香",
+        "鸡肉腌得很入味"
+      ]
     },
     {
       "en": "Others",
@@ -308,7 +395,7 @@ export const FATT_CHICKEN: BrandConfig = {
     {
       "en": "Google Maps",
       "th": "Google Maps",
-      "zh": "Google Maps"
+      "zh": "谷歌地图"
     },
     {
       "en": "RedNote",
@@ -331,9 +418,14 @@ export const FATT_CHICKEN: BrandConfig = {
       "zh": "Facebook"
     },
     {
-      "en": "TikTok / Douyin",
-      "th": "TikTok / Douyin",
-      "zh": "TikTok / 抖音"
+      "en": "TikTok",
+      "th": "TikTok",
+      "zh": "TikTok"
+    },
+    {
+      "en": "Douyin",
+      "th": "Douyin",
+      "zh": "抖音"
     },
     {
       "en": "Friend recommendation",
@@ -432,48 +524,58 @@ export const FATT_CHICKEN: BrandConfig = {
   ],
   q3MinWords: 10,
   q8MaxLength: 40,
+  dianpingShopId: "l4XP4IuHrt16PgOx",
   hashtags: {
-    fixed: [
-    "#福鸡饭",
-    "#暹罗百丽宫"
-  ],
-    pool: [
-    "#暹罗百丽宫美食攻略",
-    "#fattchicken",
-    "#港式脆皮烧肉",
-    "#曼谷海南鸡饭",
-    "#港式脆皮叉烧",
-    "#海南鸡饭",
-    "#海南香脆鸡扒",
-    "#新加坡泰餐融合菜",
-    "#酱油鸡",
-    "#曼谷美食",
-    "#肉骨茶",
-    "#曼谷必吃",
-    "#美食安利",
-    "#曼谷必打卡",
-    "#探店分享",
-    "#宝藏餐厅分享",
-    "#siamparagon",
-    "#泰国旅游"
-  ],
-    pickFromPool: 6,
+    "fixed": [
+      "#福鸡饭"
+    ],
+    "pool": [
+      "#暹罗百丽宫美食攻略",
+      "#fattchicken",
+      "#港式脆皮烧肉",
+      "#曼谷海南鸡饭",
+      "#港式脆皮叉烧",
+      "#海南鸡饭",
+      "#海南香脆鸡扒",
+      "#新加坡泰餐融合菜",
+      "#酱油鸡",
+      "#曼谷美食",
+      "#肉骨茶",
+      "#曼谷必吃",
+      "#美食安利",
+      "#曼谷必打卡",
+      "#探店分享",
+      "#宝藏餐厅分享",
+      "#siamparagon",
+      "#泰国旅游",
+      "#暹罗百丽宫",
+      "#暹罗百丽宫必吃",
+      "#曼谷必吃鸡饭",
+      "#暹罗百丽宫必吃鸡饭",
+      "#暹罗百丽宫必吃泰餐",
+      "#nextopia美食"
+    ],
+    "pickFromPool": 7
   },
+  promptTone: "像朋友推荐，热情亲切 (like a friend's recommendation, warm and friendly)",
   promptFacts: [
-    "Name: Fatt Chicken x Slim Pig (Chinese name 福鸡饭). Fatt Chicken serves Singaporean Hainanese chicken rice; Slim Pig serves Hong Kong-style roast meats.",
-    "Location: Siam Paragon, 4th floor, Zone Eatelier, Bangkok.",
-    "Hero dishes (the signature and most popular dishes; feature the ones the guest picked first): Hainanese chicken rice (海南鸡饭), Hong Kong honey char siu (港式蜜汁叉烧), Hong Kong crispy roast pork (港式脆皮烧肉), Bak Kut Teh (肉骨茶), Singapore chilli crab (新加坡辣椒蟹).",
-    "Selling points: signature Singaporean flavours (Hainanese chicken rice, tender chicken, fragrant rice and special dipping sauces); a wide variety of Asian dishes (Hainanese chicken rice, HK honey char siu, HK crispy roast pork, Bak Kut Teh and Singapore chilli crab); great value for money with generous portions and affordable lunch sets; convenient location on the 4th floor of Siam Paragon.",
-    "Story angles you may use (pick the one that fits the guest best): a must-try Hainanese chicken rice at Siam Paragon; what to eat in Siam Paragon, the 4th-floor restaurants; this Siam Paragon restaurant is good value for money; the char siu and Hainanese chicken are a must-try; where to eat after shopping at Siam Paragon; craving Asian flavours after days of Thai food; homey Asian food on the 4th floor of Siam Paragon; a Chinese menu that makes ordering easy.",
-    "Search keywords to work in naturally (Chinese posts). Main: 暹罗百丽宫必吃, 暹罗百丽宫美食, 福鸡饭. Secondary, use at most one: 曼谷鸡饭, 曼谷必吃. Frame the restaurant as a Siam Paragon must-eat. Do not call it a Thai restaurant or its food Thai food."
+    "Name: Fatt Chicken x Slim Pig (Chinese name 福鸡饭; Slim Pig is 瘦香猪). An Asian restaurant on the 4th floor of Siam Paragon known for Singaporean Hainanese chicken rice and Hong Kong-style roast meats (一家位于暹罗百丽宫4楼、主打新加坡海南鸡饭和港式烧腊的亚洲餐厅).",
+    "Location: Siam Paragon (暹罗百丽宫), 4th floor, Zone Eatelier in the Nextopia area, Bangkok. BTS Siam station connects directly to Siam Paragon.",
+    "Opening hours: 10:00–22:00. Include the opening hours in the post.",
+    "Brand story: founded by the Singaporean celebrity chef Enoch Teo (新加坡籍明星主厨 Chef Enoch Teo), who brought the food culture and home flavours he grew up with to Bangkok and developed his own Thai-Singaporean style of chicken rice.",
+    "Google rating: 4.9.",
+    "More facts: Chinese menu, easy to order; signature Hainanese chicken rice (poached or fried), Hong Kong honey char siu, crispy roast pork, Bak Kut Teh and Singapore chilli crab; lunch sets; good value for money; very good service.",
+    "Selling points: signature Singaporean flavours (Hainanese chicken rice with tender, juicy chicken, fragrant rice and special dipping sauces); a wide variety of Asian dishes; great value for money with generous portions and affordable lunch sets with customizable options; convenient location on the 4th floor of Siam Paragon for meals with family, friends and colleagues.",
+    "Story angles you may use (pick the one that fits the guest best; use an angle that names a dish only if the guest picked or described it): is the Hainanese chicken rice at Siam Paragon worth a special trip; what to order for two (Hainanese chicken rice, char siu and crispy roast pork, XO turnip cake); lunch on the 4th floor after shopping at Siam Paragon, with a Chinese menu; craving familiar flavours after days of Thai food; is this 4.9-star chicken rice restaurant really worth it.",
+    "Search keywords to work in naturally (Chinese posts). Main: 曼谷鸡饭, 福鸡饭, 暹罗百丽宫美食, 曼谷必吃. Secondary, use at most one: 曼谷必打卡海南鸡饭, 新加坡泰餐融合菜, 暹罗百丽宫美食攻略."
   ],
   promptDoNot: [
-    "Do not mention the chef, any awards, cooking shows, competitions or championships.",
-    "Do not give a star rating, review count, ranking or price you were not told.",
-    "Mention the Chinese menu only if the guest picked \"Easy ordering with a Chinese menu\".",
-    "Do not call the char siu smoky, charcoal-grilled or perfectly caramelised. Do not call the chicken melt-in-your-mouth or the most tender in Bangkok.",
+    "Do not add anything about the chef beyond the brand story above: no awards, Michelin stars, TV shows or competitions.",
+    "Do not give any rating other than Google 4.9, and do not give a review count, ranking or price you were not told.",
+    "Do not call the char siu smoky, charcoal-grilled or perfectly caramelised. Do not call the chicken melt-in-your-mouth, perfectly juicy every time or the most tender in Bangkok.",
     "Do not promise no queue, no waiting or instant service.",
     "Do not call the food halal, pork-free or Muslim-friendly, and do not claim 100% authentic Singaporean or traditional Hong Kong flavours.",
+    "Do not recommend the drinks and do not say the food is better than in the guest's home country.",
     "Do not mention any dish the guest did not pick or describe. Do not invent experiences. Do not mention any discount or reward for posting.",
     "Do not include hashtags in the body; they are added separately."
   ],

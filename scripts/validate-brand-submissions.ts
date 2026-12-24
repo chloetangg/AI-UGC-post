@@ -139,10 +139,12 @@ async function main() {
   const photos = () => mongo.rows(DB, "brand_photos");
 
   let modelCalls = 0;
-  globalThis.fetch = (async (url: string | URL | Request) => {
+  let lastPrompt = "";
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const target = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
     if (!target.includes("/responses")) throw new Error(`unexpected fetch ${target}`);
     modelCalls += 1;
+    lastPrompt = String(init?.body ?? "");
     const text = JSON.stringify({
       title: "暹罗百丽宫必吃海南鸡饭🍗",
       bodyParagraphs: ["逛完暹罗百丽宫来四楼吃福鸡饭。", "海南白切鸡饭鸡肉很嫩，鸡饭很香。"],
@@ -226,6 +228,11 @@ async function main() {
     { saved, photos: photos().length },
   );
   check("1. hashtags come from the brand, not the model", (valueAt(saved, "latestPost.hashtags") as string[]).includes("#福鸡饭"), saved.latestPost);
+
+  const reasons = valueAt(saved, "latestPost.dishReasons") as { dish: string; reason: string }[];
+  const { FATT_CHICKEN } = await import("../lib/brands/fatt-chicken");
+  const allowed = FATT_CHICKEN.q2.find((option) => option.en === answers.q2[0])?.reasonsZh ?? [];
+  check("1. one approved reason per picked dish, sent to the model and saved", reasons.length === 1 && reasons[0].dish === answers.q2[0] && allowed.includes(reasons[0].reason) && lastPrompt.includes(reasons[0].reason), { reasons, lastPrompt });
 
   // 2. The backup copy of the same request (fetchWithBackup): same code, nothing saved twice.
   const backup = await generate({ submissionId: guest, requestId: tap1 });

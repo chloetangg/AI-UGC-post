@@ -8,6 +8,7 @@ import {
   buildBrandPrompt,
   parseBrandPost,
   pickBrandHashtags,
+  pickDishReasons,
   type BrandPost,
 } from "@/lib/brands/prompt";
 import { brandForRequest } from "@/lib/brands/registry";
@@ -165,7 +166,8 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
     return null;
   });
 
-  const prompt = buildBrandPrompt(brand, parsed.answers, photos.length);
+  const dishReasons = pickDishReasons(brand, parsed.answers.q2);
+  const prompt = buildBrandPrompt(brand, parsed.answers, photos.length, dishReasons);
   let provider: "modelark" | "openai";
   let written: { post: BrandPost; usages: OpenAICallUsage[]; model: string };
   try {
@@ -188,6 +190,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
     ...written.post,
     requestId,
     hashtags: pickBrandHashtags(brand),
+    dishReasons,
     provider,
     model: written.model,
     costUsd: cost.costKnown ? cost.totalCost : null,
