@@ -335,7 +335,7 @@ YOU 页标题：
 - EN：Thank you for sharing!
 - 泰文：ขอบคุณที่ร่วมแชร์!
 
-以上是旧 YOU 页的记录。现在点体验页「生成我的帖子」时，会把来自哪里、餐费、怎么知道我们的、用餐补充说明写进 `submissions`（见第 9 节）；生成成功时再写一份到 `generations`。刷新后表单仍清空。
+以上是旧 YOU 页的记录。现在点体验页「生成我的帖子」时，会把来自哪里、餐费、怎么知道我们的、哪位店员服务、用餐补充说明写进 `submissions`（见第 9 节）；生成成功时再写一份到 `generations`。刷新后表单仍清空。
 
 ---
 
@@ -370,7 +370,7 @@ YOU 页标题：
 
 联系邮箱：**admin@trendplay.com.sg**（可点 `mailto`）。
 
-政策正文写明：回答会在活动结束后保存最多 12 个月。**当前实现：** 点「生成我的帖子」时写入 `submissions`（来自哪里、餐费、怎么知道我们的、用餐补充说明）；生成成功再写入 Mongo `generations`（YOU / RATE 快照 + 用餐补充说明 + 3 个标题、正文、5 个 hashtag、封面标题、封面副标题、token 费用）。照片、封面 JPEG、策略不入库。刷新后浏览器表单仍清空。1–2 星不生成，因此不写 `generations`。
+政策正文写明：回答会在活动结束后保存最多 12 个月。**当前实现：** 点「生成我的帖子」时写入 `submissions`（来自哪里、餐费、怎么知道我们的、哪位店员服务、用餐补充说明）；生成成功再写入 Mongo `generations`（YOU / RATE 快照 + 用餐补充说明 + 3 个标题、正文、5 个 hashtag、封面标题、封面副标题、token 费用）。照片、封面 JPEG、策略不入库。刷新后浏览器表单仍清空。1–2 星不生成，因此不写 `generations`。
 
 ---
 
@@ -381,17 +381,21 @@ YOU 页标题：
 | # | 问题 | 必填 | 选项 |
 | --- | --- | --- | --- |
 | 1 | How much is the total expenses for this meal? | 必填 | THB 金额；生成成功后写入 `generations.mealExpenseThb` |
-| 2 | What did you enjoy most? | 多选可选 | The food / flavors / presentation / variety / atmosphere / service / overall experience |
-| 3 | What dish would you recommend the most? | 多选可选 | River Prawn Tom Yum / Crab Meat Curry / Stir-Fried Morning Glory / Pineapple Fried Rice / Mango Sticky Rice / Scrambled Egg Rice / Lemon Sea Bass / Garlic Shrimp / Sweet and Sour River Prawns / Green Curry Beef / Others（可填其他） |
+| 2 | What did you enjoy most? | 必填，多选 | The food / flavors / presentation / variety / atmosphere / service / overall experience |
+| 3 | What dish would you recommend the most? | 必填，多选 | River Prawn Tom Yum / Crab Meat Curry / Stir-Fried Morning Glory / Pineapple Fried Rice / Mango Sticky Rice / Scrambled Egg Rice / Lemon Sea Bass / Garlic Shrimp / Sweet and Sour River Prawns / Green Curry Beef / Others（可填其他） |
 | 4 | Tell us more about your dining experience | 必填 | 多行文本框；用于生成，也写入 `submissions` / `generations` |
-| 5 | How do you know about us? | 单选可选 | Google Maps / Rednote（小红书）/ Dianping（大众点评）/ Friend recommendation / Walk in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
-| 6 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
+| 5 | How do you know about us? | 必填，单选 | Google Maps / Rednote（小红书）/ Dianping（大众点评）/ Friend recommendation / Walk in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
+| 6 | Where are you from? | 必填 | 国家 |
+| 7 | Which staff member served you? | 必填 | 单行文本框，最多 100 字。写入 `submissions.servedBy`，**不传给 AI**，不会出现在帖子里 |
+| 8 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
+
+**四家店的题目全部必答**（`lib/review-form.ts` 的 `unansweredQuestions`）。选了 Others / 其他，就必须填旁边的输入框。没填完就点「生成我的帖子」时，漏答的题显示红字，页面跳到第一道漏答的题。
 
 **推荐理由不再问顾客。**「Why do you recommend it?」已从问卷删除，但每道菜的 3 个理由（`lib/recommendation-reasons.ts` 的 `DISH_RECOMMENDATION_REASONS`）仍是生成素材：点「Generate My Post」时，每道选中的菜（Others 除外）随机抽 1 个理由，当作顾客选的推荐理由传给生成（`pickRecommendationReasons`）。服务器端对推荐理由的处理不变。
 
 中文菜名（问卷显示 / 标题与正文全称）：河虾冬阴功汤、咖喱蟹肉、炒空心菜、菠萝炒饭、芒果糯米饭、滑蛋饭、青柠蒸鲈鱼、蒜炒虾仁、酸甜酱炒河虾、青咖喱牛肉、其他。封面叠字用短称：冬阴功、咖喱蟹肉、炒空心菜、菠萝炒饭、芒果糯米饭、滑蛋饭、青柠蒸鲈鱼、蒜炒虾仁、酸甜酱炒河虾、青咖喱牛肉。英文青柠蒸鲈鱼为 Steamed Sea Bass with Lime，泰文为 ปลากะพงนึ่งมะนาว。
 
-另有必填的「来自哪里」（国家）。点「生成我的帖子」进入 Generating，同时把来自哪里、餐费、怎么知道我们的、补充说明写入 `submissions`（失败只打日志 `[submissions] origin save failed`，不挡住生成）；生成成功后再写入 `generations`。
+另有必填的「来自哪里」（国家）。点「生成我的帖子」进入 Generating，同时把来自哪里、餐费、怎么知道我们的、哪位店员服务、补充说明写入 `submissions`（失败只打日志 `[submissions] origin save failed`，不挡住生成）；生成成功后再写入 `generations`。
 
 补充说明标题下**不再**显示「中文按字计算…」这类说明。输入框下方仍显示 `{count} / 10`。至少 **10 个计数单位** 才能继续：
 
@@ -1256,7 +1260,7 @@ one bangkok 再加这 5 个：
 | `app/api/analytics/route.ts` | 看板汇总 / 转化率 / 按日 / 按 QR |
 | `app/api/analytics/events/route.ts` | 客户端事件（评分、XHS 等）。`rating_submitted` 的星级不是 1–5 整数时返回 400 |
 | `app/analytics/page.tsx` | 内部转化看板。可切换 centralwOrld / Siam Center，各自读自己的数据库 |
-| `lib/submissions.ts` | `submissions` 写入：来自哪里、餐费、怎么知道我们的、补充说明 |
+| `lib/submissions.ts` | `submissions` 写入：来自哪里、餐费、怎么知道我们的、哪位店员服务、补充说明 |
 | `lib/generations.ts` | `generations` 写入（YOU / RATE 快照 + 标题、正文、hashtag、封面标题、token 费用） |
 | `lib/save-submission-client.ts` | 体验页点「生成我的帖子」时调用，提交到 `/api/submissions` |
 | `app/api/submissions/route.ts` | 体验页答案 API；`discoverySource` 只接受 `DISCOVERY_SOURCES` 里的值 |

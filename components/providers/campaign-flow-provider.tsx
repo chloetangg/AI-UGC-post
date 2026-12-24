@@ -25,8 +25,7 @@ import type { GenerateActionType } from "@/lib/analytics/types";
 import { currentReviewId } from "@/lib/entry-rating";
 import type { GenerationMemory } from "@/lib/generation-variation";
 import { emptyCustomerInfo, type CustomerInfo } from "@/types/customer";
-import { isMealExpenseRangeComplete } from "@/lib/meal-expense";
-import { isKnownOriginCity } from "@/lib/world-cities";
+import { unansweredQuestions } from "@/lib/review-form";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
 import { layoutCoverOverlay } from "@/lib/cover/cover-title";
 import { normalizePhotoIndexes, pickFourGridSources } from "@/lib/cover/collage";
@@ -43,7 +42,6 @@ import {
   DEFAULT_COVER_TEMPLATE_ID,
   emptyProductFeedback,
   withDefaultBranch,
-  isDiningExperienceNoteComplete,
   type CoverState,
   type GeneratedContent,
   type PhotoItem,
@@ -167,11 +165,7 @@ function defaultPersisted(): PersistedFlow {
 type KeptAnswers = Pick<PersistedFlow, "submissionId" | "customer" | "productFeedback"> & { files: File[] };
 
 function isReviewFormComplete(customer: CustomerInfo, productFeedback: ProductFeedback) {
-  return (
-    isKnownOriginCity(customer.location) &&
-    isMealExpenseRangeComplete(productFeedback.mealExpenseRange, productFeedback.totalMealExpense) &&
-    isDiningExperienceNoteComplete(productFeedback.diningExperienceNote ?? "")
-  );
+  return unansweredQuestions(customer, productFeedback).length === 0;
 }
 
 function readPersisted(campaignId: string): PersistedFlow {
@@ -349,6 +343,7 @@ export function CampaignFlowProvider({
           current.productFeedback.discoverySource === "Others"
             ? current.productFeedback.discoverySourceOther?.trim() ?? ""
             : "",
+        servedBy: current.productFeedback.servedBy?.trim() ?? "",
         origin,
         diningExperienceNote: current.productFeedback.diningExperienceNote,
       });

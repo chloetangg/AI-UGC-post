@@ -586,7 +586,7 @@ function sourceChecks(): Check[] {
   const continueNext = experience.slice(experience.indexOf("function continueNext"), experience.indexOf("function patchFeedback"));
   check(
     "6. Experience Continue records generate only after the required-field check",
-    /if \(!ready \|\| leaving\) return;[\s\S]*startGenerateAction\("initial"\);[\s\S]*router\.push\(campaignPath\(campaignId, "generating"\)\)/.test(continueNext),
+    /if \(leaving\) return;\s*if \(!ready\) \{[\s\S]*?\n      return;\n    \}[\s\S]*startGenerateAction\("initial"\);[\s\S]*router\.push\(campaignPath\(campaignId, "generating"\)\)/.test(continueNext),
   );
   check("6. generate is recorded exactly once on the Experience page", experience.match(/startGenerateAction\(/g)?.length === 1);
   const result = read("../app/c/[campaignId]/result/page.tsx");

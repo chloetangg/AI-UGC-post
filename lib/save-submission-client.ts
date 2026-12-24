@@ -10,6 +10,7 @@ export async function saveSubmissionToServer(input: {
   mealExpenseThb?: number | null;
   discoverySource?: string;
   discoverySourceOther?: string;
+  servedBy?: string;
   origin?: string;
   diningExperienceNote?: string;
 }) {
@@ -33,6 +34,7 @@ export async function saveSubmissionToServer(input: {
       mealExpenseThb: input.mealExpenseThb,
       discoverySource: input.discoverySource,
       discoverySourceOther: input.discoverySourceOther,
+      servedBy: input.servedBy,
       origin: input.origin ?? input.customer?.location,
       diningExperienceNote: input.diningExperienceNote,
     }),

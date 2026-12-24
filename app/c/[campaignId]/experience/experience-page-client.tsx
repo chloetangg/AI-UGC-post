@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, startTransition } from "react";
+import { useRef, useState, startTransition } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { PageTitle } from "@/components/campaign/PageTitle";
 import { StickyAction } from "@/components/campaign/StickyAction";
@@ -14,13 +14,12 @@ import { PhotoUploader } from "@/components/upload/PhotoUploader";
 import { campaignPath } from "@/lib/flow";
 import { interpolate } from "@/lib/i18n";
 import { useT } from "@/components/providers/language-provider";
-import { isKnownOriginCity } from "@/lib/world-cities";
+import { unansweredQuestions, type ReviewQuestion } from "@/lib/review-form";
 import { midpointForMealExpenseRange, pickRecommendationReasons } from "@/lib/recommendation-reasons";
 import {
   amountFromCents,
   centsFromCurrencyInput,
   formatMealExpense,
-  isMealExpenseRangeComplete,
 } from "@/lib/meal-expense";
 import {
   DISCOVERY_SOURCES,
@@ -28,8 +27,8 @@ import {
   ENJOY_MOST_OTHER,
   MEAL_EXPENSE_RANGES,
   RECOMMENDED_DISHES,
+  SERVED_BY_MAX_LENGTH,
   emptyProductFeedback,
-  isDiningExperienceNoteComplete,
   countDiningExperienceUnits,
   withDefaultBranch,
   type DiscoverySource,
@@ -58,17 +57,24 @@ export function ExperiencePageClient() {
   const [touched, setTouched] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const feedback = withDefaultBranch({ ...emptyProductFeedback, ...productFeedback }, campaignId);
-  const originReady = isKnownOriginCity(customer.location);
-  const expenseReady = isMealExpenseRangeComplete(feedback.mealExpenseRange, feedback.totalMealExpense);
-  const noteReady = isDiningExperienceNoteComplete(feedback.diningExperienceNote);
+  const formRef = useRef<HTMLDivElement>(null);
+  const unanswered = unansweredQuestions(customer, feedback);
   const photosReady = photos.length > 0;
-  const ready = originReady && expenseReady && noteReady && photosReady;
+  const ready = unanswered.length === 0 && photosReady;
+  const showError = (question: ReviewQuestion) => touched && unanswered.includes(question);
   const noteCount = countDiningExperienceUnits(feedback.diningExperienceNote);
   const hasOthersDish = feedback.recommendedDishes.includes("Others");
 
   function continueNext() {
     setTouched(true);
-    if (!ready || leaving) return;
+    if (leaving) return;
+    if (!ready) {
+      // The button sits at the bottom, so bring the first question still missing an answer into view.
+      formRef.current
+        ?.querySelector(`[data-question="${unanswered[0] ?? "photos"}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setLeaving(true);
     // "Why do you recommend it?" is no longer asked: each recommended dish gets one of its reasons at random.
     const recommendTo = pickRecommendationReasons(feedback.recommendedDishes);
@@ -173,8 +179,8 @@ export function ExperiencePageClient() {
         title={t.campaign.title}
         subtitle={t.campaign.subtitle}
       />
-      <div className="space-y-7 pb-28">
-        <section className="space-y-3">
+      <div ref={formRef} className="space-y-7 pb-28">
+        <section data-question="enjoyMost" className="scroll-mt-4 space-y-3">
           <div>
             <h2 className="text-base font-semibold">{t.experience.q4Title}</h2>
             <p className="text-sm text-muted-foreground">{t.experience.q4Description}</p>
@@ -193,12 +199,18 @@ export function ExperiencePageClient() {
             <Input
               value={feedback.enjoyMostOther}
               placeholder={t.experience.q4OthersPlaceholder}
+              aria-invalid={showError("enjoyMost")}
               onChange={(event) => setEnjoyMostOther(event.target.value)}
             />
           ) : null}
+          {showError("enjoyMost") ? (
+            <p className="text-sm text-destructive">
+              {feedback.enjoyMost.length > 0 ? t.experience.othersError : t.experience.chooseManyError}
+            </p>
+          ) : null}
         </section>
 
-        <section className="space-y-3">
+        <section data-question="dishes" className="scroll-mt-4 space-y-3">
           <div>
             <h2 className="text-base font-semibold">{t.experience.q5Title}</h2>
             <p className="text-sm text-muted-foreground">{t.experience.q5Description}</p>
@@ -217,17 +229,23 @@ export function ExperiencePageClient() {
             <Input
               value={feedback.recommendedDishOther}
               placeholder={t.experience.q5OthersPlaceholder}
+              aria-invalid={showError("dishes")}
               onChange={(event) => setRecommendedDishOther(event.target.value)}
             />
           ) : null}
+          {showError("dishes") ? (
+            <p className="text-sm text-destructive">
+              {feedback.recommendedDishes.length > 0 ? t.experience.othersError : t.experience.chooseManyError}
+            </p>
+          ) : null}
         </section>
 
-        <section className="space-y-3">
+        <section data-question="note" className="scroll-mt-4 space-y-3">
           <h2 className="text-base font-semibold">{t.experience.q7Title}</h2>
           <ExperienceNoteField
             value={feedback.diningExperienceNote}
             placeholder={t.experience.q7Placeholder}
-            invalid={touched && !noteReady}
+            invalid={showError("note")}
             onChange={(diningExperienceNote) => patchFeedback({ diningExperienceNote })}
             onRestoreMic={reloadKeepingAnswers}
             micRestored={answersRestored}
@@ -235,12 +253,12 @@ export function ExperiencePageClient() {
           <p className="text-sm text-muted-foreground">
             {interpolate(t.experience.q7Hint, { count: noteCount })}
           </p>
-          {touched && !noteReady ? (
+          {showError("note") ? (
             <p className="text-sm text-destructive">{t.experience.q7Error}</p>
           ) : null}
         </section>
 
-        <section className="space-y-3">
+        <section data-question="source" className="scroll-mt-4 space-y-3">
           <h2 className="text-base font-semibold">{t.experience.qSourceTitle}</h2>
           <div className="flex flex-wrap gap-2">
             {DISCOVERY_SOURCES.map((option) => (
@@ -256,12 +274,18 @@ export function ExperiencePageClient() {
             <Input
               value={feedback.discoverySourceOther}
               placeholder={t.experience.qSourceOthersPlaceholder}
+              aria-invalid={showError("source")}
               onChange={(event) => patchFeedback({ discoverySourceOther: event.target.value })}
             />
           ) : null}
+          {showError("source") ? (
+            <p className="text-sm text-destructive">
+              {feedback.discoverySource ? t.experience.othersError : t.experience.chooseOneError}
+            </p>
+          ) : null}
         </section>
 
-        <section className="space-y-3">
+        <section data-question="expense" className="scroll-mt-4 space-y-3">
           <div>
             <h2 className="text-base font-semibold">{t.experience.qExpenseTitle}</h2>
           </div>
@@ -307,8 +331,8 @@ export function ExperiencePageClient() {
               ),
             )}
           </div>
-          {touched && !expenseReady ? (
-            <p className="text-xs text-destructive">
+          {showError("expense") ? (
+            <p className="text-sm text-destructive">
               {feedback.mealExpenseRange === "฿2,000+"
                 ? t.experience.qExpenseOverPlaceholder
                 : t.experience.qExpenseError}
@@ -316,22 +340,36 @@ export function ExperiencePageClient() {
           ) : null}
         </section>
 
-        <section className="space-y-3">
+        <section data-question="origin" className="scroll-mt-4 space-y-3">
           <h2 className="text-base font-semibold">{t.experience.qOriginTitle}</h2>
           <OriginCityField
             value={customer.location}
-            invalid={touched && !originReady}
+            invalid={showError("origin")}
             placeholder={t.customer.locationPlaceholder}
             searchPlaceholder={t.customer.locationSearchPlaceholder}
             noMatches={t.customer.locationNoMatches}
             onChange={(location) => setCustomer({ ...customer, location })}
           />
-          {touched && !originReady ? (
+          {showError("origin") ? (
             <p className="text-sm text-destructive">{t.customer.errors.location}</p>
           ) : null}
         </section>
 
-        <section className="space-y-3">
+        <section data-question="staff" className="scroll-mt-4 space-y-3">
+          <h2 className="text-base font-semibold">{t.experience.qStaffTitle}</h2>
+          <Input
+            value={feedback.servedBy}
+            aria-label={t.experience.qStaffTitle}
+            aria-invalid={showError("staff")}
+            autoComplete="off"
+            maxLength={SERVED_BY_MAX_LENGTH}
+            placeholder={t.experience.qStaffPlaceholder}
+            onChange={(event) => patchFeedback({ servedBy: event.target.value })}
+          />
+          {showError("staff") ? <p className="text-sm text-destructive">{t.experience.qStaffError}</p> : null}
+        </section>
+
+        <section data-question="photos" className="scroll-mt-4 space-y-3">
           <div>
             <h2 className="text-base font-semibold">{t.upload.title}</h2>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{t.upload.subtitle}</p>

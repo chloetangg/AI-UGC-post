@@ -152,7 +152,11 @@ export type ProductFeedback = {
   diningExperienceNote: string;
   discoverySource: DiscoverySource | "";
   discoverySourceOther: string;
+  /** "Which staff member served you?" Saved with the answers only; never sent to the AI. */
+  servedBy: string;
 };
+
+export const SERVED_BY_MAX_LENGTH = 100;
 
 export const MIN_DINING_EXPERIENCE_NOTE_LENGTH = 10;
 
@@ -191,6 +195,7 @@ export const emptyProductFeedback: ProductFeedback = {
   diningExperienceNote: "",
   discoverySource: "",
   discoverySourceOther: "",
+  servedBy: "",
 };
 
 export function withDefaultBranch(feedback: ProductFeedback, _campaignId?: string): ProductFeedback {
@@ -212,6 +217,7 @@ export function withDefaultBranch(feedback: ProductFeedback, _campaignId?: strin
       ? feedback.discoverySource
       : "",
     discoverySourceOther: typeof feedback.discoverySourceOther === "string" ? feedback.discoverySourceOther : "",
+    servedBy: typeof feedback.servedBy === "string" ? feedback.servedBy : "",
     recommendTo: Array.isArray(feedback.recommendTo)
       ? feedback.recommendTo.filter((item) => typeof item === "string" && item.trim())
       : [],
