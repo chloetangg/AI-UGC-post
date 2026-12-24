@@ -31,7 +31,7 @@ const PLACES: Record<string, Place> = {
     mall: "centralwOrld",
     mallZh: "尚泰世界购物中心",
     floor: "3楼",
-    foreign: /siam\s*center|暹罗中心|10:30–21:00|(?<![0-9０-９])2楼/i,
+    foreign: /siam\s*center|暹罗中心|10:30–21:00|(?<![0-9０-９])2(?:楼|F)/i,
   },
   "baan-ying-siam-center": {
     deployment: "baan-ying-siam-center",
@@ -39,7 +39,7 @@ const PLACES: Record<string, Place> = {
     mall: "Siam Center",
     mallZh: "暹罗中心",
     floor: "2楼",
-    foreign: /central\s*world|尚泰世界|10:00–22:00|(?<![0-9０-９])3楼/i,
+    foreign: /central\s*world|尚泰世界|10:00–22:00|(?<![0-9０-９])3(?:楼|F)/i,
   },
   // No Chinese mall name: the English name is written where the others use their Chinese name.
   "baan-ying-terminal-21": {
@@ -48,7 +48,7 @@ const PLACES: Record<string, Place> = {
     mall: "terminal 21",
     mallZh: "terminal 21",
     floor: "5楼",
-    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23]楼/i,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23](?:楼|F)/i,
   },
   "baan-ying-one-bangkok": {
     deployment: "baan-ying-one-bangkok",
@@ -56,7 +56,7 @@ const PLACES: Record<string, Place> = {
     mall: "one bangkok",
     mallZh: "one bangkok",
     floor: "3楼",
-    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25]楼/i,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25](?:楼|F)/i,
   },
 };
 
@@ -814,7 +814,7 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
     add(`ensureCaptionEmojis (stage ${i}) changed only emoji`, ok, { before, after });
   }
 
-  add("no foreign-store facts", !p.foreign.test(JSON.stringify(result.body)), result.body);
+  add("no foreign-store facts", !p.foreign.test(JSON.stringify({ ...result.body, generationId: "" })), result.body);
   return checks;
 }
 
@@ -891,7 +891,10 @@ async function runParent() {
     for (const testCase of CASES) {
       const [modelark, openai] = PROVIDERS.map((provider) => results.find((item) => item.id === testCase.id && item.provider === provider));
       const pick = (result?: RunResult) =>
-        JSON.stringify([result?.body.titles, result?.body.caption, result?.body.coverTitle, result?.body.coverSubtitle]);
+        // The floor (3楼 / 3F) and hours styles are drawn at random per post, so they may differ here.
+        JSON.stringify([result?.body.titles, result?.body.caption, result?.body.coverTitle, result?.body.coverSubtitle])
+          .replace(/(📍[^\n]*?\d)F/gu, "$1楼")
+          .replace(/⏰ [\d:apm]+–[\d:apm]+/gu, "⏰ <HOURS>");
       record(`${deployment} ${testCase.id}`, [
         { name: "ModelArk and OpenAI final output identical", ok: pick(modelark) === pick(openai), detail: `${pick(modelark)}\n      ${pick(openai)}` },
       ]);

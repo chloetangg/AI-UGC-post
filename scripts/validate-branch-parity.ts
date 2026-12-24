@@ -3,6 +3,7 @@
  * then requires both branches to send the same prompts and return the same post apart from their own mall facts.
  * ModelArk is mocked. Any other network call fails the run.
  */
+import { shortFloor, twelveHourText } from "../lib/location-style";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
@@ -52,7 +53,7 @@ const PLACES: Record<string, Omit<Place, "mall">> = {
     floorEn: "3rd Floor",
     hours: "10:00–22:00",
     mallPattern: /central\s*world/gi,
-    foreign: /siam\s*center|暹罗中心|terminal\s*21|one\s*bangkok|10:30–21:00|(?<![0-9０-９])[25]楼/i,
+    foreign: /siam\s*center|暹罗中心|terminal\s*21|one\s*bangkok|10:30–21:00|(?<![0-9０-９])[25](?:楼|F)/i,
   },
   "baan-ying-siam-center": {
     deployment: "baan-ying-siam-center",
@@ -63,7 +64,7 @@ const PLACES: Record<string, Omit<Place, "mall">> = {
     floorEn: "2nd Floor",
     hours: "10:30–21:00",
     mallPattern: /siam\s*center/gi,
-    foreign: /central\s*world|尚泰世界|terminal\s*21|one\s*bangkok|10:00–22:00|10:30–21:30|(?<![0-9０-９])[35]楼/i,
+    foreign: /central\s*world|尚泰世界|terminal\s*21|one\s*bangkok|10:00–22:00|10:30–21:30|(?<![0-9０-９])[35](?:楼|F)/i,
   },
   // No Chinese mall name: the English name stands in for it everywhere.
   "baan-ying-terminal-21": {
@@ -75,7 +76,7 @@ const PLACES: Record<string, Omit<Place, "mall">> = {
     floorEn: "5th Floor",
     hours: "10:00–22:00",
     mallPattern: /terminal\s*21/gi,
-    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23]楼/i,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23](?:楼|F)/i,
   },
   "baan-ying-one-bangkok": {
     deployment: "baan-ying-one-bangkok",
@@ -86,7 +87,7 @@ const PLACES: Record<string, Omit<Place, "mall">> = {
     floorEn: "3rd Floor",
     hours: "周一至周六 10:30–21:30｜周日 10:30–21:00",
     mallPattern: /one\s*bangkok/gi,
-    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25]楼/i,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25](?:楼|F)/i,
   },
 };
 
@@ -328,6 +329,10 @@ const OUTPUT_FIELDS = [
 function canon(text: string, p: Place) {
   return (
     text
+      // Floor and hours are drawn in one of two styles per post.
+      .split(twelveHourText(p.hours))
+      .join(p.hours)
+      .replace(new RegExp(`(?<![0-9０-９])${shortFloor(p.floor)}`, "g"), p.floor)
       // Stores without a Chinese mall name get a different rule line; it is the one intended prompt difference.
       .replace(
         /- (?:The only approved Chinese name for this mall is [^.]*|Use this branch's official mall name\. Do not invent a Chinese mall name)\. Never/g,
@@ -584,7 +589,7 @@ function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
         if (result.modelArkCalls.length === 0) fail(a.id, `${name} made no ModelArk call`);
         const text = postText(result.body);
         const leaked = text.match(own.foreign);
-        if (NO_HOURS_STORES.has(own.deployment) && /⏰|营业时间|\d{1,2}[:：]\d{2}/.test(String(result.body.caption ?? ""))) {
+        if (NO_HOURS_STORES.has(own.deployment) && /⏰|营业时间|\d{1,2}[:：]\d{2}|\d(?:am|pm)/.test(String(result.body.caption ?? ""))) {
           fail(a.id, `${name} caption shows hours: ${String(result.body.caption)}`);
         }
         if (leaked) fail(a.id, `${name} output names another branch: ${leaked[0]}`);

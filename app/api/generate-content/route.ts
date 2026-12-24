@@ -14,6 +14,7 @@ import { generateHashtags } from "@/lib/generate-hashtags/generate";
 import { getBranchBySurvey } from "@/lib/branches/registry";
 import { DeploymentMismatchError } from "@/lib/deployment/config";
 import { assertDeploymentOutput } from "@/lib/deployment/isolation";
+import { applyLocationStyle, pickLocationStyle } from "@/lib/location-style";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { normalizeHashtags } from "@/lib/hashtags";
 import { ensureCaptionEmojis, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
       assertDeploymentOutput([titles.join("\n"), body, spelledHashtags.join(" ")].join("\n"));
       return Response.json({
         titles,
-        body,
+        body: applyLocationStyle(body, diningBranch, pickLocationStyle()),
         hashtags: spelledHashtags,
         locationFormat: located.format,
         locationPlacement: located.placement,

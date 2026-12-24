@@ -1107,7 +1107,16 @@ Baan Ying
 - 重新生成只换呈现方式，不改官方事实
 - 返回前自检；不合格则用官方数据重套模板
 
-差的变化：把 `尚泰世界购物中心（centralwOrld）3楼` 改成 `CentralWorld 3F`，或把 `10:00–22:00` 改成 `10am–10pm`。
+**楼层和时间的写法随机**（`lib/location-style.ts`）：每篇各抽一次，互相独立，只改 📍 / ⏰ 那几行，不改顾客自己写的话。
+
+| | 写法一 | 写法二 |
+| --- | --- | --- |
+| 楼层 | `3楼` | `3F` |
+| 营业时间 | `10:00–22:00` | `10am–10pm`（Siam Center 是 `10:30am–9pm`） |
+
+one bangkok 只有楼层会变，仍然不写营业时间。
+
+差的变化：改商场名（例如 `CentralWorld 3F`）、改楼层数字，或改营业时间本身。
 
 ### 13.5 返回前自检
 
@@ -1239,6 +1248,7 @@ one bangkok 再加这 5 个：
 | `lib/mongodb.ts` | MongoDB Atlas 连接。写入只用当前部署的库名 |
 | `lib/deployment/config.ts` | 当前部署：品牌、分店、Campaign。一个进程只加载一个 |
 | `lib/deployment/databases.ts` | 看板允许读取的分店数据库名单 |
+| `lib/location-style.ts` | 楼层 `3楼` / `3F`、时间 `10:00–22:00` / `10am–10pm` 每篇随机 |
 | `lib/deployment/isolation.ts` | 成稿里不能出现另一家店的商场、楼层或营业时间 |
 | `lib/branches/` | 两家店的店名、标签池、大众点评店铺。生成规则不在这里分叉 |
 | `lib/branches/mall-text.ts` | 当前分店的商场英文名、中文名和匹配写法。生成规则里要用商场名的地方都从这里取 |

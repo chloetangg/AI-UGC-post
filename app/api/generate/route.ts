@@ -26,6 +26,7 @@ import { normalizeHashtags } from "@/lib/hashtags";
 import { resolveGenerationContext } from "@/lib/generation/context";
 import { DeploymentMismatchError } from "@/lib/deployment/config";
 import { assertDeploymentOutput } from "@/lib/deployment/isolation";
+import { applyLocationStyle, pickLocationStyle } from "@/lib/location-style";
 import {
   finalizeOfficialLocationTime,
   planLocationTime,
@@ -720,10 +721,11 @@ export async function POST(request: Request) {
     const spelledTitles = distinctHeadlines.titles.map((title) =>
       applyBrandSpelling(scrubForeignBranchFacts(title, payload.branch), brandSpelling),
     ) as typeof headlineTitles;
-    const spelledCaption = finishDiscoveryMention(
+    const officialCaption = finishDiscoveryMention(
       applyBrandSpelling(tidyEmojiPunctuation(located.caption, true), brandSpelling),
       discoveryMention,
     );
+    const spelledCaption = applyLocationStyle(officialCaption, payload.branch, pickLocationStyle());
     const spelledCover = {
       title: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch), brandSpelling),
       subtitle: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch), brandSpelling),
@@ -736,7 +738,7 @@ export async function POST(request: Request) {
     snap("response", { titles: spelledTitles, caption: spelledCaption }, { titles: spelledTitles, caption: spelledCaption });
 
     assertDeploymentOutput(
-      [spelledTitles.join("\n"), spelledCaption, hashtags.join(" "), spelledCover.title, spelledCover.subtitle].join(
+      [spelledTitles.join("\n"), officialCaption, hashtags.join(" "), spelledCover.title, spelledCover.subtitle].join(
         "\n",
       ),
     );
