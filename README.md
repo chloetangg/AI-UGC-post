@@ -1107,6 +1107,8 @@ Baan Ying
 - 重新生成只换呈现方式，不改官方事实
 - 返回前自检；不合格则用官方数据重套模板
 
+**标题和封面必有地点词**（`lib/place-keyword.ts`）：3 个标题每个都有、封面主标题或副标题至少一处有 `泰餐` / `曼谷` / 本店商场名其中一个，四家分店相同。先由 prompt 要求 AI 写进去，最后再检查一次，漏了就自动补进句子里。封面 6 是纯照片，没有文字。
+
 **楼层和时间的写法随机**（`lib/location-style.ts`）：每篇各抽一次，互相独立，只改 📍 / ⏰ 那几行，不改顾客自己写的话。
 
 | | 写法一 | 写法二 |
@@ -1248,6 +1250,7 @@ one bangkok 再加这 5 个：
 | `lib/mongodb.ts` | MongoDB Atlas 连接。写入只用当前部署的库名 |
 | `lib/deployment/config.ts` | 当前部署：品牌、分店、Campaign。一个进程只加载一个 |
 | `lib/deployment/databases.ts` | 看板允许读取的分店数据库名单 |
+| `lib/place-keyword.ts` | 标题、封面必有 泰餐 / 曼谷 / 商场名 |
 | `lib/location-style.ts` | 楼层 `3楼` / `3F`、时间 `10:00–22:00` / `10am–10pm` 每篇随机 |
 | `lib/deployment/isolation.ts` | 成稿里不能出现另一家店的商场、楼层或营业时间 |
 | `lib/branches/` | 两家店的店名、标签池、大众点评店铺。生成规则不在这里分叉 |

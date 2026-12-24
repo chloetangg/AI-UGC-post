@@ -7,6 +7,7 @@
  *   FINAL_COPY_TRACE=1 npx tsx scripts/...                   also print every post-processing stage
  *   FINAL_COPY_DUMP=/tmp/out.json npx tsx scripts/...        write the final outputs for a before/after diff
  */
+import { ensureTitlePlaceKeywords, hasPlaceKeyword } from "../lib/place-keyword";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
@@ -715,6 +716,8 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
 
   add("3 non-empty titles", titles.length === 3 && titles.every((title) => hanKey(title).length >= 4), titles);
   const keys = titles.map(hanKey);
+  add("every title has 泰餐, 曼谷, or the mall", titles.every((title) => hasPlaceKeyword(title, p.branch)), titles);
+  add("the cover has 泰餐, 曼谷, or the mall", cover.some((line) => hasPlaceKeyword(line, p.branch)), cover);
   add("titles differ beyond emoji/punctuation", new Set(keys).size === keys.length, titles);
   add(
     "no two titles share one angle",
@@ -798,7 +801,8 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
   );
   for (const fact of testCase.keep ?? []) add(`caption keeps "${fact}"`, story.includes(fact), story);
   if (testCase.id === "natural-titles-kept") {
-    add("natural titles kept word for word", titles.map(hanKey).join("|") === model.titles.map(hanKey).join("|"), { titles, model: model.titles });
+    const expected = ensureTitlePlaceKeywords(model.titles, p.branch);
+    add("natural titles kept, plus a place word", titles.map(hanKey).join("|") === expected.map(hanKey).join("|"), { titles, expected });
   }
   if (testCase.id === "location-emoji-not-counted") {
     add("📍 line kept outside the story", /📍/u.test(caption) && !/📍/u.test(story), caption);

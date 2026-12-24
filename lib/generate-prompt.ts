@@ -15,6 +15,7 @@ import { formatHashtagFieldRules, isRequiredHashtag } from "@/lib/hashtags";
 import { formatCaptionEmojiRules } from "@/lib/caption-emoji";
 import { formatTitleFormatRules } from "@/lib/title-formats";
 import { formatTitleKeywordRules } from "@/lib/title-keywords";
+import { formatPlaceKeywordRule } from "@/lib/place-keyword";
 import { complianceGenerationRules } from "@/lib/compliance/prompt";
 import { resolveAiProvider, type AiProviderId } from "@/lib/ai-provider";
 import { BAAN_YING_BRAND_CONTEXT } from "@/lib/brand/baan-ying-context";
@@ -419,6 +420,7 @@ ZERO hashtags in titles.
 If a title mentions 芒果 / 芒果糯米饭 / mango, use 🥭 not 🍋. 🍋 is lemon / 柠檬 / 青柠 only.
 Title emojis follow THIS ROUND HUMAN STYLE. At least one of the 3 titles has one emoji from the caption list, except 🇹🇭. Usually one or two titles have one each. Do not glue it to the dish name, do not copy the caption placement, and do not put one on every title. A customer ban overrides that minimum. A leading 🇹🇭 is a separate prefix: about 1 in 5 titles, first character only, on at most one title in a batch of 3.`
 }
+${formatPlaceKeywordRule(branch)}
 ${formatTitleKeywordRules({ lean })}
 ${formatTitleFormatRules({ poolInEmojiRules: lean })}
 
@@ -479,7 +481,7 @@ ${lean ? REGENERATION_RULE_LEAN : REGENERATION_RULE}
 
 ${lean ? "OUTPUT: Return ONLY JSON matching the schema. No Markdown fences." : LEGACY_OUTPUT_SAMPLE}
 
-VALIDATE: titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
+VALIDATE: each title and the cover text has a PLACE WORD; titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
 ${formatHumanStyleAntiAiCheck()}`;
 }
 
@@ -633,7 +635,7 @@ ${
     ? `Other previous title options:\n${otherPreviousTitles.map((title) => `- ${title}`).join("\n")}\n`
     : ""
 }previousTitleKeywords: ${previousKeywords.length > 0 ? previousKeywords.join("、") : "none"}
-Do NOT stuff 曼谷美食 / 曼谷泰餐 into titles.
+Do NOT stuff 曼谷美食 / 曼谷泰餐 into titles. One woven place word per title is required and enough.
 Caption: ${previousCaption || "Not provided"}
 Previous caption sentence count: ${previousCaptionSentences || "none"} — do not copy this length band if a shorter or longer telling still covers the facts.
 Previous random pool hashtags: ${previousDynamicHashtags.length > 0 ? previousDynamicHashtags.join(" ") : "none"}

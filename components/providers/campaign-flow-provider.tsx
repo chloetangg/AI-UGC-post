@@ -28,6 +28,7 @@ import { emptyCustomerInfo, type CustomerInfo } from "@/types/customer";
 import { unansweredQuestions } from "@/lib/review-form";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
 import { layoutCoverOverlay } from "@/lib/cover/cover-title";
+import { ensureCoverPlaceKeyword } from "@/lib/place-keyword";
 import { normalizePhotoIndexes, pickFourGridSources } from "@/lib/cover/collage";
 import { fontForTemplate, generateRandomFontAssignments } from "@/lib/cover/font-match";
 import {
@@ -253,7 +254,8 @@ async function composeCoverFromState(cover: CoverState, files: File[], diningNot
   if (!chosen[0] || !cover.coverTitle) {
     throw new Error("Cover generation failed");
   }
-  const overlay = layoutCoverOverlay(cover.coverTitle, cover.coverSubtitle, [], { diningNote });
+  // The overlay check can swap a line, so the place word is checked again on what is drawn.
+  const overlay = ensureCoverPlaceKeyword(layoutCoverOverlay(cover.coverTitle, cover.coverSubtitle, [], { diningNote }));
   if (!overlay.title) {
     throw new Error("Cover generation failed");
   }
@@ -773,14 +775,14 @@ export function CampaignFlowProvider({
       visitFrequency: current.productFeedback.visitFrequency,
       customerType: current.productFeedback.customerType,
     };
-    const overlay = layoutCoverOverlay(data.coverTitle ?? "", data.coverSubtitle ?? "", [
+    const overlay = ensureCoverPlaceKeyword(layoutCoverOverlay(data.coverTitle ?? "", data.coverSubtitle ?? "", [
       data.titles[0],
       data.titles[1],
       data.titles[2],
     ], {
       ...coverContext,
       sourceTexts: [data.titles[0], data.titles[1], data.titles[2], data.caption],
-    });
+    }), diningBranch);
     const coverTitle = overlay.title;
     const coverSubtitle = overlay.subtitle;
     const previousTemplateId = current.cover?.selectedCoverTemplateId || "";

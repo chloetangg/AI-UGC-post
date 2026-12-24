@@ -7,6 +7,7 @@ import {
   finishDiscoveryMention,
   pickDiscoveryMention,
 } from "@/lib/discovery-mention";
+import { ensureCoverPlaceKeyword, ensureTitlePlaceKeywords } from "@/lib/place-keyword";
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { closeEmojiEndings, ensureCaptionEmojis, tidyEmojiPunctuation, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
@@ -718,18 +719,21 @@ export async function POST(request: Request) {
       caption: located.caption,
       context: coverContext,
     });
-    const spelledTitles = distinctHeadlines.titles.map((title) =>
-      applyBrandSpelling(scrubForeignBranchFacts(title, payload.branch), brandSpelling),
-    ) as typeof headlineTitles;
+    const spelledTitles = ensureTitlePlaceKeywords(
+      distinctHeadlines.titles.map((title) =>
+        applyBrandSpelling(scrubForeignBranchFacts(title, payload.branch), brandSpelling),
+      ) as typeof headlineTitles,
+      payload.branch,
+    );
     const officialCaption = finishDiscoveryMention(
       applyBrandSpelling(tidyEmojiPunctuation(located.caption, true), brandSpelling),
       discoveryMention,
     );
     const spelledCaption = applyLocationStyle(officialCaption, payload.branch, pickLocationStyle());
-    const spelledCover = {
+    const spelledCover = ensureCoverPlaceKeyword({
       title: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch), brandSpelling),
       subtitle: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch), brandSpelling),
-    };
+    }, payload.branch);
     snap(
       "applyBrandSpelling",
       { titles: distinctHeadlines.titles, caption: located.caption },
