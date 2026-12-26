@@ -78,18 +78,14 @@ export function ensurePlaceKeyword(text: string, branch?: string) {
 }
 
 export function ensureTitlePlaceKeywords<T extends readonly string[]>(titles: T, branch?: string): T {
-  const used = new Set<string>();
-  return titles.map((title) => {
-    let next = ensurePlaceKeyword(title, branch);
-    if (next === title) return next;
-    // Two added openings in one batch do not read the same.
-    for (const [opening, other] of [["曼谷这家", "这家泰餐"], ["曼谷这道", "曼谷的"]] as const) {
-      if (!next.includes(opening) || title.includes(opening.slice(2))) continue;
-      if (used.has(opening)) next = next.replace(opening, other);
-      used.add(opening);
-    }
-    return next;
-  }) as unknown as T;
+  const next = titles.map((title) => ensurePlaceKeyword(title, branch));
+  // Two added openings in one batch do not read the same. Taken in text order, so the result does not depend on slot order.
+  const order = titles.map((_, index) => index).sort((a, b) => (titles[a] < titles[b] ? -1 : 1));
+  for (const [opening, other] of [["曼谷这家", "这家泰餐"], ["曼谷这道", "曼谷的"]] as const) {
+    const added = order.filter((index) => next[index].includes(opening) && !titles[index].includes(opening.slice(2)));
+    for (const index of added.slice(1)) next[index] = next[index].replace(opening, other);
+  }
+  return next as unknown as T;
 }
 
 /** One place word on the cover is enough, in the main line or the subtitle, wherever it fits. */

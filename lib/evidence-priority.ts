@@ -1,3 +1,5 @@
+import { stripNegatedComplaints } from "@/lib/compliance/negative-feedback";
+
 /**
  * Evidence order for copy repair: the customer's own note, then the dishes and reasons they selected,
  * then questionnaire tags. A tag never speaks over the note, and a selected dish is not a taste review.
@@ -20,7 +22,7 @@ const ASPECT_WORDS: Record<NoteAspect, RegExp> = {
 const GENERAL_NEGATIVE = /一般|失望|踩雷|不满意|不推荐|不会再来|不值/;
 
 export function isNegativeClause(text: string) {
-  return NEGATIVE_CUE.test(text);
+  return NEGATIVE_CUE.test(stripNegatedComplaints(text));
 }
 
 function noteClauses(note: string) {
