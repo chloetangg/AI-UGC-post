@@ -564,8 +564,8 @@ export function captionBackedCoverLines(caption: string, context: CoverTitleCont
   };
 }
 
-/** Ticked lines for the memo cover: one line per fact the customer gave and the caption tells, best first. */
-export function captionBackedCoverPoints(caption: string, context: CoverTitleContext, used: string[]) {
+/** One cover line per fact the customer gave and the caption tells, skipping facts `used` already tells. */
+export function unusedCaptionFacts(caption: string, context: CoverTitleContext, used: string[]) {
   const points: string[] = [];
   const facts = evidenceFactsForCopy(context).filter((fact) => fact.source !== "tag" && textHasFact(caption, fact));
   for (const fact of facts) {
@@ -574,7 +574,7 @@ export function captionBackedCoverPoints(caption: string, context: CoverTitleCon
     const line = fact.coverSubs.map(tryCoverSub).find((item) => item && !told.includes(item));
     if (line) points.push(line);
   }
-  return points.slice(0, 2);
+  return points;
 }
 
 function textHasFact(text: string, fact: ExperienceFact) {

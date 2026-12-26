@@ -838,7 +838,7 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 
 POST 页也只列出照片数量够用的封面。模型返回的 `selectedTemplateId` / `suitableTemplateIds` 不使用。
 
-封面 4（备忘录）的勾选行是副标题，加上最多两条顾客说过、正文也写到的事（`captionBackedCoverPoints`）；不够就少写，不编。时间是曼谷当下时间。
+封面 4（备忘录）的勾选行是副标题，加上最多两条正文里写到的事：先是其他菜，再是顾客说过的其他点（`memoCoverPoints`）；不够就少写，不编。时间是曼谷当下时间。
 
 输出 1080×1440（3:4，和 Canva 一样）。`lib/cover/compose.ts` 直接把字画成轮廓；字体从 `public/fonts` 读取（`lib/cover/asset-path.ts` + `outputFileTracingIncludes`），每个模版固定一种字体。
 

@@ -75,41 +75,42 @@ function twoLines(text: string, oneLineMax: number) {
   return [line1.trim(), line2.trim()].filter(Boolean);
 }
 
-/** Page 1: big two-colour title on one photo. */
+/** Page 1: big two-colour title on one photo. Words sit further from the edges than on the Canva page. */
 function drawBigTitle({ title, subtitle }: Words, font: Font) {
+  const margin = 76;
   const lines = twoLines(title, 3);
-  const size = fitTextSize(lines, font, 196, 990);
-  const first = 152;
+  const size = fitTextSize(lines, font, 196, ART_WIDTH - margin * 2);
+  const first = margin + size * 0.56;
   const titleArt = lines
     .map((text, index) =>
-      paintText({ text, font, size, x: 28, middle: first + index * size * 0.98, fill: index ? CREAM : "#FFFFFF" }),
+      paintText({ text, font, size, x: margin, middle: first + index * size * 0.98, fill: index ? CREAM : "#FFFFFF" }),
     )
     .join("");
-  const smileX = 28 + measureTextWidth(lines[0], size, font) + 26;
+  const smileX = margin + measureTextWidth(lines[0], size, font) + 26;
   const smile =
-    smileX + 130 <= ART_WIDTH - 24
-      ? `<g transform="translate(${smileX} 142)"><circle cx="26" cy="22" r="9" fill="#fff"/><circle cx="66" cy="14" r="9" fill="#fff"/>${pencil(
+    smileX + 130 <= ART_WIDTH - margin
+      ? `<g transform="translate(${smileX} ${first - 10})"><circle cx="26" cy="22" r="9" fill="#fff"/><circle cx="66" cy="14" r="9" fill="#fff"/>${pencil(
           "M4 62 C30 92 78 84 88 48 C94 22 66 26 72 46 C80 70 122 44 122 20 C122 0 98 4 92 24",
           "#fff",
           6,
         )}</g>`
       : "";
-  const subLines = twoLines(subtitle, 6);
-  const subSize = fitTextSize(subLines, font, 52, 720);
+  const subLines = twoLines(subtitle, 8);
+  const subSize = fitTextSize(subLines, font, 52, 670);
   const subArt = subLines
     .map((text, index) =>
-      paintText({ text, font, size: subSize, x: 28, middle: 1306 - (subLines.length - 1 - index) * 53, fill: "#fff" }),
+      paintText({ text, font, size: subSize, x: margin, middle: 1306 - (subLines.length - 1 - index) * 53, fill: "#fff" }),
     )
     .join("");
   const small = ["Whatever your age is", "take time to have a meal every day"]
-    .map((text, index) => paintText({ text, font, size: 16, x: 28, middle: 1350 + index * 17, fill: "#fff" }))
+    .map((text, index) => paintText({ text, font, size: 16, x: margin, middle: 1350 + index * 17, fill: "#fff" }))
     .join("");
   const bowl =
     pencil("M882 1259 L969 1218", "#fff", 7) +
     pencil("M910 1264 L1004 1240", "#fff", 7) +
     `<g transform="rotate(-3 906 1306)">${paintText({ text: "每日一餐", font, size: 50, x: 906, middle: 1306, align: "center", fill: "#fff" })}</g>` +
     '<ellipse cx="906" cy="1351" rx="97" ry="12" fill="#fff"/>';
-  return softly(titleArt + smile + subArt + small + bowl);
+  return softly(`${titleArt}${smile}<g transform="translate(0 -44)">${subArt}${small}</g><g transform="translate(-30 -44)">${bowl}</g>`);
 }
 
 /** Page 2: two tilted cream stickers on one photo. */

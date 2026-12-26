@@ -27,7 +27,7 @@ import type { GenerationMemory } from "@/lib/generation-variation";
 import { emptyCustomerInfo, type CustomerInfo } from "@/types/customer";
 import { unansweredQuestions } from "@/lib/review-form";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
-import { captionBackedCoverPoints } from "@/lib/content-evidence";
+import { memoCoverPoints } from "@/lib/cover/cover-caption-fit";
 import { layoutCoverOverlay } from "@/lib/cover/cover-title";
 import { ensureCoverPlaceKeyword } from "@/lib/place-keyword";
 import { normalizePhotoIndexes, pickCoverSources } from "@/lib/cover/collage";
@@ -814,7 +814,7 @@ export function CampaignFlowProvider({
     const nextCover: CoverState = {
       coverTitle,
       coverSubtitle,
-      coverPoints: captionBackedCoverPoints(located.caption, coverContext, [coverTitle, coverSubtitle]),
+      coverPoints: memoCoverPoints(located.caption, coverContext, [coverTitle, coverSubtitle]),
       selectedPhotoIndex: nextGenerated.selectedPhotoIndex,
       selectedPhotoIndexes,
       generatedCoverImageUrl: null,

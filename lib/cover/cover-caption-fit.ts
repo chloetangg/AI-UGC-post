@@ -1,10 +1,10 @@
-import { captionBackedCoverLines } from "@/lib/content-evidence";
+import { captionBackedCoverLines, unusedCaptionFacts } from "@/lib/content-evidence";
 import type { CoverTitleContext } from "@/lib/cover/cover-rules";
 import { isAcceptableMainTitle, isAcceptableSubtitle } from "@/lib/cover/cover-title";
 import { naturalCoverFallback } from "@/lib/cover/cover-natural";
 import { collectFullDishNames } from "@/lib/cover/dish-names";
 import { selectOneValidSubtitle } from "@/lib/cover/subtitle-units";
-import { positiveNoteText } from "@/lib/evidence-priority";
+import { isNegativeClause, positiveNoteText } from "@/lib/evidence-priority";
 
 /** Praise that reads as a verdict on a dish. */
 const DISH_PRAISE =
@@ -110,4 +110,32 @@ export function alignCoverWithCaption(input: {
   }
 
   return { coverTitle, coverSubtitle };
+}
+
+const MEMO_POINTS = 2;
+/** Longest ticked line that still reads at a glance on the memo cover. */
+const MEMO_POINT_CHARS = 14;
+
+/**
+ * Extra ticked lines for the memo cover, all taken from the final caption: first what it says about other
+ * dishes, then other facts the customer gave. Fewer lines when the caption tells no more.
+ */
+export function memoCoverPoints(caption: string, context: CoverTitleContext, used: string[]) {
+  const points: string[] = [];
+  const toldDishes = new Set(dishesIn(used.join("，")));
+  const clauses = caption
+    .split("\n")
+    .filter((row) => !/^\s*(?:📍|⏰)/u.test(row))
+    .join("\n")
+    .split(/[，,。！!？?；;、～~\n]|\p{Extended_Pictographic}/u)
+    .map((clause) => clause.replace(/\uFE0F/g, "").trim());
+  for (const clause of clauses) {
+    const [dish, second] = dishesIn(clause);
+    // Only a clause that opens with one dish and says something about it stands on its own.
+    if (!dish || second || !clause.startsWith(dish) || clause.length < dish.length + 2) continue;
+    if (clause.length > MEMO_POINT_CHARS || toldDishes.has(dish) || isNegativeClause(clause)) continue;
+    toldDishes.add(dish);
+    points.push(clause);
+  }
+  return [...points, ...unusedCaptionFacts(caption, context, [...used, ...points])].slice(0, MEMO_POINTS);
 }
