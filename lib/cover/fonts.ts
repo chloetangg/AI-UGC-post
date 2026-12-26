@@ -67,7 +67,6 @@ export type LoadedCoverFont = {
   name: string;
   family: string;
   fileName: string;
-  satoriData: Buffer;
   metricsFont: Font;
 };
 
@@ -194,7 +193,6 @@ async function loadCoverFontFromDisk(
     name: definition.name,
     family: definition.family,
     fileName: resolved.fileName,
-    satoriData: fileBuffer,
     metricsFont,
   };
   loadedFontCache.set(definition.id, loadedFont);
@@ -247,34 +245,12 @@ export async function getFontStatus(): Promise<FontStatus[]> {
   return statuses;
 }
 
-export function getFontFamily(id: FontId): string {
-  const definition = FONT_REGISTRY.find((font) => font.id === id);
-  if (!definition) {
-    throw new CoverComposeError(`Unknown font id: ${id}`, 400);
-  }
-  return definition.family;
-}
-
 export function toUsedFont(font: LoadedCoverFont): UsedFont {
   return {
     id: font.id,
     name: font.name,
     file: font.fileName,
   };
-}
-
-export function toSatoriFonts(fonts: Map<FontId, LoadedCoverFont>) {
-  return [...fonts.values()].flatMap((font) => {
-    const entry = {
-      name: font.family,
-      data: font.satoriData,
-      style: "normal" as const,
-    };
-    return [
-      { ...entry, weight: 400 as const },
-      { ...entry, weight: 700 as const },
-    ];
-  });
 }
 
 export function fontLabel(id: FontId) {

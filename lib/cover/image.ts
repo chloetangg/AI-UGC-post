@@ -1,27 +1,7 @@
 import sharp from "sharp";
-import {
-  CANVAS_HEIGHT,
-  CANVAS_WIDTH,
-  CoverComposeError,
-  type CropMode,
-} from "./types";
+import { CoverComposeError, type CropMode } from "./types";
 
 const FETCH_TIMEOUT_MS = 15_000;
-
-const SUPPORTED_INPUT = new Set([
-  "jpeg",
-  "jpg",
-  "png",
-  "webp",
-  "heif",
-  "heic",
-  "avif",
-]);
-
-function looksLikeHeic(buffer: Buffer): boolean {
-  const header = buffer.subarray(0, 32).toString("ascii").toLowerCase();
-  return header.includes("ftypheic") || header.includes("ftypheif") || header.includes("ftypmif1");
-}
 
 function cropPosition(crop: CropMode) {
   if (crop === "attention") return sharp.strategy.attention;
@@ -94,68 +74,6 @@ export async function loadImageBuffer(input: {
     throw new CoverComposeError("image is required", 400);
   }
   return bytes;
-}
-
-export async function prepareBaseImage(
-  input: Buffer,
-  options?: {
-    crop?: CropMode;
-    dimPhoto?: boolean;
-  },
-): Promise<{ buffer: Buffer; dataUrl: string }> {
-  if (looksLikeHeic(input)) {
-    try {
-      await sharp(input).metadata();
-    } catch {
-      throw new CoverComposeError(
-        "HEIC conversion is optional and not available. Convert the photo to JPG or PNG first.",
-        400,
-      );
-    }
-  }
-
-  let metadata: sharp.Metadata;
-  try {
-    metadata = await sharp(input).rotate().metadata();
-  } catch {
-    throw new CoverComposeError(
-      "unsupported image. Use jpg, jpeg, png, or webp",
-      400,
-    );
-  }
-
-  const format = (metadata.format ?? "").toLowerCase();
-  if (format && !SUPPORTED_INPUT.has(format)) {
-    throw new CoverComposeError(
-      "unsupported image. Use jpg, jpeg, png, or webp",
-      400,
-    );
-  }
-
-  const crop = options?.crop ?? "attention";
-
-  try {
-    let pipeline = sharp(input)
-      .rotate()
-      .resize(CANVAS_WIDTH, CANVAS_HEIGHT, {
-        fit: "cover",
-        position: cropPosition(crop),
-        withoutEnlargement: false,
-      });
-
-    if (options?.dimPhoto) {
-      pipeline = pipeline.modulate({ brightness: 0.92 });
-    }
-
-    const buffer = await pipeline.jpeg({ quality: 92, mozjpeg: true }).toBuffer();
-    const dataUrl = `data:image/jpeg;base64,${buffer.toString("base64")}`;
-    return { buffer, dataUrl };
-  } catch {
-    if (crop === "attention") {
-      return prepareBaseImage(input, { ...options, crop: "center-top" });
-    }
-    throw new CoverComposeError("failed to crop image to 1080x1350", 400);
-  }
 }
 
 export async function prepareTileImage(

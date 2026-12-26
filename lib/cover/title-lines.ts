@@ -255,21 +255,6 @@ export type TitleLineOptions = {
   oneLineMax?: number;
 };
 
-const LATE_WRAP_TEMPLATE_IDS = new Set([
-  "top-stroke",
-  "bottom-bar",
-  "bottom-card",
-  "top-banner",
-  "left-spine",
-  "center-lower",
-  "badge-stack",
-  "polaroid",
-]);
-
-export function oneLineMaxForTemplate(templateId?: string) {
-  return templateId && LATE_WRAP_TEMPLATE_IDS.has(templateId) ? 7 : 5;
-}
-
 /**
  * Font-independent cover title split. Never rewrites the title.
  * line1 + line2 === title.

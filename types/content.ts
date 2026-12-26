@@ -233,8 +233,7 @@ export type PhotoItem = {
   uploadFile?: File;
 };
 
-export const DEFAULT_COVER_TEMPLATE_ID = "top-stroke";
-export const DEFAULT_COVER_FONT_ID = "jiangchengheiti";
+export const DEFAULT_COVER_TEMPLATE_ID = "big-title";
 
 export type GeneratedContent = {
   titles: [string, string, string];
@@ -258,12 +257,12 @@ export type GeneratedContent = {
 export type CoverState = {
   coverTitle: string;
   coverSubtitle: string;
+  /** Extra customer facts for the memo cover. */
+  coverPoints: string[];
   selectedPhotoIndex: number;
   selectedPhotoIndexes: number[];
   generatedCoverImageUrl: string | null;
   selectedCoverTemplateId: string;
-  selectedFontId: string;
-  templateFontIds: Record<string, string>;
   coverSourcePhotoId: string | null;
   remainingPhotoIds: string[];
   error: string | null;

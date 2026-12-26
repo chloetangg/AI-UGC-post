@@ -564,6 +564,19 @@ export function captionBackedCoverLines(caption: string, context: CoverTitleCont
   };
 }
 
+/** Ticked lines for the memo cover: one line per fact the customer gave and the caption tells, best first. */
+export function captionBackedCoverPoints(caption: string, context: CoverTitleContext, used: string[]) {
+  const points: string[] = [];
+  const facts = evidenceFactsForCopy(context).filter((fact) => fact.source !== "tag" && textHasFact(caption, fact));
+  for (const fact of facts) {
+    const told = [...used, ...points].join("\n");
+    if (textHasFact(told, fact)) continue;
+    const line = fact.coverSubs.map(tryCoverSub).find((item) => item && !told.includes(item));
+    if (line) points.push(line);
+  }
+  return points.slice(0, 2);
+}
+
 function textHasFact(text: string, fact: ExperienceFact) {
   return fact.markers.some((marker) => marker && text.includes(marker));
 }

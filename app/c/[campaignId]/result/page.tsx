@@ -104,6 +104,7 @@ export default function ResultPage() {
             />
             <TemplatePicker
               selectedId={cover.selectedCoverTemplateId}
+              photoCount={photos.length}
               disabled={coverComposing}
               onSelect={(templateId) => void selectCoverTemplate(templateId)}
             />

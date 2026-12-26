@@ -1,24 +1,11 @@
 import { NextResponse } from "next/server";
 import { composeCover } from "@/lib/cover/compose";
 import { loadImageBuffer } from "@/lib/cover/image";
-import { CoverComposeError, type CropMode, type FontId } from "@/lib/cover/types";
-import { isFontId } from "@/lib/cover/font-match";
+import { CoverComposeError } from "@/lib/cover/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-function isCropMode(value: string | null): value is CropMode {
-  return value === "attention" || value === "center-top" || value === "center";
-}
-
-function readBoolean(value: FormDataEntryValue | string | null, fallback: boolean) {
-  if (value == null || value === "") return fallback;
-  const text = String(value).toLowerCase();
-  if (text === "true" || text === "1") return true;
-  if (text === "false" || text === "0") return false;
-  return fallback;
-}
 
 async function parseBody(request: Request) {
   const contentType = request.headers.get("content-type") ?? "";
@@ -40,13 +27,9 @@ async function parseBody(request: Request) {
     return {
       title: String(form.get("title") ?? ""),
       subtitle: String(form.get("subtitle") ?? ""),
-      badge: String(form.get("badge") ?? ""),
+      points: form.getAll("points").filter((item): item is string => typeof item === "string"),
       templateId: String(form.get("templateId") ?? ""),
       format: String(form.get("format") ?? "png"),
-      overlayEnabled: readBoolean(form.get("overlayEnabled"), true),
-      dimPhoto: readBoolean(form.get("dimPhoto"), false),
-      crop: String(form.get("crop") ?? "attention"),
-      fontId: String(form.get("fontId") ?? ""),
       imageFile,
       imageUrl,
       extraFiles,
@@ -61,23 +44,9 @@ async function parseBody(request: Request) {
   return {
     title: String(json.title ?? ""),
     subtitle: String(json.subtitle ?? ""),
-    badge: String(json.badge ?? ""),
+    points: Array.isArray(json.points) ? json.points.map(String) : [],
     templateId: String(json.templateId ?? ""),
     format: String(json.format ?? "png"),
-    overlayEnabled: readBoolean(
-      typeof json.overlayEnabled === "boolean" || typeof json.overlayEnabled === "string"
-        ? String(json.overlayEnabled)
-        : null,
-      true,
-    ),
-    dimPhoto: readBoolean(
-      typeof json.dimPhoto === "boolean" || typeof json.dimPhoto === "string"
-        ? String(json.dimPhoto)
-        : null,
-      false,
-    ),
-    crop: String(json.crop ?? "attention"),
-    fontId: typeof json.fontId === "string" ? json.fontId : "",
     imageFile: null as File | null,
     imageUrl: typeof json.image === "string" ? json.image : null,
     extraFiles: [] as File[],
@@ -89,14 +58,6 @@ export async function POST(request: Request) {
   try {
     const body = await parseBody(request);
     const format = body.format === "jpeg" || body.format === "jpg" ? "jpeg" : "png";
-    const crop = isCropMode(body.crop) ? body.crop : "attention";
-    let fontId: FontId | undefined;
-    if (body.fontId) {
-      if (!isFontId(body.fontId)) {
-        return NextResponse.json({ error: `Unknown fontId: ${body.fontId}` }, { status: 400 });
-      }
-      fontId = body.fontId;
-    }
 
     if (!body.templateId) {
       return NextResponse.json({ error: "templateId is required" }, { status: 400 });
@@ -133,12 +94,8 @@ export async function POST(request: Request) {
       templateId: body.templateId,
       title: body.title,
       subtitle: body.subtitle.trim() || undefined,
-      badge: body.badge.trim() || undefined,
+      points: body.points.slice(0, 2),
       format,
-      overlayEnabled: body.overlayEnabled,
-      dimPhoto: body.dimPhoto,
-      crop,
-      fontId,
     });
 
     const raw = new URL(request.url).searchParams.get("raw");
@@ -148,7 +105,6 @@ export async function POST(request: Request) {
         headers: {
           "Content-Type": result.contentType,
           "X-Template-Id": result.templateId,
-          "X-Used-Font-Size": String(result.usedFontSize),
           "X-Used-Font": result.usedFont.id,
           "Cache-Control": "no-store",
         },
@@ -159,7 +115,6 @@ export async function POST(request: Request) {
     return NextResponse.json({
       imageUrl,
       templateId: result.templateId,
-      usedFontSize: result.usedFontSize,
       usedFont: result.usedFont,
       width: result.width,
       height: result.height,

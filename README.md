@@ -31,7 +31,7 @@
 2. 1–2 星：进入反馈页「欢迎告知我们有待优化的地方」，意见必填。点「提交评价」后，星级和完整意见写进 MongoDB，写入成功才到感谢页「感谢你的反馈！/ 感谢你的评价，请向店员出示此页面」，只有一个「重新评分」按钮。写入失败时留在反馈页，显示「评分没有保存成功，请检查网络后重试。」，可以再点一次。不进入后面的填写，也不生成帖子
 3. 3–5 星：点「继续评价」时用**一个请求**同时写入评分（`rating_submitted`）和 `form_submit`，写入成功才进入体验页「这次 Baan Ying 用餐体验怎么样？」：喜欢的点、推荐菜、推荐理由、用餐补充说明、你是怎么知道我们的、本餐开销、来自哪里、上传 1–5 张照片。写入失败时留在第一步并显示同一句提示；连续第二次失败就放行进入体验页（只在控制台记一条警告）
 4. Generating：体验页必填项都通过后点「生成我的帖子」，记一次 `generate`。结果页每点一次「重新生成」、生成失败页每点一次「重新生成」（英文 Try again），也各记一次。一次文本请求写出标题 + 正文 + 5 个标签 + 封面 mainTitle / subTitle + 封面照片选择；地点按本轮模式写入或由系统追加，再调用 Cover Composer 自动生成封面
-5. POST：看封面、换封面风格（Style 1–6）、选正文标题、改正文、改标签
+5. POST：看封面、换封面（1–7，照照片数量显示）、选正文标题、改正文、改标签
 6. SHARE：点「去发布」后选择小红书（系统分享发图）或大众点评（复制文案后手动发布）
 
 生成目标口吻：
@@ -225,7 +225,7 @@ git push origin <commit>:refs/heads/live/baan-ying-centralworld
         ↓ 必填都通过后点「生成我的帖子」→ generate（initial）
 Generating（1 次模型请求 → 地点按本轮模式处理 → 1 次 Cover Composer）→ 成功时 generation_complete
         ↓                                   失败页点「重新生成」→ generate（retry）
-POST（看封面 / 换 Style 1–6 / 选正文标题 / 改正文 / 改标签；「重新生成」→ generate（regenerate））
+POST（看封面 / 换封面 1–7 / 选正文标题 / 改正文 / 改标签；「重新生成」→ generate（regenerate））
         ↓
 SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 ```
@@ -269,7 +269,7 @@ SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 | `/c/[campaignId]/preferences` | 重定向到 experience |
 | `/c/[campaignId]/upload` | 重定向到 experience（照片已并入 RATE） |
 | `/c/[campaignId]/generating` | 生成中 |
-| `/c/[campaignId]/result` | POST：封面 / Style 1–6 / 标题 / 正文 / Hashtags |
+| `/c/[campaignId]/result` | POST：封面 1–7 / 标题 / 正文 / Hashtags |
 | `/c/[campaignId]/publish` | SHARE：点「去发布」打开系统分享；可复制文案、保存图片 |
 | `/c/[campaignId]/privacy` | 隐私政策全文 |
 
@@ -444,7 +444,7 @@ YOU 页标题：
 | 中文产品名 | 小红书 |
 | 泰文产品名 | เสี่ยวหงชู |
 | Origins 国名 | EN 用英文国名；中文用 `nameZh`；泰文用 `Intl.DisplayNames(["th"])` |
-| 封面风格名 | EN `Style 1`–`Style 6`；中文 `风格 1`–`风格 6`；泰文 `สไตล์ 1`–`สไตล์ 6` |
+| 封面名 | EN `Cover 1`–`Cover 7`；中文 `封面 1`–`封面 7`；泰文 `ปก 1`–`ปก 7` |
 | `/analytics` | 内部看板，英文，无语言切换 |
 
 **UI 语言和 AI 内容语言完全分开。**
@@ -804,7 +804,7 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 - **Prompt 约束**（`formatCoverTitleStaticRules`，`lib/cover/cover-rules.ts`，两种 provider 都发）：主标题留的悬念必须在正文里兑现；副标题写另一件有依据的事实，没有第二个点时不编；不编菜；搜索词只是可选。模型是否照做，代码不能保证。
 - **本地代码检查**：`alignCoverWithCaption` 只对照最终正文检查菜名和对菜的夸奖。服务、环境、同伴、体验等其他点，不和最终正文对照。另外，封面排版 `layoutCoverOverlay`（`lib/cover/cover-title.ts`）通过 `inventsUnsupportedCoverClaim` 拦下少数固定说法，例如「服务真的很好」「帅老板」「像家里」「两个人」：顾客证据里没有对应的词时，这一行不用。这里的顾客证据包括用餐说明、选的菜、勾选标签、推荐理由和当时的标题、正文。它只覆盖这几类说法，而且对照的是顾客证据，不是最终正文。
 
-### 封面标题换行（Style 1–6 共用）
+### 封面标题换行
 
 优先级：
 
@@ -812,54 +812,43 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 2. **一行放得下就一行**（按设计字号）
 3. 一行会太小 → 两行
 4. 语义拆分：先主语 / 地点 / 对象，再谓语 / 情绪
-5. 再套各风格的对齐
+5. 再套各模版的对齐（封面 1 / 2 的标题本来就是两行）
 
 短而完整的标题不要强行拆成两行，也不丢字。
 
-### 显示名与内部 ID
+### 7 个封面模版
 
-UI 显示 **Style 1 … Style 6**（中文「风格 1–6」，泰文「สไตล์ 1–6」）。POST 页可点选；换风格只重打 `/api/compose-cover`，**不再调用 OpenAI**，也不重新分析照片或重写文案。
+版式照 Canva「SeedAI 小红书封面模板」的第 1、2、5、8、9、11 页，四家分店共用。POST 页可点选；换封面只重打 `/api/compose-cover`，**不再调用 AI**。
 
-| UI | templateId |
-| --- | --- |
-| Style 1 | `top-stroke` |
-| Style 2 | `dual-line` |
-| Style 3 | `top-banner` |
-| Style 4 | `polaroid` |
-| Style 5 | `center-lower` |
-| Style 6 | `photo-only` |
+| 页面显示 | Canva 页 | templateId | 用几张照片 |
+| --- | --- | --- | --- |
+| 封面 1 | 1 | `big-title` | 1 |
+| 封面 2 | 2 | `tilted-stickers` | 1 |
+| 封面 3 | 5 | `stacked-pills` | 2 |
+| 封面 4 | 8 | `memo-note` | 2 |
+| 封面 5 | 9 | `grid-plain` | 4 |
+| 封面 6 | 11 | `grid-outline` | 4 |
+| 最后一个 | 无 | `photo-only`（没有字，只有照片） | 1 |
 
-自动选风格分两步（`autoMatchTemplate`）：先看模型给出的构图适合池 `suitableTemplateIds`；池空则用 Style 6。再在池内避开上一张和近期 9 张，随机挑一个。手动点选不走这套。
+自动选封面（`autoMatchTemplate`，`lib/cover/post-layout.ts`）只看照片数量，随机挑，照片用得最多的模版权重是 3 倍：
 
-Style 6 **仍生成** mainTitle / subTitle，但**不画在图上**。
+- 1 张：封面 1 / 2 / 没有字，机会一样
+- 2–3 张：封面 1–4 / 没有字，优先 3 / 4
+- 4 张或以上：全部 7 个，优先 5 / 6
 
-`top-stroke` / `dual-line`（Style 1 / 2）在 **4 张及以上照片** 时做 2×2 拼贴；标题 / 副标题 / 背景装饰叠在四宫格几何中心。1–3 张以及 Style 3–6 都是单图封面。输出 1080×1350。Vercel 上中文字体从 `public/fonts` 读取（`lib/cover/asset-path.ts` + `outputFileTracingIncludes`）。
+POST 页也只列出照片数量够用的封面。模型返回的 `selectedTemplateId` / `suitableTemplateIds` 不使用。
+
+封面 4（备忘录）的勾选行是副标题，加上最多两条顾客说过、正文也写到的事（`captionBackedCoverPoints`）；不够就少写，不编。时间是曼谷当下时间。
+
+输出 1080×1440（3:4，和 Canva 一样）。`lib/cover/compose.ts` 直接把字画成轮廓；字体从 `public/fonts` 读取（`lib/cover/asset-path.ts` + `outputFileTracingIncludes`），每个模版固定一种字体。
 
 ### 封面后的正文照片顺序
 
 合成封面 JPG **永远不进**正文幻灯。剩余原图规则：
 
-- **四宫格（Style 1 / 2 且 ≥4 张）：** 保留**全部**原图（含宫格里用过的），再重排顺序
-- **非四宫格：** 排除封面那张原图，正文不再出现同一张
+- **多图封面（封面 3–6）：** 保留**全部**原图，再重排顺序
+- **单图封面（封面 1 / 2 / 没有字）：** 排除封面那张原图，正文不再出现同一张
 - SHARE 发给小红书时：合成封面仍是 files 的第一张，后面才是上述原图
-
-### Style 3（`top-banner`）
-
-红色长方形横幅从左到右水平铺满；**标题和国旗保持水平正字**。
-
-泰国国旗加在**整句封面标题前面**，并走同一套一行 / 两行规则：
-
-- 一行放得下（算上国旗宽度）→ 国旗 + 整句
-- 需要两行 → 国旗只留在第一行开头，第二行是后半句
-
-国旗是绘制的旗帜图（`public/cover/thai-flag.png`），不是字体 emoji，避免合成时缺字。
-
-### 其他版式要点
-
-- Style 3 / 4：标题按该模板安全框对齐
-- Style 2：白 blob + 橙胶囊，不要把标题拆成两个白 blob
-- Style 4：标题在拍立得白边里，统一字号
-- Style 6：不叠字
 
 Cover Composer 失败时：「Cover generation failed」+ Retry Cover（只重打 `/api/compose-cover`，不再调用 OpenAI）。
 
@@ -1209,8 +1198,8 @@ one bangkok 再加这 5 个：
 
 **POST**
 
-- 顶部先显示已生成的 4:5 封面；其余照片可左右翻看
-- 可换封面风格：**Style 1–6**（换风格只重合成封面，不重跑 OpenAI、不重写文案）
+- 顶部先显示已生成的 3:4 封面；其余照片可左右翻看
+- 可换封面：**封面 1–7**，只列照片数量够用的（只重合成封面，不重跑 AI、不重写文案）
 - 3 个正文标题里选 1 个
 - 可改正文、可改池子标签（品牌标签不能删）
 - 可重新生成（会再走 1 次 OpenAI + 1 次 Cover Composer）
@@ -1280,13 +1269,13 @@ one bangkok 再加这 5 个：
 | `lib/compress-photo.ts` | 生成前压缩照片 |
 | `lib/compliance/negative-feedback.ts` | 负面用语 → 中性表述 |
 | `lib/cover/asset-path.ts` | 服务端读取 `public/fonts`、`public/cover` |
-| `lib/cover/collage.ts` | Style 1 / 2 四图 2×2 与中心点 |
+| `lib/cover/collage.ts` | 多图封面用哪几张照片 |
 | `components/providers/language-provider.tsx` | UI 语言（`en` / `zh` / `th`） |
 | `components/providers/campaign-flow-provider.tsx` | 流程状态、照片、封面、调用生成 |
 | `lib/compose-cover-client.ts` | 浏览器把 File 转 data URL，调用 `/api/compose-cover` |
 | `lib/cover/` | Cover Composer：模板、字体、合成 |
-| `lib/cover/templates.ts` | 封面模板定义；消费者可选 Style 1–6 |
-| `lib/cover/post-layout.ts` | Style 1–6 选项、构图匹配、正文原图顺序 |
+| `lib/cover/compose.ts` | 7 个封面模版的版式和合成 |
+| `lib/cover/post-layout.ts` | 封面选项、按照片数量选封面、正文原图顺序 |
 | `lib/cover/overlay-layout.ts` | 封面标题一行 / 两行规则 |
 | `lib/cover/cover-title.ts` | 封面 mainTitle / subTitle 清洗、字数、关键词对、不合格整条替换 |
 | `lib/cover/subtitle-units.ts` | 把无标点评价拆成独立评价，副标题只留一条；不截断、不改顾客原文 |
@@ -1294,10 +1283,10 @@ one bangkok 再加这 5 个：
 | `lib/cover/cover-rules.ts` | 封面长度和池子词。主标题先写顾客的理由，池子词不是默认题目；副标题换一件事实 |
 | `lib/cover/cover-hooks.ts` | 封面 Hook 风格库 + 按策略建议家族 |
 | `lib/cover/dish-names.ts` | 10 道菜全称 / 封面短称 / 别名 |
-| `public/cover/thai-flag.png` | Style 3 标题前的泰国国旗 |
+| `public/cover/thai-flag.png` | 旧封面用的泰国国旗，现在没有用到 |
 | `app/api/compose-cover/route.ts` | 封面合成 API（非 OpenAI） |
 | `components/result/CoverEditor.tsx` | Result 最终封面图；失败时可 Retry Cover |
-| `components/result/TemplatePicker.tsx` | POST 页 Style 1–6 选择 |
+| `components/result/TemplatePicker.tsx` | POST 页封面选择 |
 | `components/Footer.tsx` | 页脚 Seedi logo |
 | `lib/mock/campaign.ts` | Baan Ying Campaign，挂上 `brandContext` |
 | `lib/content-strategy/` | 可复用 Content Strategy Layer：类型、证据打分、prompt 格式化 |
