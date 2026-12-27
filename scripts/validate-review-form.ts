@@ -1,5 +1,5 @@
 /**
- * Every question of the experience page must be answered. All stores share this page.
+ * Every question of the experience page except the staff one must be answered. All stores share this page.
  * Run: npx tsx scripts/validate-review-form.ts
  */
 import assert from "node:assert/strict";
@@ -35,12 +35,12 @@ assert.deepEqual(missing({ discoverySource: "" }), ["source"]);
 assert.deepEqual(missing({ discoverySource: "Others" }), ["source"], "Others needs its text");
 assert.deepEqual(missing({ mealExpenseRange: "", totalMealExpense: null }), ["expense"]);
 assert.deepEqual(missing({ mealExpenseRange: "฿2,000+", totalMealExpense: null }), ["expense"]);
-assert.deepEqual(missing({ servedBy: "  " }), ["staff"], "spaces are not an answer");
+assert.deepEqual(missing({ servedBy: "" }), [], "the staff question is optional");
 
 const page = readFileSync(new URL("../app/c/[campaignId]/experience/experience-page-client.tsx", import.meta.url), "utf8");
 assert.deepEqual(
   [...page.matchAll(/data-question="([a-zA-Z]+)"/g)].map((match) => match[1]),
-  [...REVIEW_QUESTIONS, "photos"],
+  [...REVIEW_QUESTIONS, "staff", "photos"],
   "the page shows the questions in the same order: the staff question last, then the photos",
 );
 console.log("review form ok");

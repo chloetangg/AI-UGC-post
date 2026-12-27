@@ -386,10 +386,10 @@ YOU 页标题：
 | 4 | Tell us more about your dining experience | 必填 | 多行文本框；用于生成，也写入 `submissions` / `generations` |
 | 5 | How do you know about us? | 必填，单选 | Google Maps / Rednote（小红书）/ Dianping（大众点评）/ Friend recommendation / Walk in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
 | 6 | Where are you from? | 必填 | 国家 |
-| 7 | Which staff member served you? | 必填 | 单行文本框，最多 100 字。写入 `submissions.servedBy`，**不传给 AI**，不会出现在帖子里 |
+| 7 | Which staff member served you? | 选填 | 单行文本框，最多 100 字，不填也能继续。写入 `submissions.servedBy`，**不传给 AI**，不会出现在帖子里 |
 | 8 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
 
-**四家店的题目全部必答**（`lib/review-form.ts` 的 `unansweredQuestions`）。选了 Others / 其他，就必须填旁边的输入框。没填完就点「生成我的帖子」时，漏答的题显示红字，页面跳到第一道漏答的题。
+**四家店的题目除了第 7 题（店员）都必答**（`lib/review-form.ts` 的 `unansweredQuestions`）。选了 Others / 其他，就必须填旁边的输入框。没填完就点「生成我的帖子」时，漏答的题显示红字，页面跳到第一道漏答的题。
 
 **推荐理由不再问顾客。**「Why do you recommend it?」已从问卷删除，但每道菜的 3 个理由（`lib/recommendation-reasons.ts` 的 `DISH_RECOMMENDATION_REASONS`）仍是生成素材：点「Generate My Post」时，每道选中的菜（Others 除外）随机抽 1 个理由，当作顾客选的推荐理由传给生成（`pickRecommendationReasons`）。服务器端对推荐理由的处理不变。
 

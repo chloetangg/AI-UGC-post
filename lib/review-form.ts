@@ -3,8 +3,8 @@ import { isKnownOriginCity } from "@/lib/world-cities";
 import type { CustomerInfo } from "@/types/customer";
 import { ENJOY_MOST_OTHER, isDiningExperienceNoteComplete, type ProductFeedback } from "@/types/content";
 
-/** The questions of the experience page, in the order the page shows them. Every one must be answered. */
-export const REVIEW_QUESTIONS = ["enjoyMost", "dishes", "note", "source", "expense", "origin", "staff"] as const;
+/** The questions that must be answered, in page order. The staff question is also on the page, but optional. */
+export const REVIEW_QUESTIONS = ["enjoyMost", "dishes", "note", "source", "expense", "origin"] as const;
 export type ReviewQuestion = (typeof REVIEW_QUESTIONS)[number];
 
 /** At least one choice, and the text box filled in when Others is one of them. */
@@ -25,7 +25,6 @@ export function unansweredQuestions(customer: CustomerInfo, feedback: ProductFee
     ),
     expense: isMealExpenseRangeComplete(feedback.mealExpenseRange, feedback.totalMealExpense),
     origin: isKnownOriginCity(customer.location),
-    staff: Boolean(feedback.servedBy?.trim()),
   };
   return REVIEW_QUESTIONS.filter((question) => !answered[question]);
 }

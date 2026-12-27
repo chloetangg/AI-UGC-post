@@ -356,17 +356,18 @@ export function ExperiencePageClient() {
         </section>
 
         <section data-question="staff" className="scroll-mt-4 space-y-3">
-          <h2 className="text-base font-semibold">{t.experience.qStaffTitle}</h2>
+          <h2 className="text-base font-semibold">
+            {t.experience.qStaffTitle}{" "}
+            <span className="font-normal text-muted-foreground">{t.common.optional}</span>
+          </h2>
           <Input
             value={feedback.servedBy}
             aria-label={t.experience.qStaffTitle}
-            aria-invalid={showError("staff")}
             autoComplete="off"
             maxLength={SERVED_BY_MAX_LENGTH}
             placeholder={t.experience.qStaffPlaceholder}
             onChange={(event) => patchFeedback({ servedBy: event.target.value })}
           />
-          {showError("staff") ? <p className="text-sm text-destructive">{t.experience.qStaffError}</p> : null}
         </section>
 
         <section data-question="photos" className="scroll-mt-4 space-y-3">
