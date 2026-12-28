@@ -20,7 +20,7 @@ import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { repairAwkwardPhrases } from "@/lib/natural-phrases";
 import { focusCover, focusLines, focusTitles } from "@/lib/headline-focus";
 import { fitCoverLength } from "@/lib/cover/cover-length";
-import { dropInventedService } from "@/lib/service-details";
+import { dropInventedChance, dropInventedDetails } from "@/lib/invented-details";
 import { closeEmojiEndings, ensureCaptionEmojis, fixFruitEmojisInTitles, spaceAfterEmoji, tidyEmojiPunctuation } from "@/lib/caption-emoji";
 import {
   buildSystemPrompt,
@@ -682,7 +682,10 @@ export async function POST(request: Request) {
       { titles: headlineTitles, caption: locatedCaption },
     );
     const toldCaption = ensureDiscoveryMention(
-      dropInventedService(repairSentenceStubs(locatedCaption), payload.diningExperienceNote),
+      dropInventedDetails(
+        repairAwkwardPhrases(dropInventedChance(repairSentenceStubs(locatedCaption), payload.diningExperienceNote)),
+        payload.diningExperienceNote,
+      ),
       discoveryMention,
     );
     const placeStory = (minSentences: number) => {
@@ -729,8 +732,10 @@ export async function POST(request: Request) {
       branchId: payload.branchId,
     }).map((tag) => applyBrandSpelling(tag, brandSpelling)) as typeof compliant.hashtags;
     const dinerPoints = { note: payload.diningExperienceNote, recommendTo, enjoyMost: payload.enjoyMost };
+    const withoutChance = (line: string) => dropInventedChance(line, payload.diningExperienceNote);
+    const chosenTitles = headlineTitles.map(withoutChance) as typeof headlineTitles;
     const polishedTitles = fixFruitEmojisInTitles(
-      ensureTitleFormats(focusTitles(headlineTitles, dinerPoints, located.caption), previousTitles, {
+      ensureTitleFormats(focusTitles(chosenTitles, dinerPoints, located.caption), previousTitles, {
         ...titleOptions,
         caption: located.caption,
       }),
@@ -755,7 +760,7 @@ export async function POST(request: Request) {
       context: coverContext,
     });
     const fittedCover = focusCover(
-      fitCoverLength({ title: alignedCover.coverTitle, subtitle: alignedCover.coverSubtitle }),
+      fitCoverLength({ title: withoutChance(alignedCover.coverTitle), subtitle: withoutChance(alignedCover.coverSubtitle) }),
       distinctHeadlines.titles,
       dinerPoints,
       located.caption,

@@ -55,7 +55,7 @@ export function formatDiscoveryMention(phrase: string) {
   const mention = mentionFor(phrase);
   if (!mention) return "";
   return `HOW THEY FOUND THE PLACE — the diner told us, so it is a fact for this round.
-Work the exact words「${mention.phrase}」into captionParagraphs once, inside one short natural clause, e.g. ${mention.example}. Keep those words unchanged and word the rest your own way. It can open the post or sit in the middle; it is a passing remark, not the subject.
+Work the exact words「${mention.phrase}」into captionParagraphs once, inside one short natural clause, e.g. ${mention.example}. Keep those words unchanged and word the rest your own way. It can open the post or sit in the middle; it is a passing remark, not the subject. How they came and a dish are two sentences: never 看到小红薯推荐来的餐厅，芒果糯米饭很好吃.
 Use it only in captionParagraphs. Never put it in titles, mainTitle, subTitle, or hashtags. Do not add a score, a review count, or the name Google or 大众点评.`;
 }
 

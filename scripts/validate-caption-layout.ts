@@ -1,6 +1,6 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
 import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairOpening, repairSentenceStubs } from "../lib/caption-layout";
-import { dropInventedService } from "../lib/service-details";
+import { dropInventedChance, dropInventedDetails } from "../lib/invented-details";
 import { ensureMinimumStory, layoutFinalStory, storySentenceCount } from "../lib/caption-length";
 import { arrangeDiningStory, rejoinCutSentences, stripUnsupportedAdditions } from "../lib/caption-story";
 import { ensureCaptionEmojis } from "../lib/caption-emoji";
@@ -210,7 +210,14 @@ const goesOn = "🍤就是奔着这道炒空心菜来的，放了虾酱吃起来
 for (const id of CAPTION_LAYOUTS) assert(applyCaptionLayout(goesOn, id).includes("味道很特别。咸香里"), `${id} cut the dish in two: ${applyCaptionLayout(goesOn, id)}`);
 // Acts of service need the diner's own words.
 const served = "河虾很新鲜。店员态度挺热情的，添水什么的都很及时，整个吃饭过程很自在。";
-assert(dropInventedService(served) === "河虾很新鲜。店员态度挺热情的，整个吃饭过程很自在。", dropInventedService(served));
-assert(dropInventedService(served, "店员一直帮忙加水") === served, "took out what the diner wrote");
-assert(dropInventedService("河虾很新鲜。店员会主动添水，很贴心。") === "河虾很新鲜。店员很贴心。", "lost the subject");
+assert(dropInventedDetails(served) === "河虾很新鲜。店员态度挺热情的，整个吃饭过程很自在。", dropInventedDetails(served));
+assert(dropInventedDetails(served, "店员一直帮忙加水") === served, "took out what the diner wrote");
+assert(dropInventedDetails("河虾很新鲜。店员会主动添水，很贴心。") === "河虾很新鲜。店员很贴心。", "lost the subject");
+assert(
+  dropInventedDetails("一口下去就很开胃。连喝了两碗也不觉得腻。店员很热情。之后要是再来附近逛，应该还会想点这碗。") === "一口下去就很开胃。店员很热情。",
+  dropInventedDetails("一口下去就很开胃。连喝了两碗也不觉得腻。店员很热情。之后要是再来附近逛，应该还会想点这碗。"),
+);
+assert(dropInventedDetails("这顿是在baan ying吃的，本来没想着特意记店名。很开胃。") === "这顿是在baan ying吃的。很开胃。", "store name remark stayed");
+assert(dropInventedDetails("咖喱蟹肉很下饭，一个人就吃了两碗。", "咖喱蟹肉吃了两碗饭") === "咖喱蟹肉很下饭，一个人就吃了两碗。", "took out the diner's two bowls");
+assert(dropInventedChance("曼谷随便找的泰式炒空心菜意外好吃") === "曼谷泰式炒空心菜意外好吃" && dropInventedChance("随便点的炒空心菜", "随便点的") === "随便点的炒空心菜", "随便");
 console.log("validate-caption-layout: ok");

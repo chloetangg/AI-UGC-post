@@ -142,6 +142,10 @@ for (const [raw, fixed] of [
   ["青咖喱牛肉配饭很下饭", "青咖喱牛肉很下饭"],
   ["椰香味很足，配饭吃特别下饭。", "椰香味很足，特别下饭。"],
   ["配着酸辣的料汁很下饭", "配着酸辣的料汁很下饭"],
+  ["是这次吃得最顺手的一道", "是这次吃得最舒服的一道"],
+  ["其实是在terminal 21的baan ying吃的。", "这顿是在terminal 21的baan ying吃的。"],
+  ["看到小红薯推荐来的Siam Center的Baan Ying，芒果糯米饭粘度也刚好。", "看到小红薯推荐，来了Siam Center的Baan Ying。芒果糯米饭粘度也刚好。"],
+  ["看到小红薯推荐来的。", "看到小红薯推荐来的。"],
 ]) assert.equal(repairAwkwardPhrases(raw), fixed);
 assert.deepEqual(splitTitleIntoLines("逛街顺路吃的泰餐", { oneLineMax: 3 }), { line1: "逛街顺路", line2: "吃的泰餐" });
 assert.equal(
