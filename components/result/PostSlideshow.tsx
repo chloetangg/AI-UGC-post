@@ -65,7 +65,7 @@ export function PostSlideshow({
               <img
                 src={slide.src}
                 alt=""
-                className="aspect-[4/5] w-full object-cover"
+                className="aspect-[3/4] w-full object-cover"
               />
               {slides.length > 1 ? (
                 <span className="sr-only">

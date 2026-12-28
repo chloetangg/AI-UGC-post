@@ -17,8 +17,12 @@ export default function GeneratingPage() {
   /** One Retry per failure, even when the button is tapped twice before it hides. */
   const retryArmed = useRef(false);
 
+  // A plain yes/no: canAccess itself changes whenever answers or results are saved, and depending on it
+  // started a second generation right after the first one finished.
+  const allowed = hydrated && canAccess("generating");
+
   useEffect(() => {
-    if (!hydrated || !canAccess("generating")) return;
+    if (!allowed) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -38,7 +42,7 @@ export default function GeneratingPage() {
     return () => {
       cancelled = true;
     };
-  }, [attempt, campaignId, canAccess, generatePost, hydrated, router]);
+  }, [allowed, attempt, campaignId, generatePost, router]);
 
   return (
     <>

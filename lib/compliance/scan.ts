@@ -4,7 +4,7 @@ import {
   REQUIRED_SAFE_HASHTAGS,
   type ComplianceCategory,
 } from "./lexicon";
-import { findHarshNegativeHits, NEGATIVE_FEEDBACK_CATEGORY } from "./negative-feedback";
+import { findHarshNegativeHits, NEGATIVE_FEEDBACK_CATEGORY, stripNegatedComplaints } from "./negative-feedback";
 
 export type ComplianceField =
   | "title"
@@ -50,7 +50,7 @@ function maskAllowlist(text: string, allow: string[]) {
 export function scanCompliance(text: string, options: ScanOptions = {}): ComplianceHit[] {
   const field = options.field ?? "generic";
   const allow = [...defaultAllowlist(field), ...(options.allowExact ?? [])];
-  const masked = maskAllowlist(text, allow);
+  const masked = maskAllowlist(stripNegatedComplaints(text), allow);
   const hits: ComplianceHit[] = [];
   const seen = new Set<string>();
 

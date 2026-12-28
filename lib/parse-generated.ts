@@ -113,8 +113,6 @@ export function parseGeneratedContent(
   });
   const selectedPhotoIndex = parsePhotoIndex(parsed.selectedPhotoIndex, photoCount);
   const selectedTemplateId = autoMatchTemplate({
-    selected: String(parsed.selectedTemplateId ?? ""),
-    suitable: asStringArray(parsed.suitableTemplateIds),
     previousTemplateId,
     photoCount,
   });

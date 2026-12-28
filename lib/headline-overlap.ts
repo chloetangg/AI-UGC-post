@@ -1,3 +1,5 @@
+import { COVER_MAIN_LIMIT, COVER_SUB_LIMIT } from "@/lib/cover/cover-length";
+import { countCoverUnits } from "@/lib/cover/cover-rules";
 import { headlineEvidenceLines } from "@/lib/evidence-priority";
 
 const DISH_NAMES = [
@@ -139,7 +141,7 @@ function alternateRank(text: string, prefer: AlternatePrefer) {
   return theme ? 0 : dishEval ? 1 : 2;
 }
 
-function keepDecoration(previous: string, next: string) {
+export function keepDecoration(previous: string, next: string) {
   const flag = previous.trimStart().startsWith("🇹🇭") ? "🇹🇭" : "";
   const body = next.replace(/\p{Extended_Pictographic}/gu, "").replace(/^🇹🇭/u, "").trim();
   const emoji = previous.replace(/^🇹🇭/u, "").match(/\p{Extended_Pictographic}/u)?.[0] ?? "";
@@ -147,10 +149,21 @@ function keepDecoration(previous: string, next: string) {
   return previous.trim().endsWith(emoji) ? `${flag}${body}${emoji}` : `${flag}${emoji}${body}`;
 }
 
+/** A room line too long for the cover, such as 店里是满满的家庭温馨感, said short with the customer's own word. */
+function shortRoomLine(line: string, limit: number) {
+  if (countCoverUnits(line) <= limit) return line;
+  const feeling = /店里|环境|氛围|餐厅/.test(line) ? line.match(/温馨|舒服|放松|安静/)?.[0] : undefined;
+  return feeling ? `店里氛围很${feeling}` : line;
+}
+
 function pickAlternate(current: string, blocked: string[], lines: string[], prefer: AlternatePrefer) {
   const used = blocked.filter(Boolean);
+  // Only the cover main line asks for a theme, and it has the shorter limit.
+  const limit = prefer === "theme" ? COVER_MAIN_LIMIT : COVER_SUB_LIMIT;
   return (
     lines
+      .map((line) => shortRoomLine(line, limit))
+      .filter((line) => countCoverUnits(line) <= limit)
       .filter((line) => usableLine(line) && plainLine(line) !== plainLine(current))
       .filter((line) => !used.some((item) => headlinesSharePoint(line, item) || plainLine(line) === plainLine(item)))
       .sort((left, right) => alternateRank(left, prefer) - alternateRank(right, prefer))[0] ?? ""

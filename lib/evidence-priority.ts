@@ -1,3 +1,5 @@
+import { stripNegatedComplaints } from "@/lib/compliance/negative-feedback";
+
 /**
  * Evidence order for copy repair: the customer's own note, then the dishes and reasons they selected,
  * then questionnaire tags. A tag never speaks over the note, and a selected dish is not a taste review.
@@ -20,7 +22,16 @@ const ASPECT_WORDS: Record<NoteAspect, RegExp> = {
 const GENERAL_NEGATIVE = /一般|失望|踩雷|不满意|不推荐|不会再来|不值/;
 
 export function isNegativeClause(text: string) {
-  return NEGATIVE_CUE.test(text);
+  return NEGATIVE_CUE.test(stripNegatedComplaints(text));
+}
+
+/** The polite forms a complaint is rewritten into. They are fine in the caption. */
+const SOFTENED_COMPLAINT =
+  /看个人|因人而异|偏好不同|个人(?:喜好|口味|预期|特色)|价格(?:相对|比较|有点)?(?:偏|较)高|风味(?:比较|挺|很)?经典|预算和需求|不同口味|不同类型餐厅|(?:多一些|需要)耐心|高峰期|互动活动|互动体验|抽奖|礼品/;
+
+/** A complaint, raw or softened. It is told in the caption, never in a title or on the cover. */
+export function isComplaintLine(line: string) {
+  return SOFTENED_COMPLAINT.test(line) || isNegativeClause(line.replace(/不(?:会)?闷|普通话/g, ""));
 }
 
 function noteClauses(note: string) {
@@ -32,7 +43,7 @@ function noteClauses(note: string) {
 
 function splitEvidence(text: string) {
   return text
-    .split(/[。！？!?\n，,]/)
+    .split(/[。！？!?\n，,]|(?<=\p{Script=Han})\s+(?=\p{Script=Han})/u)
     .map((item) => item.trim())
     .filter(Boolean);
 }

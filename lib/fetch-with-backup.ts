@@ -3,7 +3,11 @@ type Timing = {
   backupAfterMs: number;
   /** No reply at all after this long: stop waiting, so the page can offer a retry. */
   giveUpAfterMs: number;
+  /** The connection dropped outright: pause this long, then send again. One entry per extra try. */
+  resendPausesMs?: number[];
 };
+
+const RESEND_PAUSES_MS = [700, 2_500];
 
 export const CONNECTION_LOST = "The connection was interrupted. Please try again.";
 
@@ -24,21 +28,28 @@ export async function fetchWithBackup(url: string, init: RequestInit, timing: Ti
   return new Promise<Response>((resolve, reject) => {
     let waiting = 0;
     let settled = false;
+    let resend: ReturnType<typeof setTimeout> | undefined;
+    const pauses = [...(timing.resendPausesMs ?? RESEND_PAUSES_MS)];
     const finish = (done: () => void) => {
       if (settled) return;
       settled = true;
       clearTimeout(backup);
       clearTimeout(limit);
+      clearTimeout(resend);
       done();
       controllers.forEach((controller) => controller.abort());
     };
     const attempt = () => {
+      clearTimeout(resend);
       waiting += 1;
       send().then(
         (response) => finish(() => resolve(response)),
         (error) => {
           waiting -= 1;
-          if (waiting === 0) finish(() => reject(error));
+          if (settled || waiting > 0) return;
+          const pause = pauses.shift();
+          if (pause === undefined) finish(() => reject(error));
+          else resend = setTimeout(attempt, pause);
         },
       );
     };

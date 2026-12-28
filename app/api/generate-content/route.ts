@@ -14,8 +14,11 @@ import { generateHashtags } from "@/lib/generate-hashtags/generate";
 import { getBranchBySurvey } from "@/lib/branches/registry";
 import { DeploymentMismatchError } from "@/lib/deployment/config";
 import { assertDeploymentOutput } from "@/lib/deployment/isolation";
+import { ensurePlanInTitles, ensureTitlePlaceKeywords, pickPlaceWordPlan } from "@/lib/place-keyword";
+import { applyLocationStyle, pickLocationStyle } from "@/lib/location-style";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { normalizeHashtags } from "@/lib/hashtags";
+import { repairAwkwardPhrases } from "@/lib/natural-phrases";
 import { ensureCaptionEmojis, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
 import {
   finalizeOfficialLocationTime,
@@ -128,15 +131,23 @@ export async function POST(request: Request) {
       hashtags = normalizeHashtags(compliant.hashtags, [], {
         branchId: branchConfig?.id,
       });
-      const titles = fixFruitEmojisInTitles(compliant.titles).map((title) =>
-        applyBrandSpelling(scrubForeignBranchFacts(title, diningBranch), brandSpelling),
+      const titles = ensurePlanInTitles(
+        ensureTitlePlaceKeywords(
+          fixFruitEmojisInTitles(compliant.titles).map(repairAwkwardPhrases).map((title) =>
+            applyBrandSpelling(scrubForeignBranchFacts(title, diningBranch), brandSpelling),
+          ),
+          diningBranch,
+        ),
+        brandSpelling.mall,
+        pickPlaceWordPlan(diningBranch),
+        diningBranch,
       );
       const body = applyBrandSpelling(located.caption, brandSpelling);
       const spelledHashtags = hashtags.map((tag) => applyBrandSpelling(tag, brandSpelling));
       assertDeploymentOutput([titles.join("\n"), body, spelledHashtags.join(" ")].join("\n"));
       return Response.json({
         titles,
-        body,
+        body: applyLocationStyle(body, diningBranch, pickLocationStyle()),
         hashtags: spelledHashtags,
         locationFormat: located.format,
         locationPlacement: located.placement,

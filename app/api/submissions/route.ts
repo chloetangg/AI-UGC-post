@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { upsertSubmission, type SavedCustomerInfo } from "@/lib/submissions";
-import { DISCOVERY_SOURCES } from "@/types/content";
+import { DISCOVERY_SOURCES, SERVED_BY_MAX_LENGTH } from "@/types/content";
 
 function asString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -63,6 +63,7 @@ export async function POST(request: Request) {
       visitFrequency: parseOptionalString(body.visitFrequency),
       mealExpenseThb: parseMealExpense(body.mealExpenseThb),
       ...parseDiscoverySource(body.discoverySource, body.discoverySourceOther),
+      servedBy: parseOptionalString(body.servedBy)?.slice(0, SERVED_BY_MAX_LENGTH),
       origin: parseOptionalString(body.origin) || customer?.location,
       diningExperienceNote: parseOptionalString(body.diningExperienceNote),
     });

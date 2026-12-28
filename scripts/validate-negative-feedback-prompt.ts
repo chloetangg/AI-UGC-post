@@ -14,21 +14,21 @@ const STORES = {
   "baan-ying-centralworld": {
     branch: "Baan Ying (centralwOrld, 3rd Floor)",
     golden: {
-      "openai-system": "6f614bd8520e5befe41f44cbacb10eb5b3e4f946e19050b60176a9ba93738506",
-      "openai-user-positive": "f940c15f4d531a5911fdfd4a9cde7e4c9bbe9cfd043d21eea9d8e1924f5ad95a",
-      "openai-user-negative": "34f21bf43763b1c048257b546927cd37791c26475a6b75d432a0014faf32c45d",
-      "legacy-system": "a2db48b6965581a29d45262c340b51fd976b7b96580d98d9ce3d70a0a86f0b65",
-      "legacy-user": "810145f54839ceec4f06ff5a037b2f80bcb8a45c12a24ed3043c8ac0817ac864",
+      "openai-system": "21cce6b92f0bca2dbf2a8f6e16b6d4049c8e7f1168d34cde620574873d0b6b72",
+      "openai-user-positive": "ecf2888c07bb9959ad46726e5502d9b428ea4fb732a10883702a9c03eaf3756e",
+      "openai-user-negative": "40ac9fa424719e9b0927ea474a6614ff793dc4858deab13f8675e7a6aea40730",
+      "legacy-system": "37aaaaae26f1ba04047c71f15b054ccd567efda2612d66c2a03ea9838b5726a7",
+      "legacy-user": "141cff7e9f712756badc50d85a9ab61cc6a64019c4d07a5451e9d816cd8ea3e3",
     },
   },
   "baan-ying-siam-center": {
     branch: "Baan Ying (Siam Center, 2nd Floor)",
     golden: {
-      "openai-system": "5e3084aff057f965339a274c5e8cafc8b0c420a428c0c354be62e6da63f75eab",
-      "openai-user-positive": "648e7c2acb32bc16a5be4b4be9ffe7abcaf831bcaa4811516b2b6fee9083fed9",
-      "openai-user-negative": "08ce61c3ee61cce5a6c9d603e84f21e06ad306bf895d4635d109ecd61d923533",
-      "legacy-system": "2ddb65233ae285b1be440484b01300021200fc5861ffb4d3daab56887084a66f",
-      "legacy-user": "8b7cbd6c638a5a34d33282d9243a74bf7049d7cb24162a71760bfdea807108d9",
+      "openai-system": "ecabb47ddc0412d49a1fdcba7da109cdd1a63d7a7630f3dbe3229764fe70ef5c",
+      "openai-user-positive": "43ea7f3fb3ec197634d80a25ea49343c9997f50acff3ebf4e5a3c40bff72622b",
+      "openai-user-negative": "7ba4222229c45f644c18c5a53fe959abe2d0dcf71fc66d8664611cd3bd473e85",
+      "legacy-system": "04331eb1ab91039914d58f197bc744ed1317c1d101b4fe4dbd0d47b6c5451553",
+      "legacy-user": "b5bab06ce5f08887b88f6f3a6089498dfddca937b83555e92988641615705645",
     },
   },
 } as const;

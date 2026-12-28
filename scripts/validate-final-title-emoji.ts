@@ -7,6 +7,9 @@
  *   FINAL_COPY_TRACE=1 npx tsx scripts/...                   also print every post-processing stage
  *   FINAL_COPY_DUMP=/tmp/out.json npx tsx scripts/...        write the final outputs for a before/after diff
  */
+import { mallText } from "../lib/branches/mall-text";
+import { storySentenceCount } from "../lib/caption-length";
+import { ensurePlanInTitles, ensureTitlePlaceKeywords, hasPlaceKeyword, type PlaceWord } from "../lib/place-keyword";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
@@ -31,7 +34,7 @@ const PLACES: Record<string, Place> = {
     mall: "centralwOrld",
     mallZh: "尚泰世界购物中心",
     floor: "3楼",
-    foreign: /siam\s*center|暹罗中心|10:30–21:00|(?<![0-9０-９])2楼/i,
+    foreign: /siam\s*center|暹罗中心|10:30–21:00|(?<![0-9０-９])2(?:楼|F)/i,
   },
   "baan-ying-siam-center": {
     deployment: "baan-ying-siam-center",
@@ -39,7 +42,7 @@ const PLACES: Record<string, Place> = {
     mall: "Siam Center",
     mallZh: "暹罗中心",
     floor: "2楼",
-    foreign: /central\s*world|尚泰世界|10:00–22:00|(?<![0-9０-９])3楼/i,
+    foreign: /central\s*world|尚泰世界|10:00–22:00|(?<![0-9０-９])3(?:楼|F)/i,
   },
   // No Chinese mall name: the English name is written where the others use their Chinese name.
   "baan-ying-terminal-21": {
@@ -48,7 +51,7 @@ const PLACES: Record<string, Place> = {
     mall: "terminal 21",
     mallZh: "terminal 21",
     floor: "5楼",
-    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23]楼/i,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|one\s*bangkok|10:30–21:00|10:30–21:30|(?<![0-9０-９])[23](?:楼|F)/i,
   },
   "baan-ying-one-bangkok": {
     deployment: "baan-ying-one-bangkok",
@@ -56,7 +59,7 @@ const PLACES: Record<string, Place> = {
     mall: "one bangkok",
     mallZh: "one bangkok",
     floor: "3楼",
-    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25]楼/i,
+    foreign: /central\s*world|尚泰世界|siam\s*center|暹罗中心|terminal\s*21|10:00–22:00|(?<![0-9０-９])[25](?:楼|F)/i,
   },
 };
 
@@ -97,7 +100,7 @@ export const CASES: Case[] = [
       titles: ["老婆念叨了好久的那家泰餐", "咖喱蟹肉配饭真的停不下来", "一家人吃得都挺满意"],
       captionParagraphs: [
         "老婆上次来就说很好吃，这次干脆带着一家人一起来了。",
-        "咖喱蟹肉很下饭，我一个人就拌了两碗饭😋 芒果糯米饭也不错，甜度刚好。",
+        "咖喱蟹肉很下饭，拌着饭吃刚刚好😋 芒果糯米饭也不错，甜度刚好。",
         "一家人都吃得很满意，下次还会再来。",
       ],
       hashtags: [],
@@ -468,6 +471,8 @@ async function runChild() {
       text?: { format?: { name?: string } };
       response_format?: { json_schema?: { name?: string } };
     };
+    // The OpenAI client draws a random number for its own log id, so both providers restart the draws from here.
+    Math.random = mulberry32(SEED + 1);
     if (target.includes("bytepluses.com/api/v3/responses")) {
       // The main request sends no response schema.
       const label = body.text?.format?.name ?? "xiaohongshu_ugc_post";
@@ -715,6 +720,9 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
 
   add("3 non-empty titles", titles.length === 3 && titles.every((title) => hanKey(title).length >= 4), titles);
   const keys = titles.map(hanKey);
+  add("one title names the mall", titles.some((title) => title.toLowerCase().includes(mallText(p.branch).name.toLowerCase())), titles);
+  add("every title has 泰餐, 曼谷, or the mall", titles.every((title) => hasPlaceKeyword(title, p.branch)), titles);
+  add("the cover has 泰餐, 曼谷, or the mall", cover.some((line) => hasPlaceKeyword(line, p.branch)), cover);
   add("titles differ beyond emoji/punctuation", new Set(keys).size === keys.length, titles);
   add(
     "no two titles share one angle",
@@ -791,14 +799,31 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
   add("no emoji wedged between Han characters", !/\p{Script=Han}\p{Extended_Pictographic}\uFE0F?\p{Script=Han}/u.test(story), story);
   add("no emoji followed by 。or ，", !/\p{Extended_Pictographic}\uFE0F?[。，、]/u.test(story), story);
   add("caption food emoji matches its sentence", wrongFoodEmoji(story).length === 0, wrongFoodEmoji(story));
-  add(
-    "paragraphs kept",
-    story.split(/\n{2,}/).filter((part) => part.trim()).length >= Math.min(2, model.captionParagraphs.length),
-    story,
-  );
+  const blocks = story.split(/\n{2,}/).filter((part) => part.trim()).length;
+  if (storySentenceCount(caption) <= 3) add("a story of 3 sentences or fewer is one paragraph", blocks === 1, story);
+  // Every sentence of this story is about its dishes, so there is no place to start a new paragraph.
+  else if (testCase.id === "titles-one-emoji") add("a story only about dishes is one paragraph", blocks === 1, story);
+  else add("paragraphs kept", blocks >= Math.min(2, model.captionParagraphs.length), story);
   for (const fact of testCase.keep ?? []) add(`caption keeps "${fact}"`, story.includes(fact), story);
   if (testCase.id === "natural-titles-kept") {
-    add("natural titles kept word for word", titles.map(hanKey).join("|") === model.titles.map(hanKey).join("|"), { titles, model: model.titles });
+    const expected = ensureTitlePlaceKeywords(model.titles, p.branch);
+    // The mall lands in whichever title drew it, so any of the three draws is right.
+    const mall = mallText(p.branch).name;
+    const draws: [PlaceWord, PlaceWord, PlaceWord][] = [
+      ["mall", "city", "cuisine"],
+      ["city", "mall", "cuisine"],
+      ["city", "cuisine", "mall"],
+      ["mall", "area", "cuisine"],
+      ["mall", "city", "area"],
+      ["area", "mall", "cuisine"],
+      ["city", "mall", "area"],
+      ["area", "cuisine", "mall"],
+      ["city", "area", "mall"],
+    ];
+    const accepted = draws.map((words) =>
+      ensurePlanInTitles(expected, mall, { titles: words, cover: "city" }, p.branch).map(hanKey).join("|").toLowerCase(),
+    );
+    add("natural titles kept, plus a place word", accepted.includes(titles.map(hanKey).join("|").toLowerCase()), { titles, accepted });
   }
   if (testCase.id === "location-emoji-not-counted") {
     add("📍 line kept outside the story", /📍/u.test(caption) && !/📍/u.test(story), caption);
@@ -814,7 +839,7 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
     add(`ensureCaptionEmojis (stage ${i}) changed only emoji`, ok, { before, after });
   }
 
-  add("no foreign-store facts", !p.foreign.test(JSON.stringify(result.body)), result.body);
+  add("no foreign-store facts", !p.foreign.test(JSON.stringify({ ...result.body, generationId: "" })), result.body);
   return checks;
 }
 
@@ -891,7 +916,10 @@ async function runParent() {
     for (const testCase of CASES) {
       const [modelark, openai] = PROVIDERS.map((provider) => results.find((item) => item.id === testCase.id && item.provider === provider));
       const pick = (result?: RunResult) =>
-        JSON.stringify([result?.body.titles, result?.body.caption, result?.body.coverTitle, result?.body.coverSubtitle]);
+        // The floor (3楼 / 3F) and hours styles are drawn at random per post, so they may differ here.
+        JSON.stringify([result?.body.titles, result?.body.caption, result?.body.coverTitle, result?.body.coverSubtitle])
+          .replace(/(📍[^\n]*?\d)F/gu, "$1楼")
+          .replace(/⏰ [\d:apm]+–[\d:apm]+/gu, "⏰ <HOURS>");
       record(`${deployment} ${testCase.id}`, [
         { name: "ModelArk and OpenAI final output identical", ok: pick(modelark) === pick(openai), detail: `${pick(modelark)}\n      ${pick(openai)}` },
       ]);

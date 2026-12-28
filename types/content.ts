@@ -1,3 +1,4 @@
+import type { PlaceWordPlan } from "@/lib/place-keyword";
 import {
   BAAN_YING_BRANCHES,
   DEFAULT_BAAN_YING_BRANCH,
@@ -63,11 +64,10 @@ export const ENJOY_MOST = [
   "有中文菜单",
   "餐厅面积很大",
   "在购物商场里的泰餐连锁",
-  "刚刚翻新环境很好",
+  "餐厅风格有满满的家庭式温馨氛围",
   "店员服务热情周到",
   "店里菜品选择丰富",
   "食物味道正宗美味",
-  "餐厅风格有满满的家庭式温馨氛围",
   "支付可以使用支付宝",
   "其他",
 ] as const;
@@ -153,7 +153,11 @@ export type ProductFeedback = {
   diningExperienceNote: string;
   discoverySource: DiscoverySource | "";
   discoverySourceOther: string;
+  /** "Which staff member served you?" Saved with the answers only; never sent to the AI. */
+  servedBy: string;
 };
+
+export const SERVED_BY_MAX_LENGTH = 100;
 
 export const MIN_DINING_EXPERIENCE_NOTE_LENGTH = 10;
 
@@ -192,6 +196,7 @@ export const emptyProductFeedback: ProductFeedback = {
   diningExperienceNote: "",
   discoverySource: "",
   discoverySourceOther: "",
+  servedBy: "",
 };
 
 export function withDefaultBranch(feedback: ProductFeedback, _campaignId?: string): ProductFeedback {
@@ -213,6 +218,7 @@ export function withDefaultBranch(feedback: ProductFeedback, _campaignId?: strin
       ? feedback.discoverySource
       : "",
     discoverySourceOther: typeof feedback.discoverySourceOther === "string" ? feedback.discoverySourceOther : "",
+    servedBy: typeof feedback.servedBy === "string" ? feedback.servedBy : "",
     recommendTo: Array.isArray(feedback.recommendTo)
       ? feedback.recommendTo.filter((item) => typeof item === "string" && item.trim())
       : [],
@@ -228,8 +234,7 @@ export type PhotoItem = {
   uploadFile?: File;
 };
 
-export const DEFAULT_COVER_TEMPLATE_ID = "top-stroke";
-export const DEFAULT_COVER_FONT_ID = "jiangchengheiti";
+export const DEFAULT_COVER_TEMPLATE_ID = "big-title";
 
 export type GeneratedContent = {
   titles: [string, string, string];
@@ -253,12 +258,12 @@ export type GeneratedContent = {
 export type CoverState = {
   coverTitle: string;
   coverSubtitle: string;
+  /** Extra customer facts for the memo cover. */
+  coverPoints: string[];
   selectedPhotoIndex: number;
   selectedPhotoIndexes: number[];
   generatedCoverImageUrl: string | null;
   selectedCoverTemplateId: string;
-  selectedFontId: string;
-  templateFontIds: Record<string, string>;
   coverSourcePhotoId: string | null;
   remainingPhotoIds: string[];
   error: string | null;
@@ -307,6 +312,12 @@ export type GeneratePostInput = {
   previousCaption?: string;
   /** Set on the server for this one generation. */
   captionLayout?: string;
+  /** The diner's answer to "How do you know about us?". */
+  discoverySource?: string;
+  /** Set on the server: the words about it this post works in, or empty. */
+  discoveryMention?: string;
+  /** Which of 泰餐 / 曼谷 / the mall each title and the cover uses, drawn by the server. */
+  placeWords?: PlaceWordPlan;
   previousTitles?: string[];
   previousLocationFormat?: LocationTimeFormatId | "";
   previousLocationFormats?: LocationTimeFormatId[];

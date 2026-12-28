@@ -1,29 +1,14 @@
 import { DEFAULT_COVER_TEMPLATE_ID } from "@/types/content";
 
-export const PHOTO_ONLY_TEMPLATE_ID = "photo-only";
-
-export function isPhotoOnlyTemplate(templateId: string) {
-  return templateId === PHOTO_ONLY_TEMPLATE_ID;
-}
-
-export const FOUR_PHOTO_GRID_TEMPLATE_ID = "top-stroke";
-export const FOUR_PHOTO_GRID_TEMPLATE_IDS = ["top-stroke", "badge-stack", "dual-line"] as const;
-
-export function isFourGridTemplateId(templateId: string) {
-  return (FOUR_PHOTO_GRID_TEMPLATE_IDS as readonly string[]).includes(templateId);
-}
-
-export function isFourPhotoGridCover(photoCount: number, templateId: string) {
-  return photoCount >= 4 && isFourGridTemplateId(templateId);
-}
-
+/** The first six follow pages 1, 2, 5, 8, 9 and 11 of the Canva template file; the last is the photo with no words. `photos` is how many photos each one shows. */
 export const COVER_TEMPLATE_OPTIONS = [
-  { id: "top-stroke", en: "Cover 1", zh: "封面 1", th: "ปก 1" },
-  { id: "dual-line", en: "Cover 2", zh: "封面 2", th: "ปก 2" },
-  { id: "top-banner", en: "Cover 3", zh: "封面 3", th: "ปก 3" },
-  { id: "polaroid", en: "Cover 4", zh: "封面 4", th: "ปก 4" },
-  { id: "center-lower", en: "Cover 5", zh: "封面 5", th: "ปก 5" },
-  { id: "photo-only", en: "Cover 6", zh: "封面 6", th: "ปก 6" },
+  { id: "big-title", photos: 1 },
+  { id: "tilted-stickers", photos: 1 },
+  { id: "stacked-pills", photos: 2 },
+  { id: "memo-note", photos: 2 },
+  { id: "grid-plain", photos: 4 },
+  { id: "grid-outline", photos: 4 },
+  { id: "photo-only", photos: 1 },
 ] as const;
 
 export type CoverTemplateOptionId = (typeof COVER_TEMPLATE_OPTIONS)[number]["id"];
@@ -32,10 +17,23 @@ export function isCoverTemplateId(value: string): value is CoverTemplateOptionId
   return COVER_TEMPLATE_OPTIONS.some((item) => item.id === value);
 }
 
+export function coverPhotoSlots(templateId: string) {
+  return COVER_TEMPLATE_OPTIONS.find((item) => item.id === templateId)?.photos ?? 1;
+}
+
+/** 1 photo: the one-photo covers. 2–3 photos: also the two-photo covers. 4 or more: all. The wordless cover is always in. */
+export function coverTemplatesForPhotos(photoCount: number) {
+  return COVER_TEMPLATE_OPTIONS.filter((item) => item.photos <= Math.max(1, photoCount));
+}
+
+/** The cover shows several photos at once, so the post keeps all the originals after it. */
+export function isMultiPhotoCover(photoCount: number, templateId: string) {
+  const slots = coverPhotoSlots(templateId);
+  return slots > 1 && photoCount >= slots;
+}
+
 export const REMAINING_ORDER_PATTERNS = ["1", "2", "3", "4", "5", "6"] as const;
 export type RemainingOrderPattern = (typeof REMAINING_ORDER_PATTERNS)[number];
-
-const PREFERRED_FOUR_PHOTO_TEMPLATE_IDS: readonly CoverTemplateOptionId[] = ["top-stroke", "dual-line"];
 
 function randomIndex(length: number) {
   if (length <= 1) return 0;
@@ -53,61 +51,25 @@ function randomIndex(length: number) {
   return Math.floor(Math.random() * length);
 }
 
-function pickRandomTemplate(ids: CoverTemplateOptionId[]): CoverTemplateOptionId | undefined {
-  if (ids.length === 0) return undefined;
-  return ids[randomIndex(ids.length)];
-}
-
-function withoutRecentTemplates(
-  ids: CoverTemplateOptionId[],
-  recent: string[],
-  previous?: string | null,
-): CoverTemplateOptionId[] {
-  const blocked = new Set(
-    [previous, ...recent.slice(-2)].filter((id): id is string => Boolean(id)),
-  );
-  const fresh = ids.filter((id) => !blocked.has(id));
-  if (fresh.length > 0) return fresh;
-  const notPrevious = ids.filter((id) => id !== previous);
-  return notPrevious.length > 0 ? notPrevious : [...ids];
-}
-
-function pickFromPool(ids: CoverTemplateOptionId[], photoCount: number): CoverTemplateOptionId | undefined {
-  if (ids.length === 0) return undefined;
-  if (photoCount < 4) return pickRandomTemplate(ids);
-
-  const preferred = new Set<string>(PREFERRED_FOUR_PHOTO_TEMPLATE_IDS);
-  const bag: CoverTemplateOptionId[] = [];
-  for (const id of ids) {
-    const copies = preferred.has(id) ? 3 : 1;
-    for (let i = 0; i < copies; i += 1) bag.push(id);
-  }
-  return pickRandomTemplate(bag);
-}
+/** Covers that show the most photos get this many tickets in the draw; the others get one. */
+const PREFERRED_WEIGHT = 3;
 
 /**
- * Final Style is local: random among Style 1–6.
- * Ignore AI selectedTemplateId / suitableTemplateIds.
- * Avoid the last 1–2 styles so regenerate is not the same cover.
- * photoCount >= 4: Style 1 and Style 2 get higher weight (four-grid).
- * Manual Style taps do not call this.
+ * Random cover for the number of photos uploaded, favouring the covers that show the most of them:
+ * 2–3 photos favour the two-photo covers, 4 or more favour the four-photo grids.
+ * The previous cover is avoided so a second generation looks different.
+ * Manual taps do not call this.
  */
 export function autoMatchTemplate(input: {
-  selected?: string | null;
-  suitable?: string[] | null;
   previousTemplateId?: string | null;
-  recentTemplateIds?: string[] | null;
   photoCount?: number;
 }): CoverTemplateOptionId {
-  void input.selected;
-  void input.suitable;
-  const all = COVER_TEMPLATE_OPTIONS.map((item) => item.id);
-  const photoCount = Number.isFinite(input.photoCount) ? Math.max(0, Number(input.photoCount)) : 0;
-  const recent = Array.isArray(input.recentTemplateIds)
-    ? input.recentTemplateIds.map((id) => String(id ?? "").trim()).filter(Boolean)
-    : [];
-  const pool = withoutRecentTemplates(all, recent, input.previousTemplateId);
-  return pickFromPool(pool, photoCount) ?? pickRandomTemplate(all) ?? DEFAULT_COVER_TEMPLATE_ID;
+  const allowed = coverTemplatesForPhotos(Number(input.photoCount) || 1);
+  const most = Math.max(...allowed.map((item) => item.photos));
+  const tickets = allowed
+    .filter((item) => item.id !== input.previousTemplateId)
+    .flatMap((item) => Array.from({ length: item.photos === most ? PREFERRED_WEIGHT : 1 }, () => item.id));
+  return tickets[randomIndex(tickets.length)];
 }
 
 function uniqueAllowedIndexes(value: unknown, allowed: Set<number>) {
@@ -125,7 +87,7 @@ function uniqueAllowedIndexes(value: unknown, allowed: Set<number>) {
 
 function remainingPhotoPool(photoCount: number, coverSourceIndex: number, templateId: string) {
   const all = Array.from({ length: Math.max(photoCount, 0) }, (_, index) => index);
-  if (isFourPhotoGridCover(photoCount, templateId)) return all;
+  if (isMultiPhotoCover(photoCount, templateId)) return all;
   return all.filter((index) => index !== coverSourceIndex);
 }
 
@@ -138,8 +100,8 @@ function usesFourGridCoverOrder(ordered: number[], coverPhotoIndexes: number[], 
 
 /**
  * Body-carousel originals after the composed cover.
- * Four-grid: keep ALL original uploads and re-sort them. Never drop grid photos.
- * Non-grid: exclude the cover source original. Never reuse that photo in the body.
+ * Cover with several photos: keep ALL original uploads and re-sort them. Never drop cover photos.
+ * Single-photo cover: exclude the cover source original. Never reuse that photo in the body.
  * The composed cover JPG is never part of this list.
  */
 export function parseRemainingPhotoIndexes(
@@ -152,7 +114,7 @@ export function parseRemainingPhotoIndexes(
   const pool = remainingPhotoPool(photoCount, coverSourceIndex, templateId);
   const allowed = new Set(pool);
   let ordered = uniqueAllowedIndexes(value, allowed);
-  if (isFourPhotoGridCover(photoCount, templateId) && usesFourGridCoverOrder(ordered, coverPhotoIndexes, pool)) {
+  if (isMultiPhotoCover(photoCount, templateId) && usesFourGridCoverOrder(ordered, coverPhotoIndexes, pool)) {
     ordered = [];
   }
   const seen = new Set(ordered);
@@ -211,7 +173,7 @@ export function remainingPostPhotos<T extends { id: string }>(
       coverSource.coverPhotoIndexes ?? [],
     ),
   );
-  if (isFourPhotoGridCover(photos.length, templateId)) return ordered;
+  if (isMultiPhotoCover(photos.length, templateId)) return ordered;
   const sourceId = coverSource.id || photos[coverSource.index ?? 0]?.id;
   if (!sourceId) return ordered;
   return ordered.filter((photo) => photo.id !== sourceId);

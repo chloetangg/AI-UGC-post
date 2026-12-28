@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
 import { CampaignHeader } from "@/components/campaign/CampaignHeader";
 import { LanguageSwitch } from "@/components/campaign/LanguageSwitch";
 import { useT } from "@/components/providers/language-provider";
-import { hasEntryRatingPassed } from "@/lib/entry-rating";
+import { hasEntryRatingPassed, markEntryRatingPassed } from "@/lib/entry-rating";
+import { hasKeptAnswers } from "@/lib/speech/reload-keep";
 
 const STEP_FROM_PATH: Record<string, FlowStep> = {
   customer: "customer",
@@ -49,11 +50,19 @@ export function CampaignShell({
   const backStep = BACK_STEP[currentStep];
   const isRating = segment === "rating";
   const skipRatingGate = isRating || isPrivacy || segment === "";
-  const ratingPassed = hasEntryRatingPassed(campaignId);
+  const [resumed, setResumed] = useState(false);
+  const ratingPassed = resumed || hasEntryRatingPassed(campaignId);
   const showStep = skipRatingGate || ratingPassed;
 
   useLayoutEffect(() => {
-    if (skipRatingGate || ratingPassed) return;
+    if (skipRatingGate || ratingPassed || hasEntryRatingPassed(campaignId)) return;
+    // The page reloaded itself to restart the microphone: same visit, already rated.
+    if (hasKeptAnswers(campaignId)) {
+      markEntryRatingPassed(campaignId);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once, right after that reload
+      setResumed(true);
+      return;
+    }
     router.replace(`/c/${campaignId}/rating`);
   }, [campaignId, ratingPassed, router, skipRatingGate]);
 

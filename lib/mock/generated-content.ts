@@ -39,8 +39,8 @@ export const mockGeneratedContent: GeneratedContent = {
   selectedPhotoIndex: 0,
   selectedPhotoIndexes: [0],
   photoSelectionReason: "食物主体清晰、构图完整，适合叠加标题。",
-  selectedTemplateId: "top-stroke",
-  suitableTemplateIds: ["top-stroke", "dual-line", "top-banner", "polaroid"],
+  selectedTemplateId: "big-title",
+  suitableTemplateIds: ["big-title", "tilted-stickers"],
   remainingPhotoIndexes: [],
   remainingOrderPattern: "6",
 };
@@ -216,8 +216,6 @@ function mockCoverOverlay(input: GeneratePostInput): CoverOverlay {
 function mockCoverLayout(input: GeneratePostInput, coverIndex: number) {
   const photoCount = Math.max(input.photoCount || 1, 1);
   const selectedTemplateId = autoMatchTemplate({
-    selected: "",
-    suitable: COVER_TEMPLATE_OPTIONS.map((item) => item.id),
     previousTemplateId: input.previousCoverTemplateId,
     photoCount,
   });

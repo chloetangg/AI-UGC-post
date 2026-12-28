@@ -386,6 +386,15 @@ function settleOneVisit(sentences: string[]) {
   return attached;
 }
 
+/** These name their own subject. Any other line without a dish, such as 配料给得很足，是这次最喜欢的一道, is about the dish before it. */
+const OWN_SUBJECT =
+  /服务|店员|老板|环境|氛围|装修|店里|餐厅|这家|菜单|支付宝|点单|点菜|整体|这顿|这餐|下次|推荐来|网上|路过|朋友|老公|老婆|家人|妈妈|爸爸|Baan\s*Ying/i;
+
+function continuesDish(sentence: string) {
+  const mall = mallText();
+  return !OWN_SUBJECT.test(sentence) && !sentence.includes(mall.name) && !sentence.includes(mall.chinese) && !isEndingSentence(sentence);
+}
+
 export function ensureNarrativeFlow(caption: string, context: CoverTitleContext = {}, map: EvidenceMap) {
   let sentences = splitSentences(caption)
     .flatMap((sentence) => fixCrossDishAttributes(sentence, context))
@@ -442,19 +451,25 @@ export function ensureNarrativeFlow(caption: string, context: CoverTitleContext 
   const primary = map.primaryKind === "dish" ? map.primaryContent : "";
   if (primary) {
     const scene: string[] = [];
-    const dishes: string[] = [];
+    const dishes: Array<{ dish: string; lines: string[] }> = [];
     const rest: string[] = [];
-    let seenDish = false;
+    let followsDish = false;
     for (const sentence of merged) {
       const dish = sentenceDish(sentence);
-      if (!dish && !seenDish) scene.push(sentence);
-      else if (dish) {
-        seenDish = true;
-        dishes.push(sentence);
-      } else rest.push(sentence);
+      if (dish) {
+        dishes.push({ dish, lines: [sentence] });
+        followsDish = true;
+      } else if (dishes.length === 0) {
+        scene.push(sentence);
+      } else if (followsDish && continuesDish(sentence)) {
+        dishes[dishes.length - 1].lines.push(sentence);
+      } else {
+        rest.push(sentence);
+        followsDish = false;
+      }
     }
-    const primaryLines = dishes.filter((item) => sentenceDish(item) === primary);
-    const otherLines = dishes.filter((item) => sentenceDish(item) !== primary);
+    const primaryLines = dishes.filter((item) => item.dish === primary).flatMap((item) => item.lines);
+    const otherLines = dishes.filter((item) => item.dish !== primary).flatMap((item) => item.lines);
     sentences = [...scene, ...primaryLines, ...otherLines, ...rest];
   } else {
     sentences = merged;

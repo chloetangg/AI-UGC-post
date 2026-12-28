@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -24,16 +25,18 @@ import type { GenerateActionType } from "@/lib/analytics/types";
 import { currentReviewId } from "@/lib/entry-rating";
 import type { GenerationMemory } from "@/lib/generation-variation";
 import { emptyCustomerInfo, type CustomerInfo } from "@/types/customer";
-import { isMealExpenseRangeComplete } from "@/lib/meal-expense";
-import { isKnownOriginCity } from "@/lib/world-cities";
+import { unansweredQuestions } from "@/lib/review-form";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
+import { memoCoverPoints } from "@/lib/cover/cover-caption-fit";
 import { layoutCoverOverlay } from "@/lib/cover/cover-title";
-import { normalizePhotoIndexes, pickFourGridSources } from "@/lib/cover/collage";
-import { fontForTemplate, generateRandomFontAssignments } from "@/lib/cover/font-match";
+import { keepCoverFocus } from "@/lib/headline-focus";
+import { ensureCoverPlaceKeyword } from "@/lib/place-keyword";
+import { normalizePhotoIndexes, pickCoverSources } from "@/lib/cover/collage";
 import {
   autoMatchTemplate,
+  coverPhotoSlots,
+  coverTemplatesForPhotos,
   isCoverTemplateId,
-  isFourPhotoGridCover,
   parseRemainingPhotoIndexes,
   photosInIndexOrder,
   remainingPostPhotos,
@@ -42,7 +45,6 @@ import {
   DEFAULT_COVER_TEMPLATE_ID,
   emptyProductFeedback,
   withDefaultBranch,
-  isDiningExperienceNoteComplete,
   type CoverState,
   type GeneratedContent,
   type PhotoItem,
@@ -64,6 +66,7 @@ import { saveSubmissionToServer } from "@/lib/save-submission-client";
 import { createId } from "@/lib/id";
 import { compressPhotoForGenerate, compressPhotosForGenerate, makePhotoThumbUrl } from "@/lib/compress-photo";
 import type { FlowStep } from "@/lib/flow";
+import { hasKeptAnswers, keepForReload, takeKeptAnswers } from "@/lib/speech/reload-keep";
 
 const MAX_PHOTOS = 5;
 const SERVER_DEFAULT = defaultPersisted();
@@ -85,7 +88,6 @@ type PersistedFlow = {
   kspHistory: string[];
   storylineHistory: string[];
   searchKeywordHistory: string[];
-  coverTemplateHistory: string[];
   generationMemoryHistory: GenerationMemory[];
 };
 
@@ -108,6 +110,10 @@ type CampaignFlowContextValue = {
   saveFeelExpense: () => Promise<void>;
   addPhotos: (files: File[]) => { added: number; rejected: number };
   removePhoto: (id: string) => void;
+  /** Reloads the page with every answer and photo put back. Rejects, without reloading, when they cannot be kept. */
+  reloadKeepingAnswers: () => Promise<void>;
+  /** True after such a reload, once the answers are back. */
+  answersRestored: boolean;
   generatePost: () => Promise<ResultDraft>;
   /** Call from the button that really starts a generation, after its own checks pass. */
   startGenerateAction: (actionType: GenerateActionType) => void;
@@ -153,17 +159,14 @@ function defaultPersisted(): PersistedFlow {
     kspHistory: [],
     storylineHistory: [],
     searchKeywordHistory: [],
-    coverTemplateHistory: [],
     generationMemoryHistory: [],
   };
 }
 
+type KeptAnswers = Pick<PersistedFlow, "submissionId" | "customer" | "productFeedback"> & { files: File[] };
+
 function isReviewFormComplete(customer: CustomerInfo, productFeedback: ProductFeedback) {
-  return (
-    isKnownOriginCity(customer.location) &&
-    isMealExpenseRangeComplete(productFeedback.mealExpenseRange, productFeedback.totalMealExpense) &&
-    isDiningExperienceNoteComplete(productFeedback.diningExperienceNote ?? "")
-  );
+  return unansweredQuestions(customer, productFeedback).length === 0;
 }
 
 function readPersisted(campaignId: string): PersistedFlow {
@@ -241,27 +244,29 @@ async function composeCoverFromState(cover: CoverState, files: File[], diningNot
     ? cover.selectedCoverTemplateId
     : DEFAULT_COVER_TEMPLATE_ID;
   const sourceIndex = cover.selectedPhotoIndex;
-  const fourGrid = isFourPhotoGridCover(files.length, templateId);
-  const chosen = fourGrid
-    ? pickFourGridSources(
-        files,
-        normalizePhotoIndexes(cover.selectedPhotoIndexes ?? [], sourceIndex, files.length),
-      )
-    : [files[sourceIndex] ?? files[0]].filter((file): file is File => Boolean(file));
+  const slots = coverPhotoSlots(templateId);
+  const chosen = pickCoverSources(
+    files,
+    slots > 1
+      ? normalizePhotoIndexes(cover.selectedPhotoIndexes ?? [], sourceIndex, files.length)
+      : [sourceIndex],
+    slots,
+  );
   if (!chosen[0] || !cover.coverTitle) {
     throw new Error("Cover generation failed");
   }
-  const overlay = layoutCoverOverlay(cover.coverTitle, cover.coverSubtitle, [], { diningNote });
+  // The overlay check can swap a line, so the place word is checked again on what is drawn.
+  const overlay = ensureCoverPlaceKeyword(keepCoverFocus(layoutCoverOverlay(cover.coverTitle, cover.coverSubtitle, [], { diningNote }), { title: cover.coverTitle, subtitle: cover.coverSubtitle }, diningNote));
   if (!overlay.title) {
     throw new Error("Cover generation failed");
   }
   return composeCoverImage({
     image: chosen[0],
-    images: fourGrid ? chosen.slice(1) : [],
+    images: chosen.slice(1),
     title: overlay.title,
     subtitle: overlay.subtitle,
+    points: cover.coverPoints,
     templateId,
-    fontId: fontForTemplate(templateId, cover.templateFontIds, cover.selectedFontId),
   });
 }
 
@@ -341,6 +346,7 @@ export function CampaignFlowProvider({
           current.productFeedback.discoverySource === "Others"
             ? current.productFeedback.discoverySourceOther?.trim() ?? ""
             : "",
+        servedBy: current.productFeedback.servedBy?.trim() ?? "",
         origin,
         diningExperienceNote: current.productFeedback.diningExperienceNote,
       });
@@ -424,6 +430,33 @@ export function CampaignFlowProvider({
     [campaignId],
   );
 
+  const [answersRestored, setAnswersRestored] = useState(false);
+
+  const reloadKeepingAnswers = useCallback(async () => {
+    const { submissionId, customer, productFeedback } = getFlowSnapshot(campaignId);
+    const kept: KeptAnswers = {
+      submissionId,
+      customer,
+      productFeedback,
+      files: photosRef.current.map((photo) => photo.file),
+    };
+    await keepForReload(campaignId, kept);
+    window.location.reload();
+  }, [campaignId]);
+
+  useEffect(() => {
+    if (!hasKeptAnswers(campaignId)) return;
+    void takeKeptAnswers<KeptAnswers>(campaignId)
+      .then((kept) => {
+        if (!kept) return;
+        const { files, ...answers } = kept;
+        patchFlow(campaignId, answers);
+        if (files.length > 0) addPhotos(files);
+        setAnswersRestored(true);
+      })
+      .catch((error) => console.error("[voice] answers not restored after reload", error));
+  }, [addPhotos, campaignId]);
+
   const composeCurrentCover = useCallback(async (next: Partial<CoverState> = {}) => {
     const cover = getFlowSnapshot(campaignId).cover;
     if (!cover) return;
@@ -435,7 +468,6 @@ export function CampaignFlowProvider({
     const title = latest.coverTitle;
     const photoIndex = latest.selectedPhotoIndex;
     const templateId = latest.selectedCoverTemplateId;
-    const fontId = latest.selectedFontId;
 
     const run = (async () => {
       await Promise.all([...photoPrepRef.current.values()]);
@@ -460,8 +492,7 @@ export function CampaignFlowProvider({
           after &&
           after.selectedPhotoIndex === photoIndex &&
           after.coverTitle === title &&
-          after.selectedCoverTemplateId === templateId &&
-          after.selectedFontId === fontId
+          after.selectedCoverTemplateId === templateId
         ) {
           patchFlow(campaignId, {
             cover: {
@@ -478,8 +509,7 @@ export function CampaignFlowProvider({
           after &&
           after.selectedPhotoIndex === photoIndex &&
           after.coverTitle === title &&
-          after.selectedCoverTemplateId === templateId &&
-          after.selectedFontId === fontId
+          after.selectedCoverTemplateId === templateId
         ) {
           patchFlow(campaignId, {
             cover: {
@@ -643,6 +673,7 @@ export function CampaignFlowProvider({
     }),
       analyticsSessionId: clientAnalyticsSessionId(),
       reviewId: currentReviewId(campaignId),
+      discoverySource: current.productFeedback.discoverySource,
       generationActionId: action?.actionId ?? "",
       generationActionType: action?.actionType ?? "",
     };
@@ -657,7 +688,7 @@ export function CampaignFlowProvider({
     const response = await fetchWithBackup("/api/generate", {
       method: "POST",
       body: form,
-    }, { backupAfterMs: 20_000, giveUpAfterMs: 60_000 });
+    }, { backupAfterMs: 30_000, giveUpAfterMs: 70_000 });
     let data: GeneratedContent & {
       error?: string;
       locationFormat?: string;
@@ -742,7 +773,8 @@ export function CampaignFlowProvider({
       visitFrequency: current.productFeedback.visitFrequency,
       customerType: current.productFeedback.customerType,
     };
-    const overlay = layoutCoverOverlay(data.coverTitle ?? "", data.coverSubtitle ?? "", [
+    const servedCover = { title: data.coverTitle ?? "", subtitle: data.coverSubtitle ?? "" };
+    const drawnCover = layoutCoverOverlay(servedCover.title, servedCover.subtitle, [
       data.titles[0],
       data.titles[1],
       data.titles[2],
@@ -750,14 +782,15 @@ export function CampaignFlowProvider({
       ...coverContext,
       sourceTexts: [data.titles[0], data.titles[1], data.titles[2], data.caption],
     });
+    const overlay = ensureCoverPlaceKeyword(
+      keepCoverFocus(drawnCover, servedCover, current.productFeedback.diningExperienceNote),
+      diningBranch,
+    );
     const coverTitle = overlay.title;
     const coverSubtitle = overlay.subtitle;
     const previousTemplateId = current.cover?.selectedCoverTemplateId || "";
     const selectedTemplateId = autoMatchTemplate({
-      selected: data.selectedTemplateId,
-      suitable: data.suitableTemplateIds,
       previousTemplateId,
-      recentTemplateIds: current.coverTemplateHistory ?? [],
       photoCount: files.length || 1,
     });
     const remainingPhotoIndexes = parseRemainingPhotoIndexes(
@@ -767,8 +800,6 @@ export function CampaignFlowProvider({
       selectedTemplateId,
       selectedPhotoIndexes,
     );
-    const templateFontIds = generateRandomFontAssignments();
-    const selectedFontId = fontForTemplate(selectedTemplateId, templateFontIds);
     const coverSourcePhoto = photosRef.current[aiSelectedPhotoIndex] ?? photosRef.current[0] ?? null;
     const remainingPhotos = photosInIndexOrder(photosRef.current, remainingPhotoIndexes);
     const nextGenerated: GeneratedContent = {
@@ -789,12 +820,11 @@ export function CampaignFlowProvider({
     const nextCover: CoverState = {
       coverTitle,
       coverSubtitle,
+      coverPoints: memoCoverPoints(located.caption, coverContext, [coverTitle, coverSubtitle]),
       selectedPhotoIndex: nextGenerated.selectedPhotoIndex,
       selectedPhotoIndexes,
       generatedCoverImageUrl: null,
       selectedCoverTemplateId: selectedTemplateId,
-      selectedFontId,
-      templateFontIds,
       coverSourcePhotoId: coverSourcePhoto?.id ?? null,
       remainingPhotoIds: remainingPhotos.map((photo) => photo.id),
       error: null,
@@ -814,7 +844,6 @@ export function CampaignFlowProvider({
     const kspHistory = [...(current.kspHistory ?? []), selectedStrategy.kspId].slice(-8);
     const storylineHistory = [...(current.storylineHistory ?? []), selectedStrategy.storylineId].slice(-8);
     const searchKeywordHistory = [...(current.searchKeywordHistory ?? []), selectedStrategy.searchKeyword].slice(-8);
-    const coverTemplateHistory = [...(current.coverTemplateHistory ?? []), selectedTemplateId].slice(-9);
     const generationMemoryHistory = [
       ...(current.generationMemoryHistory ?? []),
       data.generationMemory,
@@ -838,7 +867,6 @@ export function CampaignFlowProvider({
       kspHistory,
       storylineHistory,
       searchKeywordHistory,
-      coverTemplateHistory,
       generationMemoryHistory,
       selectedCoverTemplateId: selectedTemplateId,
     });
@@ -865,7 +893,7 @@ export function CampaignFlowProvider({
 
   const selectCoverTemplate = useCallback(
     async (templateId: string) => {
-      if (!isCoverTemplateId(templateId)) return;
+      if (!coverTemplatesForPhotos(photosRef.current.length).some((item) => item.id === templateId)) return;
       const cover = getFlowSnapshot(campaignId).cover;
       if (!cover || cover.selectedCoverTemplateId === templateId) return;
       const snapshot = getFlowSnapshot(campaignId);
@@ -878,7 +906,6 @@ export function CampaignFlowProvider({
       patchFlow(campaignId, { selectedCoverTemplateId: templateId });
       await composeCurrentCover({
         selectedCoverTemplateId: templateId,
-        selectedFontId: fontForTemplate(templateId, cover.templateFontIds, cover.selectedFontId),
         remainingPhotoIds: remaining.map((photo) => photo.id),
       });
     },
@@ -952,6 +979,8 @@ export function CampaignFlowProvider({
       saveFeelExpense,
       addPhotos,
       removePhoto,
+      reloadKeepingAnswers,
+      answersRestored,
       generatePost,
       startGenerateAction,
       updateDraft,
@@ -979,6 +1008,8 @@ export function CampaignFlowProvider({
       saveFeelExpense,
       addPhotos,
       removePhoto,
+      reloadKeepingAnswers,
+      answersRestored,
       generatePost,
       startGenerateAction,
       updateDraft,

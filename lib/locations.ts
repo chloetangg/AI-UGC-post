@@ -1126,16 +1126,17 @@ ${previousHint}
 Do not invent a shopping / passing-by / transit reason unless the dining note supports it.`;
 }
 
+/** Another store's name or floor goes together with the 的 behind it, so no line is left opening with 的. */
 export function scrubForeignBranchFacts(text: string, branch: string) {
   const currentKey = branchKey(branch);
   const current = currentKey ? OFFICIAL_LOCATIONS[currentKey] : OFFICIAL_LOCATIONS.centralworld;
   let next = text;
   for (const location of Object.values(OFFICIAL_LOCATIONS)) {
     if (location.id === current.id) continue;
-    if (location.id === "centralworld") next = next.replace(/central\s*world/gi, "");
-    else next = next.replace(new RegExp(location.englishName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
-    if (location.chineseName) next = next.split(location.chineseName).join("");
-    if (location.id === "siam") next = next.replace(/siam\s*center/gi, "");
+    if (location.id === "centralworld") next = next.replace(/central\s*world(?:\s*的)?/gi, "");
+    else next = next.replace(new RegExp(location.englishName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:\\s*的)?", "gi"), "");
+    if (location.chineseName) next = next.replace(new RegExp(`${location.chineseName}的?`, "g"), "");
+    if (location.id === "siam") next = next.replace(/siam\s*center(?:\s*的)?/gi, "");
     if (location.hoursDisplay !== current.hoursDisplay) {
       // Keep this branch's own hours intact when another branch's hours are part of them (one bangkok's Sunday).
       next = next
@@ -1144,7 +1145,7 @@ export function scrubForeignBranchFacts(text: string, branch: string) {
         .join(current.hoursDisplay);
     }
     if (location.floorZh && location.floorZh !== current.floorZh) {
-      next = next.replace(new RegExp(`(?<![0-9０-９])${location.floorZh}`, "g"), "");
+      next = next.replace(new RegExp(`(?<![0-9０-９])${location.floorZh}的?`, "g"), "");
     }
   }
   return next
@@ -1153,6 +1154,17 @@ export function scrubForeignBranchFacts(text: string, branch: string) {
     .replace(/[^\S\n]{2,}/g, " ")
     .replace(/^[，, \t]+/gm, "")
     .trim();
+}
+
+/** Dish lines that each open with an emoji sit on neighbouring lines. The sentence steps below join such lines, so they pass as paragraphs with a mark. */
+const LIST_MARK = "\u2060";
+
+function splitListLines(caption: string) {
+  return caption.replace(/\n(?=\p{Extended_Pictographic}\uFE0F?\p{Script=Han})(?<=[。！？!?]\n)/gu, `\n\n${LIST_MARK}`);
+}
+
+function joinListLines(caption: string) {
+  return caption.replace(new RegExp(`\\n\\n${LIST_MARK}`, "g"), "\n").replaceAll(LIST_MARK, "");
 }
 
 export function finalizeOfficialLocationTime(input: {
@@ -1167,14 +1179,14 @@ export function finalizeOfficialLocationTime(input: {
   inlineSlot?: InlineLocationSlot | "";
 }) {
   const plan = planLocationTime(input);
-  const cleaned = scrubForeignBranchFacts(
-    sanitizeOfficialMallNames(stripGeneratedLocationTime(input.caption)),
-    input.branch,
+  const cleaned = splitListLines(
+    scrubForeignBranchFacts(sanitizeOfficialMallNames(stripGeneratedLocationTime(input.caption)), input.branch),
   );
-  const story =
+  const story = joinListLines(
     plan.placement === "inline"
       ? ensureInlineLocationPair(cleaned, input.branch)
-      : stripStandaloneLocationFacts(cleaned, input.branch);
+      : stripStandaloneLocationFacts(cleaned, input.branch),
+  );
 
   if (plan.placement === "inline") {
     return { caption: story, placement: "inline" as const, format: "" as const };

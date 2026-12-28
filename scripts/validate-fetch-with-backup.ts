@@ -23,7 +23,7 @@ function script(replies: Reply[]) {
     });
   }) as typeof fetch;
 }
-const run = () => fetchWithBackup("/x", { method: "POST" }, { backupAfterMs: 60, giveUpAfterMs: 200 });
+const run = () => fetchWithBackup("/x", { method: "POST" }, { backupAfterMs: 60, giveUpAfterMs: 200, resendPausesMs: [10, 20] });
 const message = (promise: Promise<unknown>) => promise.then(() => "resolved", (error: Error) => error.message);
 
 async function main() {
@@ -35,8 +35,12 @@ async function main() {
   assert((await (await run()).text()) === "slow", "a slow first reply was thrown away");
   script(["lost", { after: 5, fail: "network" }]);
   assert((await message(run())) === CONNECTION_LOST && calls === 2, "waited forever");
-  script([{ after: 5, fail: "offline" }]);
-  assert((await message(run())) === "offline" && calls === 1, "a clear failure was not reported at once");
+  script([{ after: 5, fail: "dropped" }, { after: 5, body: "again" }]);
+  assert((await (await run()).text()) === "again" && calls === 2, "a dropped connection was not tried again");
+  script([{ after: 5, fail: "offline" }, { after: 5, fail: "offline" }, { after: 5, fail: "offline" }]);
+  assert((await message(run())) === "offline" && calls === 3, "a connection that keeps failing was not reported");
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert(calls === 3, "a request was sent after the failure was reported");
   script([{ after: 5, status: 502, body: "{}" }]);
   assert((await run()).status === 502, "the server's error status was lost");
   for (const file of ["components/providers/campaign-flow-provider.tsx", "lib/compose-cover-client.ts", "lib/save-submission-client.ts"]) {

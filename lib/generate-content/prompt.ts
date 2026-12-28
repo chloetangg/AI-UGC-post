@@ -213,5 +213,5 @@ terminal 21 and one bangkok must remain English in titles, body, and location li
 Make the post sound like authentic consumer-generated content.
 Do not make it sound like a brand advertisement.
 Do not claim that the restaurant is the "best" or "number one".
-Customer experience text is INTERNAL INPUT. If it contains harsh negatives (贵 / 难吃 / 踩雷 / 不推荐 / 失望 / 抽奖送东西 / 服务不好, etc.), keep the meaning and rewrite into neutral factual wording in titles and body. Do not copy the raw wording. Do not delete the point. Do not turn it into false praise.`;
+Customer experience text is INTERNAL INPUT. If it contains harsh negatives (贵 / 难吃 / 踩雷 / 不推荐 / 失望 / 抽奖送东西 / 服务不好, etc.), keep the meaning and rewrite into neutral factual wording in the body only. Titles and cover lines leave the complaint out. Do not copy the raw wording. Do not delete the point. Do not turn it into false praise.`;
 }

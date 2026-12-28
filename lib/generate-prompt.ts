@@ -1,3 +1,4 @@
+import { formatDiscoveryMention } from "@/lib/discovery-mention";
 import { formatCaptionLayout, type CaptionLayoutId } from "@/lib/caption-layout";
 import { CONTENT_LANGUAGE } from "@/lib/i18n";
 import {
@@ -14,6 +15,8 @@ import { formatHashtagFieldRules, isRequiredHashtag } from "@/lib/hashtags";
 import { formatCaptionEmojiRules } from "@/lib/caption-emoji";
 import { formatTitleFormatRules } from "@/lib/title-formats";
 import { formatTitleKeywordRules } from "@/lib/title-keywords";
+import { formatPlaceKeywordRule, formatPlaceWordPlan } from "@/lib/place-keyword";
+import { mallText } from "@/lib/branches/mall-text";
 import { complianceGenerationRules } from "@/lib/compliance/prompt";
 import { resolveAiProvider, type AiProviderId } from "@/lib/ai-provider";
 import { BAAN_YING_BRAND_CONTEXT } from "@/lib/brand/baan-ying-context";
@@ -367,12 +370,12 @@ Do not open with 这次在商场 / 最近来曼谷 / 逛完商场 / 来到Baan Y
 Do not end with 下次还会再来 / 赶紧码住 / 大家一定要去 / 直接冲 / 值得推荐 / 下次来曼谷一定要吃 unless they said so. A post may just stop.
 Cover mainTitle and subTitle follow the same personal story. They are not two ways to say 商场里吃泰餐. The subtitle adds a different fact.
 
-SAFETY: Do not invent experiences, opinions, dishes, prices, promotions, ingredients, locations, awards, hours, events, spice, texture, cooking methods, celebrity visits, Michelin, rankings, party size, companions, or “best/No.1” claims.
+SAFETY: 店员服务热情周到 only means the staff were warm and attentive: do not add what they did (添水, 换盘, 剥虾) unless the note says it. The same goes for 随便找的 / 随便点的, 逛累了进来吃, 连吃两碗, 想再试其他菜, 没记店名, and coming back to the area: leave them out unless the note says so. Do not invent experiences, opinions, dishes, prices, promotions, ingredients, locations, awards, hours, events, spice, texture, cooking methods, celebrity visits, Michelin, rankings, party size, companions, or “best/No.1” claims.
 Photos are evidence, not permission to hallucinate. Only mention visuals you can actually see AND that customer data can support.
 ${complianceGenerationRules()}
 
 FOOD: Selected dishes are a pool, not a checklist. Even with 3–5 dishes, write the 1–3 that belong in this story. 1 dish → that dish.
-Do not name dishes the user did not select or write. Do not give each dish 很好吃 in the same grammatical frame.
+滑蛋饭 is 很嫩滑 or 口味很适合孩子, never 清淡 unless the note says so. Do not name dishes the user did not select or write. Do not give each dish 很好吃 in the same grammatical frame.
 Pick only the content points this visit actually supports and write one coherent personal story.${
     lean ? "" : " A short visit is still at least 3 sentences from those same facts. Do not invent a fact to look longer."
   }
@@ -409,6 +412,7 @@ A title is one real point from this visit. It is not the caption's first sentenc
 Do not make all 3 titles a dish name plus its selling point. When the facts allow, the titles can take different kinds of angle: a personal reaction, one concrete dish detail, or a small scene. Those are options, not a fixed trio and not a call for suspense. Do not invent a price, a rank, a queue, a hidden menu, or a taste they did not give. Do not stretch one given point into an unstated texture, service gesture, or repeat-visit habit. 朋友介绍 is not 常去 or 每次来都很稳. Each title keeps the dish and the judgment that belong together.
 A post title gives one concrete reason to read the caption: a specific experience, a stated preference, a real convenience, or a natural way in. Do not splice keywords, including 泰餐这家服务好舒服. A general line such as 店员服务真的很贴心 or 这家泰餐的服务真的不错 is only for a service point they actually gave; if they gave a concrete detail, keep that detail. Do not repeat the cover line. Do not turn every title into 菜名真的很好吃. Do not add a visit, a mood reversal, a discount, a queue, or a dish judgment they did not give, just to raise the click. Spoken is fine. A spliced phrase is not. Emoji stays on the existing title emoji rules. Do not put one on every title, and do not use the same position on every title that has one.
 Before the JSON is finished, compare mainTitle, subTitle, and these 3 titles. If the cover and a post title would all say the same point, such as service, and another supported point exists, give one of them that other point. Do not get the difference by swapping 舒服 / 贴心 / 热情. If service is the only supported point, a post title may stay on service in different words. Do not invent a dish, a repeat visit, a price, a rank, a queue, a hidden menu, or a mall name to force them apart.
+KEY POINT — every title, mainTitle, and subTitle says WHAT is good, in words from the facts: the dish and its detail, or the exact service, room, menu, or payment fact. A reader who sees only that line knows the reason. 炒空心菜还挺特别的 → 炒空心菜放了虾酱很特别. 服务让人感觉很舒服 → 店员很热情很周到. Never let a vague verdict carry the line: 有点东西 / 意外好吃 / 很合胃口 / 让人记住 / 有点特别 / 有点惊喜 / 很对味 / 很对胃口 / 吃着很省心, or a line that only says where the meal was, such as one bangkok里的泰式料理.
 TITLE CHECK — still this same response, no second call. For mainTitle, subTitle, and each post title: does it say more than 这家店不错? Is there one reason to read on? Does it say the same thing as another of these lines? Is there a more specific supported angle? Does the interest come from a real fact, not an exaggerated word or an invented detail? If a line is only a flat restatement, switch to another supported angle. If it is already natural, specific, and worth a tap, leave it. A degree before 舒服, 好吃, 放松, or 温馨 has to be a whole word such as 很, 挺, 比较, or 十分. Do not leave a broken fragment in a title.
 ${
   lean
@@ -418,6 +422,8 @@ ZERO hashtags in titles.
 If a title mentions 芒果 / 芒果糯米饭 / mango, use 🥭 not 🍋. 🍋 is lemon / 柠檬 / 青柠 only.
 Title emojis follow THIS ROUND HUMAN STYLE. At least one of the 3 titles has one emoji from the caption list, except 🇹🇭. Usually one or two titles have one each. Do not glue it to the dish name, do not copy the caption placement, and do not put one on every title. A customer ban overrides that minimum. A leading 🇹🇭 is a separate prefix: about 1 in 5 titles, first character only, on at most one title in a batch of 3.`
 }
+${formatPlaceKeywordRule(branch)}
+COMPLETE CHINESE — every title and cover line keeps its verb and uses words people say aloud. Write 逛街顺路吃的泰餐, never 逛街顺路的泰餐 or 逛街顺路吃的 with nothing after it. Do not say one thing twice, in a line or in two sentences of the caption: 河虾冬阴功汤里的虾很新鲜, not 河虾冬阴功汤里的河虾; 青咖喱牛肉很下饭, not 配饭很下饭. Write 很有家的感觉, never 家庭感 / 家庭温馨感 / 家庭式的舒服感. Write 吃饭很方便 / 吃泰餐很方便, never 吃饭很顺手; 顺手 never describes food. The caption opens with a full sentence that needs nothing before it, never 位置也很方便 or another line whose 也 has nothing to refer to. Read each line aloud once: if a word is missing or no one says it that way, rewrite it.
 ${formatTitleKeywordRules({ lean })}
 ${formatTitleFormatRules({ poolInEmojiRules: lean })}
 
@@ -478,7 +484,7 @@ ${lean ? REGENERATION_RULE_LEAN : REGENERATION_RULE}
 
 ${lean ? "OUTPUT: Return ONLY JSON matching the schema. No Markdown fences." : LEGACY_OUTPUT_SAMPLE}
 
-VALIDATE: titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
+VALIDATE: each title and the cover text has the PLACE WORD this round gave it; titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
 ${formatHumanStyleAntiAiCheck()}`;
 }
 
@@ -632,7 +638,7 @@ ${
     ? `Other previous title options:\n${otherPreviousTitles.map((title) => `- ${title}`).join("\n")}\n`
     : ""
 }previousTitleKeywords: ${previousKeywords.length > 0 ? previousKeywords.join("、") : "none"}
-Do NOT stuff 曼谷美食 / 曼谷泰餐 into titles.
+Do NOT stuff 曼谷美食 / 曼谷泰餐 into titles. One woven place word per title is required and enough.
 Caption: ${previousCaption || "Not provided"}
 Previous caption sentence count: ${previousCaptionSentences || "none"} — do not copy this length band if a shorter or longer telling still covers the facts.
 Previous random pool hashtags: ${previousDynamicHashtags.length > 0 ? previousDynamicHashtags.join(" ") : "none"}
@@ -772,7 +778,7 @@ Pick selectedPhotoIndex from 0 to ${Math.max((input.photoCount || 1) - 1, 0)}. D
   }
 
 ${previousBlock}
-${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
+${input.placeWords ? `\n${formatPlaceWordPlan(input.placeWords, spelling?.mall ?? mallText(diningBranch).name, diningBranch)}\n` : ""}${input.discoveryMention ? `\n${formatDiscoveryMention(input.discoveryMention)}\n` : ""}${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
 ${
   lean
     ? "Return JSON with titles[3], captionParagraphs (story only), hashtags[5], mainTitle (the customer's angle, not a location headline), subTitle (a different fact, not a synonym of mainTitle), selectedPhotoIndex, selectedPhotoIndexes, photoSelectionReason, remainingPhotoOrder, remainingOrderPattern."

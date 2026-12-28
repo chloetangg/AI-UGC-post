@@ -1,10 +1,27 @@
 import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
 import { runAfterResponse } from "@/lib/after-response";
-import { applyCaptionLayout, pickCaptionLayout, repairSentenceStubs } from "@/lib/caption-layout";
+import { ensureMinimumStory, layoutFinalStory, MIN_CAPTION_SENTENCES, storySentenceCount } from "@/lib/caption-length";
+import { dropOrphanParticle, applyCaptionLayout, pickCaptionLayout, repairSentenceStubs } from "@/lib/caption-layout";
+import {
+  ensureDiscoveryMention,
+  finishDiscoveryMention,
+  pickDiscoveryMention,
+} from "@/lib/discovery-mention";
+import {
+  ensureCoverPlaceKeyword,
+  ensurePlanInTitles,
+  ensurePlanOnCover,
+  ensureTitlePlaceKeywords,
+  pickPlaceWordPlan,
+} from "@/lib/place-keyword";
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
-import { ensureCaptionEmojis, tidyEmojiPunctuation, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
+import { dropRepeatedClauses, praiseEggRice, repairAwkwardPhrases } from "@/lib/natural-phrases";
+import { focusCover, focusLines, focusTitles } from "@/lib/headline-focus";
+import { fitCoverLength } from "@/lib/cover/cover-length";
+import { dropInventedChance, dropInventedDetails } from "@/lib/invented-details";
+import { closeEmojiEndings, ensureCaptionEmojis, fixFruitEmojisInTitles, spaceAfterEmoji, tidyEmojiPunctuation } from "@/lib/caption-emoji";
 import {
   buildSystemPrompt,
   buildUserPrompt,
@@ -21,6 +38,7 @@ import { normalizeHashtags } from "@/lib/hashtags";
 import { resolveGenerationContext } from "@/lib/generation/context";
 import { DeploymentMismatchError } from "@/lib/deployment/config";
 import { assertDeploymentOutput } from "@/lib/deployment/isolation";
+import { applyLocationStyle, pickLocationStyle } from "@/lib/location-style";
 import {
   finalizeOfficialLocationTime,
   planLocationTime,
@@ -114,6 +132,11 @@ async function fileToImagePart(file: File) {
   };
 }
 
+/** Last wording check on every line of the post. */
+function finishWording(text: string) {
+  return repairAwkwardPhrases(dropOrphanParticle(text));
+}
+
 export async function POST(request: Request) {
   const startedAt = Date.now();
   const generationId = randomUUID();
@@ -143,6 +166,9 @@ export async function POST(request: Request) {
     payload.branchId = generationContext.branchId;
     payload.campaignId = generationContext.campaignId;
     payload.branch = generationContext.branch.surveyValue as GenerateRequestBody["branch"];
+    // Drawn first, so every store draws the same way whatever its location plan needs.
+    const placeWords = pickPlaceWordPlan(payload.branch);
+    payload.placeWords = placeWords;
     const locationPlan = planLocationTime({
       branch: payload.branch,
       placement: payload.requiredLocationPlacement,
@@ -168,6 +194,12 @@ export async function POST(request: Request) {
     Object.assign(payload, pickStoryScope(answers));
     const captionLayout = pickCaptionLayout(payload.previousCaption);
     payload.captionLayout = captionLayout;
+    const discoveryMention = pickDiscoveryMention({
+      source: payload.discoverySource,
+      note: answers.diningExperienceNote,
+      previousCaption: payload.previousCaption,
+    });
+    payload.discoveryMention = discoveryMention;
 
     const photos = form
       .getAll("photos")
@@ -528,7 +560,7 @@ export async function POST(request: Request) {
     });
     const varied = ensureGenerationVariation({
       titles: finalTitles,
-      caption: diversified.caption,
+      caption: closeEmojiEndings(diversified.caption),
       coverTitle: finalCover.title,
       coverSubtitle: finalCover.subtitle,
       plan: variationPlan,
@@ -649,23 +681,48 @@ export async function POST(request: Request) {
       { titles: headlineTitles, caption: allocated.caption },
       { titles: headlineTitles, caption: locatedCaption },
     );
-    const laidOutCaption = applyCaptionLayout(repairSentenceStubs(locatedCaption), captionLayout);
+    const factualLine = (line: string) =>
+      praiseEggRice(dropInventedChance(line, payload.diningExperienceNote), payload.diningExperienceNote, recommendTo);
+    const toldCaption = ensureDiscoveryMention(
+      dropRepeatedClauses(
+        dropInventedDetails(
+          repairAwkwardPhrases(factualLine(repairSentenceStubs(locatedCaption))),
+          payload.diningExperienceNote,
+        ),
+      ),
+      discoveryMention,
+    );
+    const placeStory = (minSentences: number) => {
+      const laidOut = applyCaptionLayout(
+        ensureMinimumStory(
+          toldCaption,
+          { note: payload.diningExperienceNote, dishes: coverContext.dishes, recommendTo, enjoyMost },
+          minSentences,
+        ),
+        captionLayout,
+      );
+      const placed = finalizeOfficialLocationTime({
+        caption: laidOut,
+        branch: payload.branch,
+        placement: locationPlan.placement,
+        format: locationPlan.format,
+        previousPlacement: payload.previousLocationPlacement,
+        previousFormat: payload.previousLocationFormat,
+        recentFormats: payload.previousLocationFormats,
+        inlineStyle: locationPlan.inlineStyle,
+        inlineSlot: locationPlan.inlineSlot,
+      });
+      return { laidOut, placed: { ...placed, caption: layoutFinalStory(placed.caption, captionLayout) } };
+    };
+    // The location step can take out a sentence that only named the place, so a short result is topped up once more.
+    let placedStory = placeStory(MIN_CAPTION_SENTENCES);
+    if (storySentenceCount(placedStory.placed.caption) < MIN_CAPTION_SENTENCES) placedStory = placeStory(MIN_CAPTION_SENTENCES + 1);
+    const { laidOut: laidOutCaption, placed: located } = placedStory;
     snap(
       "applyCaptionLayout",
       { titles: headlineTitles, caption: locatedCaption },
       { titles: headlineTitles, caption: laidOutCaption },
     );
-    const located = finalizeOfficialLocationTime({
-      caption: laidOutCaption,
-      branch: payload.branch,
-      placement: locationPlan.placement,
-      format: locationPlan.format,
-      previousPlacement: payload.previousLocationPlacement,
-      previousFormat: payload.previousLocationFormat,
-      recentFormats: payload.previousLocationFormats,
-      inlineStyle: locationPlan.inlineStyle,
-      inlineSlot: locationPlan.inlineSlot,
-    });
     snap(
       "finalizeOfficialLocationTime",
       { titles: headlineTitles, caption: laidOutCaption },
@@ -678,8 +735,10 @@ export async function POST(request: Request) {
     const hashtags = normalizeHashtags(compliant.hashtags, payload.previousHashtags ?? [], {
       branchId: payload.branchId,
     }).map((tag) => applyBrandSpelling(tag, brandSpelling)) as typeof compliant.hashtags;
+    const dinerPoints = { note: payload.diningExperienceNote, recommendTo, enjoyMost: payload.enjoyMost };
+    const chosenTitles = headlineTitles.map(factualLine) as typeof headlineTitles;
     const polishedTitles = fixFruitEmojisInTitles(
-      ensureTitleFormats(headlineTitles, previousTitles, {
+      ensureTitleFormats(focusTitles(chosenTitles, dinerPoints, located.caption), previousTitles, {
         ...titleOptions,
         caption: located.caption,
       }),
@@ -697,20 +756,40 @@ export async function POST(request: Request) {
       recommendTo: payload.recommendTo,
       enjoyMost: payload.enjoyMost,
     });
-    const fittedCover = alignCoverWithCaption({
+    const alignedCover = alignCoverWithCaption({
       coverTitle: distinctHeadlines.coverTitle,
       coverSubtitle: distinctHeadlines.coverSubtitle,
       caption: located.caption,
       context: coverContext,
     });
-    const spelledTitles = distinctHeadlines.titles.map((title) =>
-      applyBrandSpelling(scrubForeignBranchFacts(title, payload.branch), brandSpelling),
-    ) as typeof headlineTitles;
-    const spelledCaption = applyBrandSpelling(tidyEmojiPunctuation(located.caption, true), brandSpelling);
-    const spelledCover = {
-      title: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch), brandSpelling),
-      subtitle: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch), brandSpelling),
-    };
+    const fittedCover = focusCover(
+      fitCoverLength({ title: factualLine(alignedCover.coverTitle), subtitle: factualLine(alignedCover.coverSubtitle) }),
+      distinctHeadlines.titles,
+      dinerPoints,
+      located.caption,
+    );
+    const spelledTitles = ensurePlanInTitles(
+      ensureTitlePlaceKeywords(
+        focusTitles(distinctHeadlines.titles, dinerPoints, located.caption).map((title) =>
+          applyBrandSpelling(finishWording(scrubForeignBranchFacts(title, payload.branch)), brandSpelling),
+        ) as typeof headlineTitles,
+        payload.branch,
+      ),
+      brandSpelling.mall,
+      placeWords,
+      payload.branch,
+      focusLines(dinerPoints, located.caption),
+    );
+    const officialCaption = finishDiscoveryMention(
+      applyBrandSpelling(finishWording(spaceAfterEmoji(tidyEmojiPunctuation(located.caption, true))), brandSpelling),
+      discoveryMention,
+    );
+    const spelledCaption = applyLocationStyle(officialCaption, payload.branch, pickLocationStyle());
+    const placedCover = ensureCoverPlaceKeyword({
+      title: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.title, payload.branch)), brandSpelling),
+      subtitle: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.subtitle, payload.branch)), brandSpelling),
+    }, payload.branch);
+    const spelledCover = ensurePlanOnCover(placedCover, brandSpelling.mall, placeWords, payload.branch);
     snap(
       "applyBrandSpelling",
       { titles: distinctHeadlines.titles, caption: located.caption },
@@ -719,7 +798,7 @@ export async function POST(request: Request) {
     snap("response", { titles: spelledTitles, caption: spelledCaption }, { titles: spelledTitles, caption: spelledCaption });
 
     assertDeploymentOutput(
-      [spelledTitles.join("\n"), spelledCaption, hashtags.join(" "), spelledCover.title, spelledCover.subtitle].join(
+      [spelledTitles.join("\n"), officialCaption, hashtags.join(" "), spelledCover.title, spelledCover.subtitle].join(
         "\n",
       ),
     );

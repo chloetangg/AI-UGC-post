@@ -108,12 +108,38 @@ export const NEGATIVE_RESIDUAL_PATTERNS = [
   },
 ] as const;
 
+/**
+ * A complaint word the diner says did NOT happen (没踩雷, 价格不贵, 没有让人失望) is praise. Swapping only the
+ * complaint word would leave 没可以根据个人口味选择, so these stay whole. 绝对不会踩雷 is still a hard claim.
+ */
+const NEGATED_COMPLAINT =
+  /(?:从来没有?|从没|没有|没|不会|不)(?:让(?:人|我|我们|大家))?(?:觉得|感到|感觉)?(?:很|太|有点)?失望|(?<!绝对)(?:不会|不算|不是很|没有很|没有|没|不)(?:觉得)?(?:很|太|特别|那么)?贵|(?:不会|不算|没有|不)难吃|没有?(?:一道|哪道|一样|什么)?(?:菜)?不(?:好吃|喜欢)的/g;
+
+const NEGATED_BAD_LUCK = /(?<!绝对)(从来没有?|从没|没有|没|不会|不)(?:再)?踩(过)?雷/g;
+
+export function stripNegatedComplaints(text: string) {
+  return text.replace(NEGATED_BAD_LUCK, "").replace(NEGATED_COMPLAINT, "");
+}
+
+/** Runs a rewrite with every denied complaint kept whole. 没踩雷 becomes 没让人失望. */
+export function keepNegatedComplaints(text: string, rewrite: (input: string) => string) {
+  const kept: string[] = [];
+  const masked = text
+    .replace(NEGATED_BAD_LUCK, (_all, no: string, past?: string) => `${no}让人失望${past ?? ""}`)
+    .replace(NEGATED_COMPLAINT, (span) => `\uE100${String.fromCharCode(0xe200 + kept.push(span) - 1)}`);
+  return rewrite(masked).replace(/\uE100([\uE200-\uE2FF])/g, (_all, slot: string) => kept[slot.charCodeAt(0) - 0xe200] ?? "");
+}
+
 function sortedNegativePhrases() {
   return NEGATIVE_PHRASE_RULES;
 }
 
 export function neutralizeHarshNegatives(text: string) {
-  if (!text) return text;
+  return text ? keepNegatedComplaints(text, neutralizeComplaints) : text;
+}
+
+/** Without the kept spans: call it inside keepNegatedComplaints. */
+export function neutralizeComplaints(text: string) {
   let next = text;
   for (const rule of sortedNegativePhrases()) {
     if (!rule.phrase) continue;
@@ -127,7 +153,8 @@ export function neutralizeHarshNegatives(text: string) {
   return next;
 }
 
-export function findHarshNegativeHits(text: string) {
+export function findHarshNegativeHits(raw: string) {
+  const text = stripNegatedComplaints(raw ?? "");
   if (!text) return [] as Array<{ phrase: string; replacement: string }>;
   const hits: Array<{ phrase: string; replacement: string }> = [];
   const seen = new Set<string>();
@@ -185,9 +212,8 @@ Do NOT invent 超好吃 / 必吃 / 性价比超高 / 超划算 / 人气爆棚 / 
 Neutral wording, same direction, not false praise:
 贵/太贵/价格有点贵 → 价格偏高; 难吃/太难吃 → 泰餐口味比较看个人喜好; 不好吃 → 口味因人而异; 踩雷 → 可以根据个人口味选择; 避雷 → 建议根据个人喜好选择; 不推荐 → 适合不同口味需求的人群; 不值得 → 可以结合预算和需求考虑; 性价比低 → 价格和个人预期有所不同; 失望 → 与个人预期有所不同; 不喜欢 → 个人口味偏好不同; 很普通/没什么特别 → 整体风味比较经典; 服务不好 → 用餐高峰期服务可能会比较慢; 态度不好 → 和店员沟通可能需要多一些耐心; 不会再来 → 更适合尝试不同类型餐厅的人; 不会回购 → 是否再次选择可以根据个人喜好决定; 抽奖送东西 → 有互动活动和礼品; 为了抽奖才来 → 活动提供额外互动体验.
 
-These neutralized meanings apply to the Xiaohongshu caption AND any cover text derived from customer feedback. Never put the raw negative on the cover.
-If the full phrase is too long for mainTitle (4–10) or subTitle (6–15), use a shorter sibling of the SAME meaning: 口味看个人喜好 / 整体风味比较经典 / 价格看个人预期. Never 难吃 / 性价比低 / 很普通 / 服务不好 / 态度不好 / 不会回购.
-If price or activity is relevant on cover, also fine: 价格偏高 / 互动抽奖活动 / 曼谷特色泰餐 / ${mallText().name}美食.
+These neutralized meanings belong in the CAPTION ONLY. No title, mainTitle, or subTitle carries a complaint, raw or neutralized: not 口味看个人喜好, not 价格偏高. Write those lines about something the customer liked, or plainly about the place and 泰餐, without praise they did not give.
+With nothing good to name, these are fine on the cover: 曼谷这家泰餐店 / 在曼谷商场里吃泰餐 / ${mallText().name}美食.
 
 COVER mainTitle / subTitle must NEVER use raw negatives: 贵 / 太贵 / 难吃 / 不好吃 / 踩雷 / 避雷 / 不推荐 / 不值得 / 失望 / 抽奖送东西 / 贵到吃不起 / 性价比低 / 很普通 / 没什么特别 / 服务不好 / 态度不好 / 不会回购.
 
@@ -195,5 +221,5 @@ PRIORITY when transforming: 1) verified brand / menu facts 2) actual customer ex
 Never invent extra incidents, wait times, staff names, or praise the customer did not give.
 The approved 服务不好 softening is a general, non-confrontational framing — do not add a made-up peak-hour story around it.
 
-Tone: natural Xiaohongshu, objective, friendly, non-confrontational. Do not sound like a complaint reply. Weave the neutralized meaning into the caption (and cover, if relevant) as part of the story.`;
+Tone: natural Xiaohongshu, objective, friendly, non-confrontational. Do not sound like a complaint reply. Weave the neutralized meaning into the caption as part of the story.`;
 }

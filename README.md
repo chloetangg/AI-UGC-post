@@ -31,7 +31,7 @@
 2. 1–2 星：进入反馈页「欢迎告知我们有待优化的地方」，意见必填。点「提交评价」后，星级和完整意见写进 MongoDB，写入成功才到感谢页「感谢你的反馈！/ 感谢你的评价，请向店员出示此页面」，只有一个「重新评分」按钮。写入失败时留在反馈页，显示「评分没有保存成功，请检查网络后重试。」，可以再点一次。不进入后面的填写，也不生成帖子
 3. 3–5 星：点「继续评价」时用**一个请求**同时写入评分（`rating_submitted`）和 `form_submit`，写入成功才进入体验页「这次 Baan Ying 用餐体验怎么样？」：喜欢的点、推荐菜、推荐理由、用餐补充说明、你是怎么知道我们的、本餐开销、来自哪里、上传 1–5 张照片。写入失败时留在第一步并显示同一句提示；连续第二次失败就放行进入体验页（只在控制台记一条警告）
 4. Generating：体验页必填项都通过后点「生成我的帖子」，记一次 `generate`。结果页每点一次「重新生成」、生成失败页每点一次「重新生成」（英文 Try again），也各记一次。一次文本请求写出标题 + 正文 + 5 个标签 + 封面 mainTitle / subTitle + 封面照片选择；地点按本轮模式写入或由系统追加，再调用 Cover Composer 自动生成封面
-5. POST：看封面、换封面风格（Style 1–6）、选正文标题、改正文、改标签
+5. POST：看封面、换封面（1–7，照照片数量显示）、选正文标题、改正文、改标签
 6. SHARE：点「去发布」后选择小红书（系统分享发图）或大众点评（复制文案后手动发布）
 
 生成目标口吻：
@@ -225,7 +225,7 @@ git push origin <commit>:refs/heads/live/baan-ying-centralworld
         ↓ 必填都通过后点「生成我的帖子」→ generate（initial）
 Generating（1 次模型请求 → 地点按本轮模式处理 → 1 次 Cover Composer）→ 成功时 generation_complete
         ↓                                   失败页点「重新生成」→ generate（retry）
-POST（看封面 / 换 Style 1–6 / 选正文标题 / 改正文 / 改标签；「重新生成」→ generate（regenerate））
+POST（看封面 / 换封面 1–7 / 选正文标题 / 改正文 / 改标签；「重新生成」→ generate（regenerate））
         ↓
 SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 ```
@@ -269,7 +269,7 @@ SHARE（点「去发布」打开系统分享；可复制文案、保存图片）
 | `/c/[campaignId]/preferences` | 重定向到 experience |
 | `/c/[campaignId]/upload` | 重定向到 experience（照片已并入 RATE） |
 | `/c/[campaignId]/generating` | 生成中 |
-| `/c/[campaignId]/result` | POST：封面 / Style 1–6 / 标题 / 正文 / Hashtags |
+| `/c/[campaignId]/result` | POST：封面 1–7 / 标题 / 正文 / Hashtags |
 | `/c/[campaignId]/publish` | SHARE：点「去发布」打开系统分享；可复制文案、保存图片 |
 | `/c/[campaignId]/privacy` | 隐私政策全文 |
 
@@ -335,7 +335,7 @@ YOU 页标题：
 - EN：Thank you for sharing!
 - 泰文：ขอบคุณที่ร่วมแชร์!
 
-以上是旧 YOU 页的记录。现在点体验页「生成我的帖子」时，会把来自哪里、餐费、怎么知道我们的、用餐补充说明写进 `submissions`（见第 9 节）；生成成功时再写一份到 `generations`。刷新后表单仍清空。
+以上是旧 YOU 页的记录。现在点体验页「生成我的帖子」时，会把来自哪里、餐费、怎么知道我们的、哪位店员服务、用餐补充说明写进 `submissions`（见第 9 节）；生成成功时再写一份到 `generations`。刷新后表单仍清空。
 
 ---
 
@@ -370,7 +370,7 @@ YOU 页标题：
 
 联系邮箱：**admin@trendplay.com.sg**（可点 `mailto`）。
 
-政策正文写明：回答会在活动结束后保存最多 12 个月。**当前实现：** 点「生成我的帖子」时写入 `submissions`（来自哪里、餐费、怎么知道我们的、用餐补充说明）；生成成功再写入 Mongo `generations`（YOU / RATE 快照 + 用餐补充说明 + 3 个标题、正文、5 个 hashtag、封面标题、封面副标题、token 费用）。照片、封面 JPEG、策略不入库。刷新后浏览器表单仍清空。1–2 星不生成，因此不写 `generations`。
+政策正文写明：回答会在活动结束后保存最多 12 个月。**当前实现：** 点「生成我的帖子」时写入 `submissions`（来自哪里、餐费、怎么知道我们的、哪位店员服务、用餐补充说明）；生成成功再写入 Mongo `generations`（YOU / RATE 快照 + 用餐补充说明 + 3 个标题、正文、5 个 hashtag、封面标题、封面副标题、token 费用）。照片、封面 JPEG、策略不入库。刷新后浏览器表单仍清空。1–2 星不生成，因此不写 `generations`。
 
 ---
 
@@ -381,17 +381,21 @@ YOU 页标题：
 | # | 问题 | 必填 | 选项 |
 | --- | --- | --- | --- |
 | 1 | How much is the total expenses for this meal? | 必填 | THB 金额；生成成功后写入 `generations.mealExpenseThb` |
-| 2 | What did you enjoy most? | 多选可选 | The food / flavors / presentation / variety / atmosphere / service / overall experience |
-| 3 | What dish would you recommend the most? | 多选可选 | River Prawn Tom Yum / Crab Meat Curry / Stir-Fried Morning Glory / Pineapple Fried Rice / Mango Sticky Rice / Scrambled Egg Rice / Lemon Sea Bass / Garlic Shrimp / Sweet and Sour River Prawns / Green Curry Beef / Others（可填其他） |
+| 2 | What did you enjoy most? | 必填，多选 | The food / flavors / presentation / variety / atmosphere / service / overall experience |
+| 3 | What dish would you recommend the most? | 必填，多选 | River Prawn Tom Yum / Crab Meat Curry / Stir-Fried Morning Glory / Pineapple Fried Rice / Mango Sticky Rice / Scrambled Egg Rice / Lemon Sea Bass / Garlic Shrimp / Sweet and Sour River Prawns / Green Curry Beef / Others（可填其他） |
 | 4 | Tell us more about your dining experience | 必填 | 多行文本框；用于生成，也写入 `submissions` / `generations` |
-| 5 | How do you know about us? | 单选可选 | Google Maps / Rednote（小红书）/ Dianping（大众点评）/ Friend recommendation / Walk in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
-| 6 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
+| 5 | How do you know about us? | 必填，单选 | Google Maps / Rednote（小红书）/ Dianping（大众点评）/ Friend recommendation / Walk in / Others（选 Others 出现输入框，最多 200 字）。再点一次取消。写入 `submissions.discoverySource` / `discoverySourceOther`，**不传给 AI**。选项和顺序在 `types/content.ts` 的 `DISCOVERY_SOURCES` |
+| 6 | Where are you from? | 必填 | 国家 |
+| 7 | Which staff member served you? | 选填 | 单行文本框，最多 100 字，不填也能继续。写入 `submissions.servedBy`，**不传给 AI**，不会出现在帖子里 |
+| 8 | Photos | 至少 1 张 | 1–5 张 JPG / JPEG / PNG / WEBP |
+
+**四家店的题目除了第 7 题（店员）都必答**（`lib/review-form.ts` 的 `unansweredQuestions`）。选了 Others / 其他，就必须填旁边的输入框。没填完就点「生成我的帖子」时，漏答的题显示红字，页面跳到第一道漏答的题。
 
 **推荐理由不再问顾客。**「Why do you recommend it?」已从问卷删除，但每道菜的 3 个理由（`lib/recommendation-reasons.ts` 的 `DISH_RECOMMENDATION_REASONS`）仍是生成素材：点「Generate My Post」时，每道选中的菜（Others 除外）随机抽 1 个理由，当作顾客选的推荐理由传给生成（`pickRecommendationReasons`）。服务器端对推荐理由的处理不变。
 
 中文菜名（问卷显示 / 标题与正文全称）：河虾冬阴功汤、咖喱蟹肉、炒空心菜、菠萝炒饭、芒果糯米饭、滑蛋饭、青柠蒸鲈鱼、蒜炒虾仁、酸甜酱炒河虾、青咖喱牛肉、其他。封面叠字用短称：冬阴功、咖喱蟹肉、炒空心菜、菠萝炒饭、芒果糯米饭、滑蛋饭、青柠蒸鲈鱼、蒜炒虾仁、酸甜酱炒河虾、青咖喱牛肉。英文青柠蒸鲈鱼为 Steamed Sea Bass with Lime，泰文为 ปลากะพงนึ่งมะนาว。
 
-另有必填的「来自哪里」（国家）。点「生成我的帖子」进入 Generating，同时把来自哪里、餐费、怎么知道我们的、补充说明写入 `submissions`（失败只打日志 `[submissions] origin save failed`，不挡住生成）；生成成功后再写入 `generations`。
+另有必填的「来自哪里」（国家）。点「生成我的帖子」进入 Generating，同时把来自哪里、餐费、怎么知道我们的、哪位店员服务、补充说明写入 `submissions`（失败只打日志 `[submissions] origin save failed`，不挡住生成）；生成成功后再写入 `generations`。
 
 补充说明标题下**不再**显示「中文按字计算…」这类说明。输入框下方仍显示 `{count} / 10`。至少 **10 个计数单位** 才能继续：
 
@@ -440,7 +444,7 @@ YOU 页标题：
 | 中文产品名 | 小红书 |
 | 泰文产品名 | เสี่ยวหงชู |
 | Origins 国名 | EN 用英文国名；中文用 `nameZh`；泰文用 `Intl.DisplayNames(["th"])` |
-| 封面风格名 | EN `Style 1`–`Style 6`；中文 `风格 1`–`风格 6`；泰文 `สไตล์ 1`–`สไตล์ 6` |
+| 封面名 | EN `Cover 1`–`Cover 7`；中文 `封面 1`–`封面 7`；泰文 `ปก 1`–`ปก 7` |
 | `/analytics` | 内部看板，英文，无语言切换 |
 
 **UI 语言和 AI 内容语言完全分开。**
@@ -616,7 +620,7 @@ KSP-03 Family Recipes & Heritage 是低频策略，不默认写 1999 / Auntie Yi
 
 每个标题只讲一个点。不要用逗号、`｜` 或冒号把两个卖点拼在一起。不要三个都是「菜名 + 好吃 / 滑嫩 / 刚刚好 / 必吃」。可以换成发现、当时的情境、还想再吃，或别人的推荐，但必须是顾客原文里有的。不要三个都以店名、「终于」「不得不说」或问句开头。不要默认写成广告句（POV、Must-have、终于找到、你需要这个）。这些话只有顾客原文真的是这个意思时才可以用。
 
-曼谷搜索词是辅助，不是题目本身。可以自然放进已经完整的那一句。不要每句都塞同一个词，也不要用「必吃」当正文标题卖点。提示词不要求标题和封面必须出现商场名。顾客没写逛街时，不要写成「商场里吃泰餐」或「逛街顺便吃泰餐」。本地 `ensureGroundedHeadlineCopy` 只在标题、封面都没有商场名、顾客自己写了商场、而且某条标题本来就在说「逛 / 商场」时，把本店商场名嵌进那条标题；不会为了加商场名改写合格的标题，也不会写成另一家店。本地也不再为了凑曼谷搜索词改写标题：合格的标题里没有搜索词，就原样保留。
+曼谷搜索词是辅助，不是题目本身。可以自然放进已经完整的那一句。不要每句都塞同一个词，也不要用「必吃」当正文标题卖点。每篇有一个标题带商场名，只当地点用（见「标题和封面必有地点词」）。顾客没写逛街时，不要写成「商场里吃泰餐」或「逛街顺便吃泰餐」。本地 `ensureGroundedHeadlineCopy` 只在标题、封面都没有商场名、顾客自己写了商场、而且某条标题本来就在说「逛 / 商场」时，把本店商场名嵌进那条标题；不会为了加商场名改写合格的标题，也不会写成另一家店。本地也不再为了凑曼谷搜索词改写标题：合格的标题里没有搜索词，就原样保留。
 
 **格式必须有变化。** 至少一句是纯文字。每一批 3 个标题里至少 1 个带表情，通常是 1–2 个标题各带 1 个。放在句首或句尾，不粘在菜名后面，也不跟正文用同一种摆法，三个标题也不能共用同一种表情位置。表情的选择和语气跟这一轮 Human Style 走。不为了凑数在每个标题里堆表情。顾客写了「不要表情 / 不要 emoji / 无表情」时，这个要求优先，不为了凑满 1 个而加。本地会把菜名上的表情挪到句首或句尾；三个都没有、而且顾客没有禁止时，补 1 个和这句内容相配的（食物对食物，否则按感受：舒服 😌、好吃 😋、想再点 🤤、喜欢 🥰、没想到 👀、逛 🛍️、拍照 ✨、家人朋友 ☺️）。三个都带时去掉一个，保证至少一个纯文字。同一个表情不在两条标题里重复。配错的食物表情会换成对的，对不上就去掉。最后一次表情整理在所有标题改写之后，之后的封面去重只改封面，不再动标题。🇹🇭 大约每 5 个标题出现一次，只能放在句首，一批三个标题里最多一个。禁止「🇹🇭 + 关键词 + 冒号或 ｜」。
 
@@ -640,6 +644,8 @@ KSP-03 Family Recipes & Heritage 是低频策略，不默认写 1999 / Auntie Yi
 
 **篇幅：** 至少 3 句，不要每次都刚好 3 句。普通输入大约 3–6 句；信息多时最多大约 8 句。只写最有用的 2–4 个点，不要为了写全问卷而加长，也不要编造句子来凑数。本地长度带的上限是 240 个汉字左右。
 
+**最短 3 句，而且不分段**（`lib/caption-length.ts`）：故事不到 3 句时，用顾客自己选的内容补上，先补还没写到的推荐菜，再补「最喜欢什么」，和差评相反的不补。3 句或以下固定一段，4 句起才按版式分段。重新生成时，如果程序重写的版本不到 3 句，就用回 AI 写的那篇。
+
 正文偏短时，本地会从顾客证据里补一两句。正文里已经出现某件事的关键词时，不再追加同一件事。顾客原话里带商场名或店名的那一句，模型常换说法，所以另有一道检查：例如顾客写「就在{商场}上班」，正文已经写了「上班就在附近」，就不再在文末追加「就在{商场}上班」。这道检查是保守的，去掉商场名和店名后剩下的词要在正文同一个逗号分句里全部出现才算已经写过，剩下不到 3 个字的不算。
 
 **来由要留着。** 顾客写了为什么来，就从那里起笔，而且这是整篇的骨架，不是中间带过的一句。朋友推荐和「终于约上 / 总算约上」写在同一处，放在菜的前面，不先写菜再回头说来由，也不把这两句拆开各说一遍。笔记里没有来由时，不编「朋友推荐过来的」或「逛完商场刚好来吃」。例如「跟着同事的推荐过来的太好吃啦」，保留「同事推荐 → 来试试 → 发现好吃」。「老婆上次来就说很好吃，这次带着一家人来了」是老婆来过、觉得好吃、这次带家人回来，不是「在商场吃正宗泰餐」或「逛完商场来吃」。不要把原句解释成「这次是因为……所以……」。同事推荐不是「和同事一起来」，除非原文就是这么写的。顾客没写逛街、商场或店名时，不要为了完整而在开头介绍餐厅，也不要把「来了这家店」粘到一道菜后面。顾客没写逛街时，本地会去掉凭空出现的「逛完」。模型把来由丢掉时，本地用顾客原文补回，不另写一句套话。
@@ -648,9 +654,11 @@ KSP-03 Family Recipes & Heritage 是低频策略，不默认写 1999 / Auntie Yi
 
 **段落：** 先从来由写，再按顾客写到菜的顺序写菜，不按信息量把一道菜提前，最后才是服务或有依据的收尾。段数随内容变，不固定四段。一段最多 3 句，通常 2 或 3 句。模型已经分成段落、而且每段不超过 3 句时，本地保持原来的段落和句序，只在段内去掉没有依据的空话和重复味道，不再整篇重排成同一种「到店、菜、收尾」。没有段落、或某段超过 3 句时，才按这个顺序重组（`arrangeDiningStory`，由 `enforceCustomerEvidence` 调用）。4 句拆成 2+2，5 句拆成 3+2，不会为了凑规则拆成一句一段。一段只有 1 句只用于真正需要强调的时候。段和段之间是空行（caption 字符串里的 `\n\n`）。地点清理不再把空行收成空格。inline 会把地点句和紧跟着的「总算约上」并进同一段，合起来仍不超过 3 句。standalone 去掉商场名和店名，但留下「朋友之前提过」这类来由。返回给前端之前这段结构还在。
 
-**每篇的版式不一样：** `lib/caption-layout.ts` 每次抽一种版式：整段、短开头加正文、正文加一句补充、前后两半、一句一行、长短不一的三段。重新生成时不抽和上一篇段数相同的版式。版式写进 prompt，模型写完、本地整理完之后，`applyCaptionLayout` 再按句子重新分段，不增删、不改写、不移动句子。它在最后一步，所以上面说的段数和每段句数以这里为准。`repairSentenceStubs` 同时去掉「最后用。」这种半句话，把「对了。」接回下一句。
+**每篇的版式不一样：** `lib/caption-layout.ts` 每次抽一种版式：整段、短开头加正文、正文加两句补充、前后两半、菜品列表、长短不一的三段。一道菜一句话的句子一定放在同一段，或者用「菜品列表」：每道菜一行，前面放那道菜的表情（最多 3 道）。结尾不会只剩一句短句单独成段，20 字以上的长句可以。超过 80 字的正文一定会分段或用菜品列表，除非全篇只讲菜又排不成列表。开头不会是「位置也很方便」（`repairOpening`）：移到后面，写成「餐厅的位置也很方便」。重新生成时不抽和上一篇段数相同的版式。版式写进 prompt，模型写完、本地整理完之后，`applyCaptionLayout` 再按句子重新分段，不增删、不改写、不移动句子。它在最后一步，所以上面说的段数和每段句数以这里为准。`repairSentenceStubs` 同时去掉「最后用。」这种半句话，把「对了。」接回下一句。
 
 **最多写 2–3 道菜：** 顾客选超过 3 道时，`lib/story-scope.ts` 只留 2–3 道来写。用餐说明里写到的菜优先，其余随机，所以重新生成可能换菜。问卷答案原样存进数据库，不受影响。
+
+**从哪里知道我们：** 问卷「你是怎么知道我们的？」的答案会写进正文（`lib/discovery-mention.ts`）。小红书写「小🍠推荐」，Google 地图和大众点评写「网上评价很高分」，朋友推荐写「朋友推荐」，路过进店写「路过进店」，「其他」不写。每次生成有三分之一的机会写，上一篇写过，重新生成的那篇就不写。用餐说明里已经写了怎么来的，就以顾客写的为准，不再加。只写在正文里，一篇一次；模型漏写时本地补一句。处理过程中先用「小红薯推荐」，最后才换成「小🍠推荐」，因为句子中间的表情会被当成句尾。
 
 **段落还原：** `ensureGenerationVariation` 和 `ensureContentLock` 按句处理，可能把模型写的段落压平。两处处理完都用 `keepParagraphBreaks`（`lib/caption-story.ts`）对照处理前的正文还原换行：原来每段的首句（去掉表情和标点后至少 4 个字）在原文里只出现一次、在处理后的正文里正好找到一处、而且和其他段的先后顺序一致，才在那句前面补回空行。它只插入空行，不新增、删除、改写或移动句子；某段首句对不上时，这段不还原，保持处理后的样子。`ensureGenerationVariation` 判定要重写整篇正文时，用重写后的结构，不做还原。
 
@@ -700,7 +708,7 @@ KSP-03 Family Recipes & Heritage 是低频策略，不默认写 1999 / Auntie Yi
 | 踩雷 | 可以根据个人口味选择 |
 | 抽奖送东西 | 有互动活动和礼品 |
 
-封面字数不够时用更短同义：口味看个人喜好 / 整体风味比较经典 / 价格看个人预期。禁止把难吃改成超级好吃。
+中性化后的意思只写在正文。标题和封面不写负面内容，中性化过的也不写（`isComplaintLine`，`lib/evidence-priority.ts`）：换成顾客喜欢的点；没有可写的点就写「曼谷这家泰餐店」。禁止把难吃改成超级好吃。
 
 本地整理时，用餐说明里的负面短句（如「有点咸」「服务有点慢」）不拿来当标题、封面或正文的卖点，也不因为某个勾选标签是好评，就把顾客说过的负面意思写成好评。这是本地检查覆盖的范围，不保证模型输出完全没有偏差。
 
@@ -798,7 +806,7 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 - **Prompt 约束**（`formatCoverTitleStaticRules`，`lib/cover/cover-rules.ts`，两种 provider 都发）：主标题留的悬念必须在正文里兑现；副标题写另一件有依据的事实，没有第二个点时不编；不编菜；搜索词只是可选。模型是否照做，代码不能保证。
 - **本地代码检查**：`alignCoverWithCaption` 只对照最终正文检查菜名和对菜的夸奖。服务、环境、同伴、体验等其他点，不和最终正文对照。另外，封面排版 `layoutCoverOverlay`（`lib/cover/cover-title.ts`）通过 `inventsUnsupportedCoverClaim` 拦下少数固定说法，例如「服务真的很好」「帅老板」「像家里」「两个人」：顾客证据里没有对应的词时，这一行不用。这里的顾客证据包括用餐说明、选的菜、勾选标签、推荐理由和当时的标题、正文。它只覆盖这几类说法，而且对照的是顾客证据，不是最终正文。
 
-### 封面标题换行（Style 1–6 共用）
+### 封面标题换行
 
 优先级：
 
@@ -806,54 +814,43 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 2. **一行放得下就一行**（按设计字号）
 3. 一行会太小 → 两行
 4. 语义拆分：先主语 / 地点 / 对象，再谓语 / 情绪
-5. 再套各风格的对齐
+5. 再套各模版的对齐（封面 1 / 2 的标题本来就是两行）
 
 短而完整的标题不要强行拆成两行，也不丢字。
 
-### 显示名与内部 ID
+### 7 个封面模版
 
-UI 显示 **Style 1 … Style 6**（中文「风格 1–6」，泰文「สไตล์ 1–6」）。POST 页可点选；换风格只重打 `/api/compose-cover`，**不再调用 OpenAI**，也不重新分析照片或重写文案。
+版式照 Canva「SeedAI 小红书封面模板」的第 1、2、5、8、9、11 页，四家分店共用。每个模版的主标题都有最小字号（`TITLE_BOX`，`lib/cover/compose.ts`）：放不下就多分一行（最多 3 行），不缩小字。断行按实际宽度和词语选，例如 `one bangkok / 用餐空间很大`、`曼谷吃饭 / 能刷支付宝`；用 `scripts/validate-cover-text-size.ts` 检查。POST 页可点选；换封面只重打 `/api/compose-cover`，**不再调用 AI**。
 
-| UI | templateId |
-| --- | --- |
-| Style 1 | `top-stroke` |
-| Style 2 | `dual-line` |
-| Style 3 | `top-banner` |
-| Style 4 | `polaroid` |
-| Style 5 | `center-lower` |
-| Style 6 | `photo-only` |
+| 页面显示 | Canva 页 | templateId | 用几张照片 |
+| --- | --- | --- | --- |
+| 封面 1 | 1 | `big-title` | 1 |
+| 封面 2 | 2 | `tilted-stickers` | 1 |
+| 封面 3 | 5 | `stacked-pills` | 2 |
+| 封面 4 | 8 | `memo-note` | 2 |
+| 封面 5 | 9 | `grid-plain` | 4 |
+| 封面 6 | 11 | `grid-outline` | 4 |
+| 最后一个 | 无 | `photo-only`（没有字，只有照片） | 1 |
 
-自动选风格分两步（`autoMatchTemplate`）：先看模型给出的构图适合池 `suitableTemplateIds`；池空则用 Style 6。再在池内避开上一张和近期 9 张，随机挑一个。手动点选不走这套。
+自动选封面（`autoMatchTemplate`，`lib/cover/post-layout.ts`）只看照片数量，随机挑，照片用得最多的模版权重是 3 倍：
 
-Style 6 **仍生成** mainTitle / subTitle，但**不画在图上**。
+- 1 张：封面 1 / 2 / 没有字，机会一样
+- 2–3 张：封面 1–4 / 没有字，优先 3 / 4
+- 4 张或以上：全部 7 个，优先 5 / 6
 
-`top-stroke` / `dual-line`（Style 1 / 2）在 **4 张及以上照片** 时做 2×2 拼贴；标题 / 副标题 / 背景装饰叠在四宫格几何中心。1–3 张以及 Style 3–6 都是单图封面。输出 1080×1350。Vercel 上中文字体从 `public/fonts` 读取（`lib/cover/asset-path.ts` + `outputFileTracingIncludes`）。
+POST 页也只列出照片数量够用的封面。模型返回的 `selectedTemplateId` / `suitableTemplateIds` 不使用。
+
+封面 4（备忘录）的勾选行是副标题，加上最多两条正文里写到的事：先是其他菜，再是顾客说过的其他点（`memoCoverPoints`）；不够就少写，不编。时间是曼谷当下时间。
+
+输出 1080×1440（3:4，和 Canva 一样）。`lib/cover/compose.ts` 直接把字画成轮廓；字体从 `public/fonts` 读取（`lib/cover/asset-path.ts` + `outputFileTracingIncludes`），每个模版固定一种字体。
 
 ### 封面后的正文照片顺序
 
 合成封面 JPG **永远不进**正文幻灯。剩余原图规则：
 
-- **四宫格（Style 1 / 2 且 ≥4 张）：** 保留**全部**原图（含宫格里用过的），再重排顺序
-- **非四宫格：** 排除封面那张原图，正文不再出现同一张
+- **多图封面（封面 3–6）：** 保留**全部**原图，再重排顺序
+- **单图封面（封面 1 / 2 / 没有字）：** 排除封面那张原图，正文不再出现同一张
 - SHARE 发给小红书时：合成封面仍是 files 的第一张，后面才是上述原图
-
-### Style 3（`top-banner`）
-
-红色长方形横幅从左到右水平铺满；**标题和国旗保持水平正字**。
-
-泰国国旗加在**整句封面标题前面**，并走同一套一行 / 两行规则：
-
-- 一行放得下（算上国旗宽度）→ 国旗 + 整句
-- 需要两行 → 国旗只留在第一行开头，第二行是后半句
-
-国旗是绘制的旗帜图（`public/cover/thai-flag.png`），不是字体 emoji，避免合成时缺字。
-
-### 其他版式要点
-
-- Style 3 / 4：标题按该模板安全框对齐
-- Style 2：白 blob + 橙胶囊，不要把标题拆成两个白 blob
-- Style 4：标题在拍立得白边里，统一字号
-- Style 6：不叠字
 
 Cover Composer 失败时：「Cover generation failed」+ Retry Cover（只重打 `/api/compose-cover`，不再调用 OpenAI）。
 
@@ -1101,7 +1098,22 @@ Baan Ying
 - 重新生成只换呈现方式，不改官方事实
 - 返回前自检；不合格则用官方数据重套模板
 
-差的变化：把 `尚泰世界购物中心（centralwOrld）3楼` 改成 `CentralWorld 3F`，或把 `10:00–22:00` 改成 `10am–10pm`。
+**封面字数上限是硬限制**（`lib/cover/cover-length.ts`）：主标题最多 10 个字，副标题最多 15 个字（中文 1 字算 1，商场英文名算 1–2）。不管哪一步写出来的，画封面前都会再量一次，超过就取其中一句完整的短句，没有合适的就用安全标题。顾客用空格代替逗号时，空格也当作断句。
+
+**标题和封面必有地点词**（`lib/place-keyword.ts`）：地点后面不直接接菜名，`asok炒空心菜` 写成 `asok这家炒空心菜`（`separatePlaceFromDish`）。3 个标题每个都有、封面主标题或副标题至少一处有 `泰餐` / `曼谷` / 本店商场名其中一个，四家分店相同。每篇先抽签（`pickPlaceWordPlan`）：3 个标题随机分到这三个词，每个词用一次，所以每篇都有一个标题带商场名；封面从三个里随机抽一个。先由 prompt 要求 AI 照抽签结果写，最后再检查：没有地点词的自动补；三个标题都没有商场名时，随机挑一个改成带商场名；封面抽到商场而没写时，同样补上。补了会太长或读不通的那句不改。**商场名一定会出现在至少一个文案标题里**：三句都放不进时，抽到商场的那句换成「在（商场名）吃的这顿泰餐」。terminal 21 多一个词 `asok`：3 个标题从四个词里抽三个（商场名必中），封面四个词机会一样。封面 6 是纯照片，没有文字。
+
+**不完整的说法会修好**（`lib/natural-phrases.ts`）：`家庭感` 写成 `很有家的感觉`，`逛街顺路的泰餐` 写成 `逛街顺路吃的泰餐`；`吃饭很顺手` 写成 `吃饭很方便`；`逛街顺路吃的` 补成 `逛街顺路吃的泰餐`；`河虾冬阴功汤里的河虾` 写成 `河虾冬阴功汤里的虾`；`配饭很下饭` 写成 `很下饭`；标题和封面每一句都要说出好在哪里：只有「有点特别 / 让人记住 / 有点惊喜」这类空话时，换成顾客自己选的重点（`lib/headline-focus.ts`）；顾客没写过的服务动作（添水、换盘、剥虾）和细节（连吃两碗、想再试其他菜、随便找的、没记店名）会从正文拿掉（`lib/invented-details.ts`）；抽到商场时写成 `逛（商场名）顺路吃的泰餐`。封面换行不拆开 `逛街`、`顺路`。
+
+**楼层和时间的写法随机**（`lib/location-style.ts`）：每篇各抽一次，互相独立，只改 📍 / ⏰ 那几行，不改顾客自己写的话。
+
+| | 写法一 | 写法二 |
+| --- | --- | --- |
+| 楼层 | `3楼` | `3F` |
+| 营业时间 | `10:00–22:00` | `10am–10pm`（Siam Center 是 `10:30am–9pm`） |
+
+one bangkok 只有楼层会变，仍然不写营业时间。
+
+差的变化：改商场名（例如 `CentralWorld 3F`）、改楼层数字，或改营业时间本身。
 
 ### 13.5 返回前自检
 
@@ -1158,31 +1170,34 @@ centralwOrld 再加这 5 个，不能抽到 Siam Center 的标签：
 - `#centralworld泰餐`
 - `#centralworld泰餐推荐`
 
-Siam Center 再加这 5 个，不能抽到 centralwOrld 的标签：
+Siam Center 再加这 6 个，不能抽到 centralwOrld 的标签：
 
 - `#SiamCenter`
 - `#曼谷SiamCenter`
 - `#SiamCenter美食`
 - `#SiamCenter泰餐`
 - `#SiamCenter泰餐推荐`
+- `#暹罗商圈必吃泰餐`
 
-terminal 21 再加这 5 个：
+terminal 21 再加这 6 个：
 
 - `#terminal21`
 - `#曼谷terminal21`
 - `#terminal21美食`
 - `#terminal21泰餐`
 - `#terminal21泰餐推荐`
+- `#terminal21必吃泰餐`
 
-one bangkok 再加这 5 个：
+one bangkok 再加这 6 个：
 
 - `#onebangkok`
 - `#曼谷onebangkok`
 - `#onebangkok美食`
 - `#onebangkok泰餐`
 - `#onebangkok泰餐推荐`
+- `#onebangkok必吃泰餐`
 
-每家店的批准池都是 18 个，只能抽到自己的商场标签。
+centralwOrld 的批准池是 18 个，另外三家各 19 个，只能抽到自己的商场标签。
 
 结果页：品牌标签不能删除；另外最多 4 个，且只能是池子里的。
 
@@ -1192,8 +1207,8 @@ one bangkok 再加这 5 个：
 
 **POST**
 
-- 顶部先显示已生成的 4:5 封面；其余照片可左右翻看
-- 可换封面风格：**Style 1–6**（换风格只重合成封面，不重跑 OpenAI、不重写文案）
+- 顶部先显示已生成的 3:4 封面；其余照片可左右翻看
+- 可换封面：**封面 1–7**，只列照片数量够用的（只重合成封面，不重跑 AI、不重写文案）
 - 3 个正文标题里选 1 个
 - 可改正文、可改池子标签（品牌标签不能删）
 - 可重新生成（会再走 1 次 OpenAI + 1 次 Cover Composer）
@@ -1233,6 +1248,8 @@ one bangkok 再加这 5 个：
 | `lib/mongodb.ts` | MongoDB Atlas 连接。写入只用当前部署的库名 |
 | `lib/deployment/config.ts` | 当前部署：品牌、分店、Campaign。一个进程只加载一个 |
 | `lib/deployment/databases.ts` | 看板允许读取的分店数据库名单 |
+| `lib/place-keyword.ts` | 标题、封面必有 泰餐 / 曼谷 / 商场名 |
+| `lib/location-style.ts` | 楼层 `3楼` / `3F`、时间 `10:00–22:00` / `10am–10pm` 每篇随机 |
 | `lib/deployment/isolation.ts` | 成稿里不能出现另一家店的商场、楼层或营业时间 |
 | `lib/branches/` | 两家店的店名、标签池、大众点评店铺。生成规则不在这里分叉 |
 | `lib/branches/mall-text.ts` | 当前分店的商场英文名、中文名和匹配写法。生成规则里要用商场名的地方都从这里取 |
@@ -1254,20 +1271,20 @@ one bangkok 再加这 5 个：
 | `app/api/analytics/route.ts` | 看板汇总 / 转化率 / 按日 / 按 QR |
 | `app/api/analytics/events/route.ts` | 客户端事件（评分、XHS 等）。`rating_submitted` 的星级不是 1–5 整数时返回 400 |
 | `app/analytics/page.tsx` | 内部转化看板。可切换 centralwOrld / Siam Center，各自读自己的数据库 |
-| `lib/submissions.ts` | `submissions` 写入：来自哪里、餐费、怎么知道我们的、补充说明 |
+| `lib/submissions.ts` | `submissions` 写入：来自哪里、餐费、怎么知道我们的、哪位店员服务、补充说明 |
 | `lib/generations.ts` | `generations` 写入（YOU / RATE 快照 + 标题、正文、hashtag、封面标题、token 费用） |
 | `lib/save-submission-client.ts` | 体验页点「生成我的帖子」时调用，提交到 `/api/submissions` |
 | `app/api/submissions/route.ts` | 体验页答案 API；`discoverySource` 只接受 `DISCOVERY_SOURCES` 里的值 |
 | `lib/compress-photo.ts` | 生成前压缩照片 |
 | `lib/compliance/negative-feedback.ts` | 负面用语 → 中性表述 |
 | `lib/cover/asset-path.ts` | 服务端读取 `public/fonts`、`public/cover` |
-| `lib/cover/collage.ts` | Style 1 / 2 四图 2×2 与中心点 |
+| `lib/cover/collage.ts` | 多图封面用哪几张照片 |
 | `components/providers/language-provider.tsx` | UI 语言（`en` / `zh` / `th`） |
 | `components/providers/campaign-flow-provider.tsx` | 流程状态、照片、封面、调用生成 |
 | `lib/compose-cover-client.ts` | 浏览器把 File 转 data URL，调用 `/api/compose-cover` |
 | `lib/cover/` | Cover Composer：模板、字体、合成 |
-| `lib/cover/templates.ts` | 封面模板定义；消费者可选 Style 1–6 |
-| `lib/cover/post-layout.ts` | Style 1–6 选项、构图匹配、正文原图顺序 |
+| `lib/cover/compose.ts` | 7 个封面模版的版式和合成 |
+| `lib/cover/post-layout.ts` | 封面选项、按照片数量选封面、正文原图顺序 |
 | `lib/cover/overlay-layout.ts` | 封面标题一行 / 两行规则 |
 | `lib/cover/cover-title.ts` | 封面 mainTitle / subTitle 清洗、字数、关键词对、不合格整条替换 |
 | `lib/cover/subtitle-units.ts` | 把无标点评价拆成独立评价，副标题只留一条；不截断、不改顾客原文 |
@@ -1275,10 +1292,10 @@ one bangkok 再加这 5 个：
 | `lib/cover/cover-rules.ts` | 封面长度和池子词。主标题先写顾客的理由，池子词不是默认题目；副标题换一件事实 |
 | `lib/cover/cover-hooks.ts` | 封面 Hook 风格库 + 按策略建议家族 |
 | `lib/cover/dish-names.ts` | 10 道菜全称 / 封面短称 / 别名 |
-| `public/cover/thai-flag.png` | Style 3 标题前的泰国国旗 |
+| `public/cover/thai-flag.png` | 旧封面用的泰国国旗，现在没有用到 |
 | `app/api/compose-cover/route.ts` | 封面合成 API（非 OpenAI） |
 | `components/result/CoverEditor.tsx` | Result 最终封面图；失败时可 Retry Cover |
-| `components/result/TemplatePicker.tsx` | POST 页 Style 1–6 选择 |
+| `components/result/TemplatePicker.tsx` | POST 页封面选择 |
 | `components/Footer.tsx` | 页脚 Seedi logo |
 | `lib/mock/campaign.ts` | Baan Ying Campaign，挂上 `brandContext` |
 | `lib/content-strategy/` | 可复用 Content Strategy Layer：类型、证据打分、prompt 格式化 |
@@ -1291,6 +1308,7 @@ one bangkok 再加这 5 个：
 | `lib/title-insight.ts` | 照搬原句、重复同一个点、冷模板、只剩「终于 / 不得不说」开头的标题，用顾客原文里的点换个说法；合格标题不动。封面主标题照搬原句时同样处理 |
 | `lib/caption-emoji.ts` | 正文表情按本轮 Human Style 的习惯放。只改表情，不动句子和段落。太少时补到常见下限（3 句以上通常 2 个），只补对得上那句的表情。顾客禁止时全部去掉 |
 | `lib/caption-story.ts` | 已经分段、而且每段不超过 3 句的正文保持原有段落和句序，只做事实清理；没有段落或某段超过 3 句才按来由、菜、收尾整理。`keepParagraphBreaks` 按原段首句还原被句子级整理压平的段落。笔记没写的空收尾和重复味道会拿掉 |
+| `lib/speech/reload-keep.ts` | iPhone 上 Safari 可能只听得到第一次录音（WebKit bug 321436）。听不到时提示客人重启麦克风：重新载入页面，答案和照片只在本机暂存一次，放回后立刻删除 |
 | `lib/caption-voice.ts` | 正文口吻、篇幅和段落。用餐说明留下意思再改写，不逐字解释。未写出的「正宗 / 很有记忆点」整类禁用 |
 | `lib/customer-evidence.ts` | 顾客自己写的食物、饮品、人和体验先进入标题和封面。商场不是默认的第二条标题 |
 | `lib/brand-spelling.ts` | 餐厅名 `Baan Ying` / `baan ying`。centralwOrld 商场名在 `Centralworld` / `centralworld` 里抽；Siam Center 固定 `Siam Center`。话题标签里的商场名和餐厅名都去掉空格 |
@@ -1315,9 +1333,12 @@ one bangkok 再加这 5 个：
 | `lib/modelark/post-schema.ts` | 写进 prompt 的 JSON 格式要求，以及合规改写用的 JSON Schema。主请求不发 schema |
 | `lib/caption-layout.ts` | 每篇抽一种版式，最后按句子重新分段；清掉半句话 |
 | `lib/story-scope.ts` | 选超过 3 道菜时只写 2–3 道 |
+| `lib/discovery-mention.ts` | 把「你是怎么知道我们的？」的答案写进正文，大约 3 篇 1 次 |
+| `scripts/validate-discovery-mention.ts` | 检查用词、频率、不连续出现、不和顾客自己写的来由重复 |
 | `lib/after-response.ts` | 先返回文案，再写数据库 |
-| `lib/fetch-with-backup.ts` | 生成文案、合成封面、保存问卷都用它发请求。连接断了、结果没回来时，自动再发一次（文案 20 秒、封面 12 秒、问卷 8 秒），谁先回来用谁的；到上限（60 / 40 / 25 秒）还没有就报错，页面给重试按钮 |
-| `scripts/validate-fetch-with-backup.ts` | 检查结果丢失时会补发、不会一直等 |
+| `lib/fetch-with-backup.ts` | 生成文案、合成封面、保存问卷都用它发请求。连接断了、结果没回来时，自动再发一次（文案 30 秒、封面 12 秒、问卷 8 秒），谁先回来用谁的；连接直接断掉时，停 0.7 秒、2.5 秒各再试一次；到上限（70 / 40 / 25 秒）还没有就报错，页面给重试按钮 |
+| `scripts/validate-fetch-with-backup.ts` | 检查结果丢失或连接断掉时会补发、不会一直等 |
+| `scripts/validate-voice-input.ts` | 检查语音输入：中 / 英 / 泰页面各用自己的识别语言，停顿后不漏字、不粘字、不重复 |
 | `scripts/validate-caption-layout.ts` | 检查版式、半句话、菜的数量、One Bangkok 不写时间 |
 | `lib/modelark/title-check.ts` | 只在正文还在且有效标题少于 3 个时再请求一次。失败不补标题，也不改走 OpenAI |
 | `lib/ai-provider.ts` | `AI_PROVIDER` 为空或 `modelark` 用 ModelArk；`openai` 用 OpenAI；其他值直接报错 |

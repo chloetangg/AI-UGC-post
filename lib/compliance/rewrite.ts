@@ -2,7 +2,7 @@ import { isRequiredHashtag, REQUIRED_HASHTAGS } from "@/lib/hashtags";
 import { sanitizeOfficialMallNames } from "@/lib/locations";
 import { sanitizeCoverAbsoluteLanguage } from "@/lib/cover/cover-absolute";
 import { allPhraseRules, COMPILED_SEMANTIC_PATTERNS, REQUIRED_SAFE_HASHTAGS } from "./lexicon";
-import { neutralizeHarshNegatives } from "./negative-feedback";
+import { keepNegatedComplaints, neutralizeComplaints } from "./negative-feedback";
 import { scanCompliance, type ComplianceField } from "./scan";
 
 const COVER_ALLOWED_PHRASES = new Set(["必吃", "曼谷必吃", "曼谷必吃泰餐"]);
@@ -29,7 +29,10 @@ function preserveRequiredHashtags<T>(text: string, fn: (input: string) => T): T 
 }
 
 export function rewriteCompliantText(text: string, field: ComplianceField = "generic") {
-  if (!text) return text;
+  return text ? keepNegatedComplaints(text, (input) => rewriteRiskyText(input, field)) : text;
+}
+
+function rewriteRiskyText(text: string, field: ComplianceField) {
   const allowHashtags = field === "hashtag" || field === "caption";
   const apply = (input: string) => {
     let next = input;
@@ -41,7 +44,7 @@ export function rewriteCompliantText(text: string, field: ComplianceField = "gen
       if (skipPhraseOnCover(field, rule.phrase)) continue;
       next = next.split(rule.phrase).join(rule.replacement);
     }
-    next = neutralizeHarshNegatives(next);
+    next = neutralizeComplaints(next);
     if (field === "coverTitle" || field === "coverSubtitle") {
       next = sanitizeCoverAbsoluteLanguage(next);
     }

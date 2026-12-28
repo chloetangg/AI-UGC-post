@@ -175,7 +175,7 @@ async function runChild() {
   const routeCases: Array<{ id: string; visit: Visit; titles: Titles; caption: string[]; keep: string }> = [
     {
       id: "route natural titles",
-      visit: { note: "粉红奶很好喝，环境很舒服", dishes: ["Mango Sticky Rice"], enjoyMost: ["刚刚翻新环境很好"] },
+      visit: { note: "粉红奶很好喝，环境很舒服", dishes: ["Mango Sticky Rice"], enjoyMost: ["餐厅风格有满满的家庭式温馨氛围"] },
       titles: ["粉红奶甜度刚刚好", "芒果糯米饭软糯香甜", "店里坐着很舒服"],
       caption: ["粉红奶很好喝，甜度刚刚好。", "芒果糯米饭软糯香甜，店里坐着也很舒服。"],
       keep: "",

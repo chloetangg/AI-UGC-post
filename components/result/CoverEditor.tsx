@@ -30,7 +30,7 @@ export function CoverEditor({
             resetKey={`${cover.generatedCoverImageUrl ?? ""}:${slides.map((slide) => slide.id).join("|")}`}
           />
         ) : (
-          <div className="flex aspect-[4/5] items-center justify-center rounded-3xl border border-border bg-muted px-6 text-center text-sm text-muted-foreground">
+          <div className="flex aspect-[3/4] items-center justify-center rounded-3xl border border-border bg-muted px-6 text-center text-sm text-muted-foreground">
             {cover.error ? t.result.coverError : t.result.coverPreparing}
           </div>
         )}

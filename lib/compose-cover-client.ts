@@ -1,7 +1,7 @@
 import { fetchWithBackup } from "@/lib/fetch-with-backup";
-import { DEFAULT_COVER_FONT_ID, DEFAULT_COVER_TEMPLATE_ID } from "@/types/content";
+import { DEFAULT_COVER_TEMPLATE_ID } from "@/types/content";
 
-export { DEFAULT_COVER_FONT_ID, DEFAULT_COVER_TEMPLATE_ID };
+export { DEFAULT_COVER_TEMPLATE_ID };
 
 const COVER_MAX_EDGE = 1080;
 const JPEG_QUALITY = 0.7;
@@ -74,18 +74,15 @@ export async function composeCoverImage(input: {
   images?: Array<File | Blob | string>;
   title: string;
   subtitle?: string;
+  points?: string[];
   templateId?: string;
-  fontId?: string;
 }) {
   const form = new FormData();
   form.append("title", input.title);
   form.append("subtitle", input.subtitle || "");
   form.append("templateId", input.templateId || DEFAULT_COVER_TEMPLATE_ID);
-  if (input.fontId) form.append("fontId", input.fontId);
+  for (const point of input.points ?? []) form.append("points", point);
   form.append("format", "jpeg");
-  form.append("overlayEnabled", "true");
-  form.append("dimPhoto", "false");
-  form.append("crop", "attention");
 
   const extras = input.images?.slice(0, 3) ?? [];
   const [main, ...tiles] = await Promise.all([
