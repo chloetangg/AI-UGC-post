@@ -92,6 +92,12 @@ const KEEP_TOGETHER = [
   "这家",
   "真的",
   "必买",
+  "逛街",
+  "商场",
+  "顺路",
+  "顺便",
+  "顺道",
+  "家的感觉",
 ] as const;
 
 const LINE2_STARTS = [
@@ -140,7 +146,7 @@ const LINE1_ENDS = [
   "都来吃",
 ] as const;
 
-const BAD_LINE2_PREFIX = /^(版|餐|店|汤|饭|菜|厅|荐|11)/u;
+const BAD_LINE2_PREFIX = /^(的|版|餐|店|汤|饭|菜|厅|荐|11)/u;
 const BAD_LINE1_SUFFIX = /(隐|藏|泰|美|食|7|-|–|—)$/u;
 
 function isLatin(part: string) {

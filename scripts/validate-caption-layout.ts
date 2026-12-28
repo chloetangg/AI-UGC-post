@@ -1,5 +1,6 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
 import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairSentenceStubs } from "../lib/caption-layout";
+import { ensureMinimumStory, joinShortStory, storySentenceCount } from "../lib/caption-length";
 import { arrangeDiningStory, rejoinCutSentences, stripUnsupportedAdditions } from "../lib/caption-story";
 import { ensureCaptionEmojis } from "../lib/caption-emoji";
 import { extractExperienceFacts } from "../lib/content-evidence";
@@ -157,4 +158,17 @@ assert(dropOrphanParticle(`的${rest}`) === rest, "a leading 的 is dropped");
 for (const kept of ["的确很好吃。", "店里的菜很香，朋友推荐的。", "坐的士过来的。"]) {
   assert(dropOrphanParticle(kept) === kept, `changed: ${kept}`);
 }
+// The shortest post has 3 sentences in one paragraph, from the diner's own answers.
+const thin = "🍤冬阴功里的河虾吃起来确实新鲜。\n\n如果只选一道，我会选河虾冬阴功汤。";
+const answers = { note: "", dishes: ["River Prawn Tom Yum"], recommendTo: ["河虾冬阴功汤河虾很新鲜"], enjoyMost: ["店员服务热情周到", "有中文菜单"] };
+for (const id of CAPTION_LAYOUTS) {
+  const out = applyCaptionLayout(ensureMinimumStory(thin, answers), id);
+  assert(storySentenceCount(out) === 3 && paragraphs(out) === 1 && /服务很周到/.test(out), `${id} short post: ${out}`);
+}
+assert(!/服务/.test(ensureMinimumStory(thin, { ...answers, note: "服务有点慢" })), "a line the note speaks against was added");
+const second = ensureMinimumStory(thin, { ...answers, dishes: ["River Prawn Tom Yum", "Mango Sticky Rice"], recommendTo: [...answers.recommendTo, "芒果糯米饭香甜可口"] });
+assert(/芒果糯米饭香甜可口。$/.test(second), `the second dish was not told: ${second}`);
+const long = "一句在这里。两句在这里。\n\n三句在这里。四句在这里。";
+assert(ensureMinimumStory(long, answers) === long && joinShortStory(long) === long, "a full story was changed");
+assert(joinShortStory("虾很新鲜🍤\n\n店员很热情。\n\n📍 one bangkok 3楼") === "虾很新鲜🍤 店员很热情。\n\n📍 one bangkok 3楼", "the location block was joined");
 console.log("validate-caption-layout: ok");

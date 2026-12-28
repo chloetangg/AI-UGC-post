@@ -38,6 +38,7 @@ export function formatCaptionLayout(id: CaptionLayoutId) {
   return `THIS ROUND LAYOUT — this overrides every other paragraph rule and habit above.
 ${LAYOUT_PROMPT[id]}
 Do not write the stock shape: one paragraph per dish, then a last paragraph about the room and the service. If the room or the service is worth saying, it may come first, sit in the middle, or be left out.
+The story has at least 3 full sentences. With only 3 sentences, write ONE paragraph whatever the layout says; split into paragraphs only from 4 sentences on.
 Write about 2–3 dishes at most. Every sentence is complete: never stop at a stub such as 最后用 / 对了 / 然后是.`;
 }
 
@@ -79,6 +80,8 @@ export function applyCaptionLayout(story: string, id: CaptionLayoutId) {
       return units;
     }, []);
   if (sentences.length < 2) return story;
+  // A story of 3 sentences is too short to break up.
+  if (sentenceSpans(story).length <= 3) return sentences.reduce((text, sentence) => joinSentence(text, sentence));
   let at = 0;
   return sizesFor(id, sentences.length)
     .filter((size) => size > 0)

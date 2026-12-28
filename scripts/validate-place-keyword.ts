@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { mallText } from "../lib/branches/mall-text";
 import { countCoverUnits } from "../lib/cover/cover-rules";
 import { separateOverlappingHeadlines } from "../lib/headline-overlap";
+import { splitTitleIntoLines } from "../lib/cover/title-lines";
 import { OFFICIAL_LOCATIONS } from "../lib/locations";
+import { repairAwkwardPhrases } from "../lib/natural-phrases";
 import {
   ensureCoverPlaceKeyword,
   ensurePlanInTitles,
@@ -119,4 +121,22 @@ for (const [branch, words] of [["one bangkok", 3], [t21, 4]] as const) {
   assert.ok(Object.values(covers).every((count) => Math.abs(count - 6000 / words) < 250), JSON.stringify(covers));
   if (words === 4) assert.ok(["cuisine", "city", "area"].every((word) => Math.abs(inTitles[word] - 4000) < 250), JSON.stringify(inTitles));
 }
+for (const [raw, fixed] of [
+  ["🇹🇭这家泰餐店里是很舒服的家庭感😌", "🇹🇭这家泰餐店里很舒服，很有家的感觉😌"],
+  ["店里是满满的家庭温馨感", "店里很有家的感觉"],
+  ["这家很有家庭感", "这家很有家的感觉"],
+  ["逛街顺路的泰餐", "逛街顺路吃的泰餐"],
+  ["逛街顺便的一顿", "逛街顺便吃的一顿"],
+  ["家庭式温馨氛围", "家庭式温馨氛围"],
+  ["逛街顺路的餐厅", "逛街顺路的餐厅"],
+  ["逛街顺路吃的泰餐", "逛街顺路吃的泰餐"],
+]) assert.equal(repairAwkwardPhrases(raw), fixed);
+assert.deepEqual(splitTitleIntoLines("逛街顺路吃的泰餐", { oneLineMax: 3 }), { line1: "逛街顺路", line2: "吃的泰餐" });
+assert.equal(
+  ensurePlanOnCover({ title: "逛街顺路吃的泰餐", subtitle: "咖喱蟹肉很下饭" }, "siam center", plan, "Baan Ying (Siam Center, 2nd Floor)").title,
+  "逛siam center顺路吃的泰餐",
+);
+const inMall = ["曼谷的菠萝炒饭很香", "商场里的一家泰餐", "来曼谷玩的朋友推荐的泰餐"];
+assert.equal(ensurePlanInTitles(inMall, "terminal 21", { titles: ["city", "mall", "cuisine"], cover: "city" }, t21)[1], "terminal 21里的一家泰餐");
+assert.equal(ensurePlanOnCover({ title: "菠萝炒饭", subtitle: "商场里的泰餐店" }, "terminal 21", { titles: plan.titles, cover: "area" }, t21).subtitle, "asok商场里的泰餐店");
 console.log("place keyword ok");

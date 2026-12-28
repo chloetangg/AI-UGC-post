@@ -1408,6 +1408,12 @@ export function ensureGenerationVariation(input: {
     });
   }
 
+  // The template version leaves out questionnaire tags and can end at 2 sentences. The model's own story is better than that.
+  if (rebuilt && splitSentences(caption).length < 3 && splitSentences(original).length >= 3 && original.trim() !== stripGeneratedLocationTime(previousCaption).trim()) {
+    caption = original;
+    rebuilt = false;
+  }
+
   return {
     titles: [
       neutralizeInventedPartyCopy(titles[0], context),

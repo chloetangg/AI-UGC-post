@@ -154,7 +154,11 @@ const CITY_AS_PLACE = /曼谷(?!旅|自由|之|行|玩|几|第|朋友|人|最|�
 function withPlace(text: string, place: string) {
   const swaps: ReadonlyArray<readonly [RegExp, string]> = [
     [/曼谷(?=baan\s*ying)/i, `${place}的`],
+    // 逛街顺路吃的泰餐 → 逛terminal 21顺路吃的泰餐
+    [/逛(?:街|商场)(?=顺路|顺便|顺道)/, `逛${place}`],
     [CITY_AS_PLACE, place],
+    // 商场里的一家泰餐 → terminal 21里的一家泰餐, and asok商场里的一家泰餐 for the area
+    [/(?:购物)?商场里(?!面)/, AREA_SPELLINGS.test(place) ? `${place}商场里` : `${place}里`],
     [/(?=这(?:家|间|[道口碗份杯盘]|一?顿))/, place],
     [/(来|去)吃泰餐/, `$1${place}吃泰餐`],
     [/吃泰餐/, `在${place}吃泰餐`],

@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import * as nodeModule from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { enjoyedLines, MIN_CAPTION_SENTENCES, storySentenceCount } from "../lib/caption-length";
 
 const STORES: Record<string, { branch: string; mall: string }> = {
   "baan-ying-centralworld": { branch: "Baan Ying (centralwOrld, 3rd Floor)", mall: "centralwOrld" },
@@ -368,8 +369,12 @@ async function runChild() {
       check(`${label}: exactly one mocked ModelArk call`, modelCalls === 1, modelCalls);
       const caption = body.caption ?? "";
       const output = [...(body.titles ?? []), caption, body.coverTitle ?? "", body.coverSubtitle ?? ""].join(" ");
+      // A post under 3 sentences is filled up to 3 with the diner's own ticks. Only those lines may come from tags, and only in the caption.
+      const filler = enjoyedLines(testCase.enjoyMost).filter((line) => caption.includes(line));
+      check(`${label}: tags only fill a short caption`, filler.length === 0 || storySentenceCount(caption) <= MIN_CAPTION_SENTENCES, caption);
+      const beyondFiller = filler.reduce((text, line) => text.replace(line, ""), output);
       const given = [testCase.note, ...testCase.titles, ...testCase.caption, testCase.main, testCase.sub].join(" ");
-      const added = [...new Set(output.match(new RegExp(testCase.mustNotAdd.source, "g")) ?? [])].filter((word) => !given.includes(word));
+      const added = [...new Set(beyondFiller.match(new RegExp(testCase.mustNotAdd.source, "g")) ?? [])].filter((word) => !given.includes(word));
       check(`${label}: nothing added from tags or invented`, added.length === 0, { added, output });
       const cover = `${body.coverTitle ?? ""}${body.coverSubtitle ?? ""}`;
       const rawComplaints = testCase.note.split(/[，,。]/).filter((clause) => clause && isNegativeClause(clause));

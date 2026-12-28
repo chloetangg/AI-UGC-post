@@ -8,6 +8,7 @@
  *   FINAL_COPY_DUMP=/tmp/out.json npx tsx scripts/...        write the final outputs for a before/after diff
  */
 import { mallText } from "../lib/branches/mall-text";
+import { storySentenceCount } from "../lib/caption-length";
 import { ensurePlanInTitles, ensureTitlePlaceKeywords, hasPlaceKeyword, type PlaceWord } from "../lib/place-keyword";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -798,11 +799,9 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
   add("no emoji wedged between Han characters", !/\p{Script=Han}\p{Extended_Pictographic}\uFE0F?\p{Script=Han}/u.test(story), story);
   add("no emoji followed by 。or ，", !/\p{Extended_Pictographic}\uFE0F?[。，、]/u.test(story), story);
   add("caption food emoji matches its sentence", wrongFoodEmoji(story).length === 0, wrongFoodEmoji(story));
-  add(
-    "paragraphs kept",
-    story.split(/\n{2,}/).filter((part) => part.trim()).length >= Math.min(2, model.captionParagraphs.length),
-    story,
-  );
+  const blocks = story.split(/\n{2,}/).filter((part) => part.trim()).length;
+  if (storySentenceCount(caption) <= 3) add("a story of 3 sentences or fewer is one paragraph", blocks === 1, story);
+  else add("paragraphs kept", blocks >= Math.min(2, model.captionParagraphs.length), story);
   for (const fact of testCase.keep ?? []) add(`caption keeps "${fact}"`, story.includes(fact), story);
   if (testCase.id === "natural-titles-kept") {
     const expected = ensureTitlePlaceKeywords(model.titles, p.branch);

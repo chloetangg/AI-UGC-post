@@ -422,6 +422,7 @@ If a title mentions 芒果 / 芒果糯米饭 / mango, use 🥭 not 🍋. 🍋 is
 Title emojis follow THIS ROUND HUMAN STYLE. At least one of the 3 titles has one emoji from the caption list, except 🇹🇭. Usually one or two titles have one each. Do not glue it to the dish name, do not copy the caption placement, and do not put one on every title. A customer ban overrides that minimum. A leading 🇹🇭 is a separate prefix: about 1 in 5 titles, first character only, on at most one title in a batch of 3.`
 }
 ${formatPlaceKeywordRule(branch)}
+COMPLETE CHINESE — every title and cover line keeps its verb and uses words people say aloud. Write 逛街顺路吃的泰餐, never 逛街顺路的泰餐. Write 很有家的感觉, never 家庭感 / 家庭温馨感. Read each line aloud once: if a word is missing or no one says it that way, rewrite it.
 ${formatTitleKeywordRules({ lean })}
 ${formatTitleFormatRules({ poolInEmojiRules: lean })}
 
