@@ -1,10 +1,13 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
+import { useT } from "@/components/providers/language-provider";
+import { interpolate } from "@/lib/i18n";
 import type { BrandUiText } from "@/lib/brands/types";
 
-export type Photo = { file: File; url: string };
+/** `previewUrl` is the name lib/cover/post-layout.ts reads. */
+export type Photo = { id: string; file: File; previewUrl: string };
 export const MAX_PHOTOS = 5;
 
 /** Q7. Same look as components/upload/PhotoUploader.tsx, whose text names Baan Ying. */
@@ -16,10 +19,12 @@ export function PhotoField({
 }: {
   photos: Photo[];
   text: BrandUiText;
-  onAdd: (files: File[]) => void;
-  onRemove: (index: number) => void;
+  onAdd: (files: File[]) => { added: number; rejected: number };
+  onRemove: (id: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const t = useT();
+  const [message, setMessage] = useState("");
   const pick = () => inputRef.current?.click();
 
   return (
@@ -27,7 +32,7 @@ export function PhotoField({
       <div className="flex items-end justify-between">
         <p className="text-sm text-muted-foreground">{text.addPhotosSub}</p>
         <p className="text-sm font-semibold text-foreground">
-          {photos.length} / {MAX_PHOTOS}
+          {interpolate(t.upload.count, { count: photos.length, max: MAX_PHOTOS })}
         </p>
       </div>
       <input
@@ -38,7 +43,9 @@ export function PhotoField({
         className="sr-only"
         aria-label={text.addPhotos}
         onChange={(event) => {
-          onAdd(Array.from(event.target.files ?? []));
+          const { added, rejected } = onAdd(Array.from(event.target.files ?? []));
+          if (!rejected) setMessage("");
+          else setMessage(added ? interpolate(t.upload.partialError, { added, rejected }) : t.upload.typeError);
           event.target.value = "";
         }}
       />
@@ -57,12 +64,12 @@ export function PhotoField({
       ) : (
         <div className="grid grid-cols-3 gap-2.5">
           {photos.map((photo, index) => (
-            <div key={photo.url} className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
+            <div key={photo.id} className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.url} alt={photo.file.name} className="size-full object-cover" />
+              <img src={photo.previewUrl} alt={photo.file.name} className="size-full object-cover" />
               <button
                 type="button"
-                onClick={() => onRemove(index)}
+                onClick={() => onRemove(photo.id)}
                 className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/70 text-white"
                 aria-label={`${text.removePhoto} ${index + 1}`}
               >
@@ -87,6 +94,7 @@ export function PhotoField({
           ) : null}
         </div>
       )}
+      {message ? <p className="text-sm text-destructive">{message}</p> : null}
     </div>
   );
 }

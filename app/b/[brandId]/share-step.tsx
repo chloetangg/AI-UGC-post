@@ -1,18 +1,23 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { X } from "lucide-react";
-import { PageTitle } from "@/components/campaign/PageTitle";
+import { Check, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { PostSlideshow } from "@/components/result/PostSlideshow";
 import { Button } from "@/components/ui/button";
+import { currentDeviceType } from "@/lib/analytics/device";
+import type { AnalyticsEventType } from "@/lib/analytics/types";
 import { dianpingShopUrl, openDianpingApp } from "@/lib/brands/dianping";
 import type { BrandConfig, BrandUiText } from "@/lib/brands/types";
+import { interpolate } from "@/lib/i18n";
 import type { FinalSlide } from "@/lib/cover/post-layout";
 import { sharePost } from "@/lib/publish/share";
 import type { PublishPlatform } from "@/lib/publish/types";
 import {
+  collectRednoteDownloads,
   copyPublishText,
+  formatDianpingPasteText,
+  formatXiaohongshuPasteText,
   isMobileDevice,
   openRednotePublish,
   saveRednoteImages,
@@ -20,24 +25,21 @@ import {
 } from "@/lib/rednote-publish";
 import { cn } from "@/lib/utils";
 
-/** The Baan Ying slideshow shows 4:5; the brand cover templates are 3:4. */
-export const COVER_ASPECT = "[&_img]:aspect-[3/4]";
-
 const noopSubscribe = () => () => undefined;
 
-/** Same page as components/publish/PublishAssistant.tsx, plus the reward card with the guest's code. */
+/** Same page as components/publish/PublishAssistant.tsx, plus the steps to get the reward. */
 export function ShareStep({
   brand,
   text,
   pkg,
   slides,
-  redeemCode,
+  track,
 }: {
   brand: BrandConfig;
   text: BrandUiText;
   pkg: RednotePublishPackage;
   slides: FinalSlide[];
-  redeemCode: string | null;
+  track: (eventType: AnalyticsEventType, metadata: Record<string, string>) => Promise<unknown>;
 }) {
   const t = useT();
   const mobile = useSyncExternalStore(noopSubscribe, isMobileDevice, () => false);
@@ -46,22 +48,31 @@ export function ShareStep({
   const [busy, setBusy] = useState(false);
   const [showShopLink, setShowShopLink] = useState(false);
   const [message, setMessage] = useState("");
-  const dianpingText = pkg.caption;
+  const downloads = useMemo(() => collectRednoteDownloads(pkg), [pkg]);
+
+  const trackShare = (eventType: AnalyticsEventType, metadata: Record<string, string>) =>
+    void track(eventType, { ...metadata, source: "share_page" });
 
   function choose(next: PublishPlatform) {
     setPlatform(next);
+    trackShare("publish_platform_selected", { platform: next });
     setMessage("");
     setOpen(true);
   }
 
   async function publishRednote() {
+    trackShare("xhs_publish_click", { platform: "xiaohongshu" });
     setBusy(true);
     setOpen(false);
     const result = await sharePost(pkg);
-    if (result.outcome === "shared") setMessage(t.publish.statusShared);
+    if (result.outcome === "shared") {
+      trackShare("publish_click", { platform: "unknown", method: "web_share" });
+      setMessage(t.publish.statusShared);
+    }
     else if (result.outcome === "cancelled") setMessage(t.publish.statusCancelled);
     else if (result.outcome === "fallback") {
       const opened = await openRednotePublish();
+      if (opened === "opened") trackShare("publish_click", { platform: "xiaohongshu", method: "deep_link" });
       setMessage(opened === "opened" ? t.publish.statusOpened : t.publish.fallbackReady);
     }
     setBusy(false);
@@ -69,6 +80,9 @@ export function ShareStep({
 
   function publishDianping() {
     setShowShopLink(true);
+    const metadata = { platform: "dianping", deviceType: currentDeviceType(), shopId: brand.dianpingShopId };
+    void track("publish_dianping_click", metadata);
+    void track("dianping_open_attempt", metadata);
     if (mobile) openDianpingApp(brand.dianpingShopId);
     else window.open(dianpingShopUrl(brand.dianpingShopId), "_blank", "noopener,noreferrer");
   }
@@ -83,14 +97,14 @@ export function ShareStep({
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-1 space-y-4 pb-4">
-        <div className="-mb-2">
-          <PageTitle title={t.publish.choosePlatform} subtitle={t.publish.subtitle} />
-        </div>
-        {message ? (
-          <p role="status" className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-            {message}
+        <div className="space-y-2">
+          <h1 className="font-display text-[1.85rem] leading-tight tracking-tight text-foreground">
+            {t.publish.choosePlatform}
+          </h1>
+          <p role="status" className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">
+            {message || t.publish.subtitle}
           </p>
-        ) : null}
+        </div>
 
         <section className="grid grid-cols-2 gap-3">
           <PlatformCard
@@ -118,13 +132,6 @@ export function ShareStep({
             <li>{text.redeem2}</li>
             <li>{text.redeem3}</li>
           </ol>
-          {redeemCode ? (
-            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-accent px-4 py-3 text-accent-foreground">
-              <span className="text-sm font-medium">{text.redeemCode}</span>
-              <strong className="text-2xl font-semibold tracking-[0.16em]">{redeemCode}</strong>
-            </div>
-          ) : null}
-          <p className="mt-3 text-sm text-muted-foreground">{redeemCode ? text.redeemCodeHint : text.notSaved}</p>
         </section>
 
         {!mobile ? (
@@ -137,12 +144,20 @@ export function ShareStep({
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {t.publish.coverLabel}
           </h2>
-          <div className={COVER_ASPECT}>
-            <PostSlideshow slides={slides} resetKey={slides.map((slide) => slide.src).join("|")} />
-          </div>
+          <PostSlideshow slides={slides} resetKey={slides.map((slide) => slide.src).join("|")} />
           <Button className="mt-4 w-full" variant="outline" disabled={busy} onClick={() => void saveImages()}>
             {t.publish.dianpingGuide.saveAll}
           </Button>
+        </section>
+
+        <section className="rounded-3xl border border-border bg-card p-4 shadow-sm">
+          <ul className="space-y-2.5">
+            <CheckRow done={Boolean(pkg.coverImageUrl)} label={t.publish.checkCover} />
+            <CheckRow
+              done={downloads.length > 0}
+              label={interpolate(t.publish.checkImageCount, { count: downloads.length })}
+            />
+          </ul>
         </section>
       </div>
 
@@ -150,7 +165,8 @@ export function ShareStep({
         <CopyModal
           title={t.publish.xhsGuide.title}
           description={t.publish.xhsGuide.copyFirst}
-          pasteText={pkg.fullText}
+          pasteText={formatXiaohongshuPasteText(pkg)}
+          onCopied={() => trackShare("xhs_copy_content", { platform: "xiaohongshu" })}
           copyLabel={t.publish.xhsGuide.copyAll}
           copiedLabel={t.publish.xhsGuide.copied}
           publishLabel={t.publish.publishAction.xiaohongshu}
@@ -164,7 +180,8 @@ export function ShareStep({
         <CopyModal
           title={t.publish.dianpingGuide.title}
           description={t.publish.dianpingGuide.copyFirst}
-          pasteText={dianpingText}
+          pasteText={formatDianpingPasteText(pkg)}
+          onCopied={() => trackShare("dianping_copy_content", { platform: "dianping" })}
           copyLabel={t.publish.dianpingGuide.copyAll}
           copiedLabel={t.publish.dianpingGuide.copied}
           publishLabel={t.publish.publishAction.dianping}
@@ -185,6 +202,22 @@ export function ShareStep({
         </CopyModal>
       ) : null}
     </div>
+  );
+}
+
+function CheckRow({ done, label }: { done: boolean; label: string }) {
+  return (
+    <li className="flex items-center gap-2.5 text-sm">
+      <span
+        className={cn(
+          "flex size-5 shrink-0 items-center justify-center rounded-full",
+          done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+        )}
+      >
+        <Check className="size-3" strokeWidth={3} />
+      </span>
+      <span className={done ? "text-foreground" : "text-muted-foreground"}>{label}</span>
+    </li>
   );
 }
 
@@ -234,6 +267,7 @@ function CopyModal({
   pendingLabel,
   busy = false,
   onClose,
+  onCopied,
   onPublish,
   children,
 }: {
@@ -246,6 +280,7 @@ function CopyModal({
   pendingLabel: string;
   busy?: boolean;
   onClose: () => void;
+  onCopied: () => void;
   onPublish: () => void;
   children?: React.ReactNode;
 }) {
@@ -256,7 +291,9 @@ function CopyModal({
   async function copy() {
     const ok = await copyPublishText(pasteText);
     setFailed(!ok);
-    if (ok) setCopied(true);
+    if (!ok) return;
+    setCopied(true);
+    onCopied();
   }
 
   return (
@@ -302,26 +339,28 @@ function CopyModal({
   );
 }
 
-/** Title, body and hashtags as the guest left them. Built here because lib/rednote-publish.ts adds Baan Ying hashtags. */
+/** The post as the guest left it. Built here because lib/rednote-publish.ts adds Baan Ying hashtags. */
 export function usePublishPackage(input: {
+  titles: string[];
   title: string;
-  body: string;
+  caption: string;
   hashtags: string[];
-  coverUrl: string | null;
-  photoUrls: string[];
+  slides: FinalSlide[];
 }) {
-  const { title, body, hashtags, coverUrl, photoUrls } = input;
+  const { titles, title, caption, hashtags, slides } = input;
   return useMemo<RednotePublishPackage>(
     () => ({
-      titles: [title],
+      titles,
       title,
-      caption: body,
+      caption,
       hashtags,
-      fullText: [title, body, hashtags.join(" ")].map((part) => part.trim()).filter(Boolean).join("\n\n"),
-      coverImageUrl: coverUrl ?? "",
+      fullText: formatXiaohongshuPasteText({ titles, title, caption, hashtags }),
+      coverImageUrl: slides.find((slide) => slide.kind === "cover")?.src ?? "",
       selectedPhotoIndex: 0,
-      photos: photoUrls.map((url, index) => ({ index, url, fileName: `photo-${index + 1}.jpg`, isCover: index === 0 })),
+      photos: slides
+        .filter((slide) => slide.kind === "photo")
+        .map((slide, index) => ({ index, url: slide.src, fileName: `photo-${index + 1}.jpg`, isCover: false })),
     }),
-    [title, body, hashtags, coverUrl, photoUrls],
+    [titles, title, caption, hashtags, slides],
   );
 }

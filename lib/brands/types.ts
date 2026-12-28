@@ -37,20 +37,15 @@ export type BrandUiText = {
   q3: string;
   q3Hint: string;
   q3Placeholder: string;
-  words: string;
   q7: string;
   q7Hint: string;
   addPhotos: string;
   addPhotosSub: string;
   coverTag: string;
   q8: string;
-  q8Hint: string;
   q8Placeholder: string;
   postLanguage: string;
   generate: string;
-  needAnswer: string;
-  needPhoto: string;
-  maxPhotos: string;
   howTitle: string;
   redeem1: string;
   redeem2: string;
@@ -58,31 +53,20 @@ export type BrandUiText = {
   fail: string;
   limit: string;
   removePhoto: string;
-  redeemCode: string;
-  redeemCodeHint: string;
-  notSaved: string;
   /** Link under the Dianping dialog, in case the app did not open. */
   dianpingFallback: string;
 };
 
-/** Text the cover templates print next to the guest's cover lines. */
-export type BrandCoverText = {
-  name: string;
-  place: Record<PostLanguage, string>;
-};
-
-/** What every post must contain. Checked in lib/brands/post-rules.ts after the model has written. */
+/** Used in lib/brands/post-rules.ts and in the prompt. */
 export type BrandPostRules = {
-  /** The title and the first cover line each contain one of these. */
+  /** The brand's version of the Baan Ying "mall" place word. One title always names it. */
+  area: string;
+  /** Every title and the cover contain one of these. */
   titleWords: string[];
-  /** The same rule, in words, for the prompt. */
-  titleHint: string;
-  /** Put in front of a title or cover line that has none of them. */
-  titlePrefix: Record<PostLanguage, string>;
-  /** The body contains one of nameWords and one of placeWords; otherwise placeLine is added at the end. */
+  /** The body contains one of nameWords and one of placeWords; otherwise locationLine is added at the end. */
   nameWords: string[];
   placeWords: string[];
-  placeLine: Record<PostLanguage, string>;
+  locationLine: Record<PostLanguage, string>;
 };
 
 export type BrandTheme = {
@@ -102,9 +86,11 @@ export type BrandConfig = {
   displayName: string;
   /** Second header line. */
   headerSub: string;
+  /** After the brand name on the rating page, as "Baan Ying · Siam Center". */
+  storeName: string;
   /** Big text on the reward card, e.g. "10%" or "฿100". */
   rewardBadge: string;
-  /** Stored with each submission so the dashboard can tell which offer was live. */
+  /** The offer, in English. The guest reads it in ui.rewardLine. */
   reward: {
     summary: string;
     minSpendThb: number;
@@ -116,7 +102,6 @@ export type BrandConfig = {
   theme: BrandTheme;
   /** Client logo in public/brands/, trimmed. Shown in the page header. */
   logo: { src: string; width: number; height: number };
-  cover: BrandCoverText;
   postRules: BrandPostRules;
   ui: Record<UiLanguage, BrandUiText>;
   /** Q1 What do you like the most (multi). */

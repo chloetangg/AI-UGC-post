@@ -8,6 +8,7 @@ export function BrandShell({
   brand,
   detail = brand.headerSub,
   aside,
+  landing = false,
   onBack,
   backLabel,
   children,
@@ -15,6 +16,8 @@ export function BrandShell({
   brand: BrandConfig;
   detail?: string;
   aside?: ReactNode;
+  /** The rating page: only the language switch, like the Baan Ying landing pages. */
+  landing?: boolean;
   onBack?: () => void;
   backLabel?: string;
   children: ReactNode;
@@ -26,7 +29,8 @@ export function BrandShell({
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <div className="mx-auto flex min-h-full w-full max-w-[430px] flex-1 flex-col px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <div className="mb-4 flex items-center gap-3">
+        {landing ? <div className="mb-2 flex justify-end">{aside}</div> : null}
+        <div className={landing ? "hidden" : "mb-4 flex items-center gap-3"}>
           {onBack ? (
             <button
               type="button"
@@ -55,7 +59,7 @@ export function BrandShell({
               </div>
             )}
           </div>
-          {aside}
+          {landing ? null : aside}
         </div>
         <div className="flex flex-1 flex-col">{children}</div>
       </div>

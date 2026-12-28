@@ -1,28 +1,27 @@
 import type { BrandConfig, PostLanguage } from "@/lib/brands/types";
+import { ensureCaptionEmojis } from "@/lib/caption-emoji";
+import { fitCoverLength } from "@/lib/cover/cover-length";
+import { ensureDiscoveryMention, finishDiscoveryMention, pickDiscoveryMention } from "@/lib/discovery-mention";
+import { stripAllHashtagsFromCaption } from "@/lib/hashtags";
+import { ensureCoverPlaceKeyword, ensurePlaceKeyword } from "@/lib/place-keyword";
 
-/** One post in three says where the guest heard about the restaurant. */
-export const SOURCE_MENTION_RATE = 1 / 3;
-
-/**
- * How a post may say where the guest found the restaurant. Chinese posts never spell out 小红书, 大众点评 or 谷歌地图.
- * Walk-ins and "Others" have nothing to mention.
- */
-const SOURCE_WORDING: Record<string, { zh: string; other: string }> = {
-  RedNote: { zh: "在小🍠看到的（只写「小🍠」）", other: "saw it on RedNote" },
-  Dianping: { zh: "「网上评分高」或「网上推荐」（不写平台名字）", other: "saw it recommended online" },
-  "Google Maps": { zh: "「网上评分高」或「网上推荐」（不写平台名字）", other: "saw it recommended online" },
-  Instagram: { zh: "「网上推荐」（不写平台名字）", other: "saw it recommended online" },
-  Facebook: { zh: "「网上推荐」（不写平台名字）", other: "saw it recommended online" },
-  TikTok: { zh: "「网上推荐」（不写平台名字）", other: "saw it recommended online" },
-  Douyin: { zh: "「网上推荐」（不写平台名字）", other: "saw it recommended online" },
-  "Friend recommendation": { zh: "朋友推荐来的", other: "a friend recommended it" },
+export type BrandPost = {
+  titles: [string, string, string];
+  caption: string;
+  coverTitle: string;
+  coverSubtitle: string;
 };
 
-/** The wording for this post, or null when it should not mention the source. */
-export function pickSourceMention(source: string, language: PostLanguage, random: () => number = Math.random) {
-  const wording = SOURCE_WORDING[source];
-  if (!wording || random() >= SOURCE_MENTION_RATE) return null;
-  return language === "zh" ? wording.zh : wording.other;
+/** The brand sheets spell two of the sources differently from lib/discovery-mention.ts. */
+const BAAN_YING_SOURCE: Record<string, string> = { RedNote: "Rednote", "Walk in": "Walk-in" };
+
+/** The Baan Ying rule: about one Chinese post in three says how the guest came, never two in a row. */
+export function pickBrandDiscoveryMention(
+  input: { source: string; note: string; previousCaption: string; language: PostLanguage },
+  random?: () => number,
+) {
+  if (input.language !== "zh") return "";
+  return pickDiscoveryMention({ ...input, source: BAAN_YING_SOURCE[input.source] ?? input.source }, random);
 }
 
 function includesAny(text: string, words: string[]) {
@@ -31,26 +30,34 @@ function includesAny(text: string, words: string[]) {
 }
 
 /**
- * Last check after the model: the title and the first cover line name the area (or 曼谷 / 泰餐), and the body names the
- * restaurant and where it is and has an emoji. What is missing is added; the model's own sentences are not changed.
+ * Last check after the model, with the Baan Ying functions: every title and the cover name 泰餐, 曼谷 or the area, one
+ * title names the area, the caption has its emoji, and the restaurant's name and place are in it. They work on Chinese;
+ * an English or Thai post only gets the location line.
  */
-export function enforcePostRules<T extends { title: string; body: string; cover: string[] }>(
+export function enforcePostRules(
   brand: BrandConfig,
   language: PostLanguage,
-  post: T,
-): T {
-  const { titleWords, titlePrefix, nameWords, placeWords, placeLine } = brand.postRules;
-  const withPlace = (line: string) => (includesAny(line, titleWords) ? line : `${titlePrefix[language]}${line}`);
-  const title = withPlace(post.title || post.cover[0] || nameWords[0]);
-  const [first, ...rest] = post.cover.length ? post.cover : [post.title || nameWords[0]];
-  const complete =
-    includesAny(post.body, nameWords) &&
-    includesAny(post.body, placeWords) &&
-    /\p{Extended_Pictographic}/u.test(post.body);
-  return {
-    ...post,
-    title,
-    cover: [withPlace(first), ...rest],
-    body: complete ? post.body : `${post.body}\n\n${placeLine[language]}`,
-  };
+  post: BrandPost,
+  input: { discoveryMention?: string; note?: string } = {},
+): BrandPost {
+  const { titleWords, nameWords, placeWords, area, locationLine } = brand.postRules;
+  let { titles, coverTitle, coverSubtitle } = post;
+  let caption = stripAllHashtagsFromCaption(post.caption);
+
+  if (language === "zh") {
+    titles = titles.map((title) => (includesAny(title, titleWords) ? title : ensurePlaceKeyword(title))) as typeof titles;
+    if (!titles.some((title) => includesAny(title, placeWords))) titles = [titles[0], titles[1], `在${area}吃的这顿泰餐`];
+    const cover = { title: coverTitle, subtitle: coverSubtitle };
+    const placed = includesAny(`${coverTitle} ${coverSubtitle}`, titleWords);
+    ({ title: coverTitle, subtitle: coverSubtitle } = placed ? fitCoverLength(cover) : ensureCoverPlaceKeyword(cover));
+    const mention = input.discoveryMention ?? "";
+    caption = finishDiscoveryMention(
+      ensureCaptionEmojis(ensureDiscoveryMention(caption, mention), undefined, input.note),
+      mention,
+    );
+  }
+  if (!includesAny(caption, nameWords) || !includesAny(caption, placeWords)) {
+    caption = `${caption}\n\n${locationLine[language]}`;
+  }
+  return { titles, caption, coverTitle, coverSubtitle };
 }

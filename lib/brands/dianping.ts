@@ -8,7 +8,7 @@ export function dianpingShopUrl(shopId: string) {
 
 /**
  * Phones only. Unlike the Baan Ying version this never falls back to the web page in the same tab: the guest would
- * lose the page with their redeem code. The page shows a link to the web shop instead.
+ * lose the page with their post. The page shows a link to the web shop instead.
  */
 export function openDianpingApp(shopId: string) {
   window.location.href = `dianping://shopinfo?shopUuid=${shopId}`;
