@@ -22,6 +22,14 @@ assert.deepEqual(cover, { title: "糯米饭的芒果很新鲜", subtitle: "菠�
 assert.ok(!focusLines(answers, "炒空心菜放了虾酱。").some((line) => /芒果|菠萝/.test(line)), "a title promised a dish the caption leaves out");
 const keep = ["曼谷这道汤有点惊喜", "这家泰餐店员很热情", "one bangkok这家很宽敞"] as const;
 assert.deepEqual(focusTitles(keep, {}, ""), keep, "changed a title with nothing better to say");
+// A complaint stays in the caption, softened or not. The first line is the cover the client sent on 2026-12-28.
+for (const line of ["泰餐口味看个人喜好", "曼谷泰餐价格偏高", "泰餐口味因人而异", "整体风味比较经典", "冬阴功有点咸", "曼谷泰餐服务有点慢"]) assert.ok(lacksFocus(line, line), `complaint kept: ${line}`);
+for (const line of ["店员会说普通话很方便", "店员很耐心", "咖喱蟹肉浓郁不腻", "店里坐着不挤"]) assert.ok(!lacksFocus(line), `not a complaint: ${line}`);
+const unhappy = { note: "难吃", recommendTo: ["菠萝炒饭配料很足"], enjoyMost: ["店员服务热情周到", "有中文菜单"] };
+const softened = "菠萝炒饭配料很足。泰餐口味比较看个人喜好。店员很热情。";
+assert.deepEqual(focusTitles(["🇹🇭泰餐口味看个人喜好", "曼谷这家泰餐店员很热情", "曼谷泰餐价格偏高"], { note: "难吃" }, softened), ["🇹🇭在曼谷商场里吃泰餐", "曼谷这家泰餐店员很热情", "曼谷商场里的泰餐店"]);
+const calm = focusCover({ title: "泰餐口味看个人喜好", subtitle: "店员服务很热情" }, ["曼谷吃泰餐"], unhappy, softened);
+assert.ok(!lacksFocus(calm.title) && !/菠萝/.test(calm.title) && calm.subtitle === "店员服务很热情", JSON.stringify(calm));
 // Every reason on the form gives a full line that is itself focused and fits a cover.
 for (const reason of Object.values(DISH_RECOMMENDATION_REASONS).flat()) {
   const [line] = focusLines({ recommendTo: [reason] }, reason);

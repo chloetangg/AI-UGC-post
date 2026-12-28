@@ -4,7 +4,7 @@ import { isAcceptableMainTitle, isAcceptableSubtitle } from "@/lib/cover/cover-t
 import { naturalCoverFallback } from "@/lib/cover/cover-natural";
 import { collectFullDishNames } from "@/lib/cover/dish-names";
 import { selectOneValidSubtitle } from "@/lib/cover/subtitle-units";
-import { isNegativeClause, positiveNoteText } from "@/lib/evidence-priority";
+import { isComplaintLine, positiveNoteText } from "@/lib/evidence-priority";
 
 /** Praise that reads as a verdict on a dish. */
 const DISH_PRAISE =
@@ -133,7 +133,7 @@ export function memoCoverPoints(caption: string, context: CoverTitleContext, use
     const [dish, second] = dishesIn(clause);
     // Only a clause that opens with one dish and says something about it stands on its own.
     if (!dish || second || !clause.startsWith(dish) || clause.length < dish.length + 2) continue;
-    if (clause.length > MEMO_POINT_CHARS || toldDishes.has(dish) || isNegativeClause(clause)) continue;
+    if (clause.length > MEMO_POINT_CHARS || toldDishes.has(dish) || isComplaintLine(clause)) continue;
     toldDishes.add(dish);
     points.push(clause);
   }

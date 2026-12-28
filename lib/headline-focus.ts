@@ -1,7 +1,7 @@
 import { COVER_MAIN_LIMIT, COVER_SUB_LIMIT } from "@/lib/cover/cover-length";
 import { countCoverUnits } from "@/lib/cover/cover-rules";
 import { collectFullDishNames } from "@/lib/cover/dish-names";
-import { contradictsNote } from "@/lib/evidence-priority";
+import { contradictsNote, isComplaintLine } from "@/lib/evidence-priority";
 import { headlinesSharePoint, keepDecoration } from "@/lib/headline-overlap";
 
 /**
@@ -41,8 +41,16 @@ const ENJOY_HEADLINES: Record<string, string> = {
 
 export type HeadlineAnswers = { note?: string; recommendTo?: readonly string[]; enjoyMost?: readonly string[] };
 
-/** A vague word the diner wrote is their own point, so it stays. */
+/** For a visit with nothing good to name: where the meal was, with no praise the diner did not give. */
+const PLAIN_LINES = ["曼谷这家泰餐店", "在曼谷商场里吃泰餐", "曼谷商场里的泰餐店", "在曼谷吃的这顿泰餐"];
+
+function plainLine(others: readonly string[]) {
+  return PLAIN_LINES.find((line) => !others.some((other) => other.includes(line))) ?? PLAIN_LINES[0];
+}
+
+/** A vague word the diner wrote is their own point, so it stays. A complaint never does, not even a softened one. */
 export function lacksFocus(line: string, note = "") {
+  if (isComplaintLine(line)) return true;
   const vague = line.match(VAGUE)?.[0];
   return Boolean(vague) && !CONCRETE.test(line) && !note.includes(vague ?? "");
 }
@@ -56,7 +64,7 @@ export function focusLines(answers: HeadlineAnswers, caption: string) {
   return [
     ...dishes.map((reason) => REASON_HEADLINES[reason] ?? reason),
     ...(answers.enjoyMost ?? []).flatMap((item) => ENJOY_HEADLINES[item] ?? []),
-  ].filter((line) => !/[，。]/.test(line) && !contradictsNote(line, answers.note ?? ""));
+  ].filter((line) => !/[，。]/.test(line) && !isComplaintLine(line) && !contradictsNote(line, answers.note ?? ""));
 }
 
 function pickFocus(line: string, others: readonly string[], options: readonly string[]) {
@@ -70,7 +78,8 @@ export function focusTitles<T extends readonly string[]>(titles: T, answers: Hea
   const next: string[] = [...titles];
   next.forEach((title, index) => {
     if (!lacksFocus(title, answers.note)) return;
-    const point = pickFocus(title, next.filter((_, at) => at !== index), options);
+    const others = next.filter((_, at) => at !== index);
+    const point = pickFocus(title, others, options) ?? (isComplaintLine(title) ? plainLine(others) : undefined);
     if (point) next[index] = keepDecoration(title, point);
   });
   return next as unknown as T;
@@ -98,7 +107,7 @@ export function focusCover(
       ? (pickFocus(line, [other, ...titles], fit(limit)) ??
         pickFocus(line, [other, titles[0] ?? ""], fit(limit)) ??
         pickFocus(line, [other], fit(limit)) ??
-        line)
+        (isComplaintLine(line) ? plainLine([other, ...titles]) : line))
       : line;
   const title = choose(cover.title, cover.subtitle, COVER_MAIN_LIMIT);
   return { title, subtitle: choose(cover.subtitle, title, COVER_SUB_LIMIT) };

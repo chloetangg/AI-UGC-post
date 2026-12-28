@@ -770,7 +770,7 @@ export async function POST(request: Request) {
     );
     const spelledTitles = ensurePlanInTitles(
       ensureTitlePlaceKeywords(
-        distinctHeadlines.titles.map((title) =>
+        focusTitles(distinctHeadlines.titles, dinerPoints, located.caption).map((title) =>
           applyBrandSpelling(finishWording(scrubForeignBranchFacts(title, payload.branch)), brandSpelling),
         ) as typeof headlineTitles,
         payload.branch,

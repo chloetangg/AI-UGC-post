@@ -1,6 +1,6 @@
 import { isNaturalCoverChinese } from "@/lib/cover/cover-natural";
 import { countCoverUnits } from "@/lib/cover/cover-rules";
-import { isNegativeClause } from "@/lib/evidence-priority";
+import { isComplaintLine } from "@/lib/evidence-priority";
 
 /** Hard limits for what is drawn on a cover, in cover units (one Chinese character = 1). */
 export const COVER_MAIN_LIMIT = 10;
@@ -19,7 +19,7 @@ function shortClause(line: string, limit: number, other: string) {
     ...line.split(/[。！？!?\n；;，,、｜|]+|(?<=\p{Script=Han})\s+(?=\p{Script=Han})/u).map((part) => part.trim()),
   ].filter((part) => {
     const units = countCoverUnits(part);
-    return units >= MIN_UNITS && units <= limit && part !== other && isNaturalCoverChinese(part) && !isNegativeClause(part);
+    return units >= MIN_UNITS && units <= limit && part !== other && isNaturalCoverChinese(part) && !isComplaintLine(part);
   });
   return clauses.find((part) => PLACE.test(part)) ?? clauses[0];
 }

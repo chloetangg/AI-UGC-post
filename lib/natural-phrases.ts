@@ -5,6 +5,7 @@ import { sentenceSpans } from "@/lib/caption-story";
  * Runs on titles, cover lines, and the caption. The meaning stays the same: nothing is added.
  */
 const FAMILY_FEEL = "(?:家庭感|家庭(?:式)?(?:的)?(?:温馨|舒服|舒适|温暖|放松)感|家庭(?:式)?(?:的)?感觉)";
+const NOT_STUFFY = "(?:一口下去|吃着|吃起来|吃下去|吃下来|吃多了|入口)(?:也|都|还|真的|完全|一点|并)*不(?:会)?(?:觉得)?(?:发)?闷";
 const COMFORT = "舒服|温馨|放松|温暖|自在|轻松";
 
 const REPAIRS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -39,6 +40,13 @@ const REPAIRS: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<!让)有?记住我(?!们)了?/g, "让我记住了"],
   // 配饭吃特别下饭 → 特别下饭
   [/(?:用来)?配着?(?:白|米)?饭(?:吃)?(?:起来)?(?=(?:真的|也|都)?(?:很|挺|蛮|超|太|特别|非常)?下饭)/g, ""],
+  // 菠萝果肉很清爽解腻，一口下去完全不闷 → 菠萝果肉很清爽解腻. 闷 describes a room, not a taste.
+  [new RegExp(`(解腻[^，。！？\\n]*)，${NOT_STUFFY}`, "g"), "$1"],
+  [new RegExp(NOT_STUFFY, "g"), "吃着一点都不腻"],
+  // 整个人松松的 → 整个人很放松
+  [/整个人(?:都|也)?松松的/g, "整个人很放松"],
+  // 在Baan Ying开在centralworld的这家店吃得 → 在centralworld的Baan Ying吃得
+  [/(baan\s*ying)开在(centralw?orld|siam\s*center|terminal\s*21|one\s*bangkok)的(?:这家|这间)?(?:分)?店/gi, "$2的$1"],
   // Siam Center吃饭很顺手 → Siam Center吃饭很方便
   [/(吃饭|吃泰餐|用餐|吃东西|点餐|点菜|点单|付款|结账|买单|支付)((?:也|都|还|真的)*(?:很|挺|蛮|超|特别|比较|非常)?)顺手/g, "$1$2方便"],
 ];
