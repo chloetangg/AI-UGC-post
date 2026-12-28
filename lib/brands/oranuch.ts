@@ -29,12 +29,20 @@ export const ORANUCH: BrandConfig = {
   },
   logo: { src: "/brands/oranuch.png", width: 138, height: 176 },
   cover: {
-    "background": "#3f113e",
-    "badgeColor": "#8d278b",
-    "badgeText": "Oranuch Thai Dining",
-    "accentLine": "#f6d3f5",
-    "footer": "Oranuch · BTS Asok, Bangkok",
-    "fileName": "oranuch-cover.jpg"
+    name: "Oranuch",
+    place: { zh: "曼谷 · BTS Asok", en: "BTS Asok, Bangkok", th: "BTS อโศก กรุงเทพฯ" },
+  },
+  postRules: {
+    titleWords: ["泰餐", "曼谷", "Asok", "阿索克", "素坤逸", "Bangkok", "Sukhumvit", "Thai", "กรุงเทพ", "อโศก", "สุขุมวิท", "อาหารไทย"],
+    titleHint: "曼谷, Asok or 泰餐",
+    titlePrefix: { zh: "曼谷｜", en: "Bangkok: ", th: "กรุงเทพ: " },
+    nameWords: ["Oranuch"],
+    placeWords: ["Asok", "阿索克", "素坤逸", "Sukhumvit", "อโศก", "สุขุมวิท"],
+    placeLine: {
+      zh: "📍 Oranuch｜曼谷 BTS Asok 附近",
+      en: "📍 Oranuch Thai Dining, near BTS Asok, Bangkok",
+      th: "📍 Oranuch Thai Dining ใกล้ BTS อโศก กรุงเทพฯ",
+    },
   },
   ui: {
     "zh": {
@@ -466,7 +474,7 @@ export const ORANUCH: BrandConfig = {
       "#Asok泰餐",
       "#Asok必吃泰餐"
     ],
-    "pickFromPool": 7
+    "pickFromPool": 4
   },
   promptTone: "温柔有氛围感，像朋友推荐 (gentle and atmospheric, like a friend's recommendation)",
   promptFacts: [
