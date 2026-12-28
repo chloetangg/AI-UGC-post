@@ -22,6 +22,8 @@ export type StoredPost = BrandPost & {
   hashtags: string[];
   /** The approved reason given to the model for each recommended dish. Not typed by the guest. */
   dishReasons: { dish: string; reason: string }[];
+  /** How this post was asked to say where the guest heard about the restaurant, or null when it was not. */
+  sourceMention: string | null;
   provider: string;
   model: string;
   costUsd: number | null;

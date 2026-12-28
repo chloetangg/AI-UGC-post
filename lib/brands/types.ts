@@ -65,18 +65,24 @@ export type BrandUiText = {
   dianpingFallback: string;
 };
 
-export type BrandCoverStyle = {
-  /** Background when the photo is missing. */
-  background: string;
-  /** Rounded badge colour and text. */
-  badgeColor: string;
-  badgeText: string;
-  /** Colour of the last cover line. */
-  accentLine: string;
-  /** Line printed at the bottom of the cover. */
-  footer: string;
-  /** Used when saving the cover file. */
-  fileName: string;
+/** Text the cover templates print next to the guest's cover lines. */
+export type BrandCoverText = {
+  name: string;
+  place: Record<PostLanguage, string>;
+};
+
+/** What every post must contain. Checked in lib/brands/post-rules.ts after the model has written. */
+export type BrandPostRules = {
+  /** The title and the first cover line each contain one of these. */
+  titleWords: string[];
+  /** The same rule, in words, for the prompt. */
+  titleHint: string;
+  /** Put in front of a title or cover line that has none of them. */
+  titlePrefix: Record<PostLanguage, string>;
+  /** The body contains one of nameWords and one of placeWords; otherwise placeLine is added at the end. */
+  nameWords: string[];
+  placeWords: string[];
+  placeLine: Record<PostLanguage, string>;
 };
 
 export type BrandTheme = {
@@ -110,7 +116,8 @@ export type BrandConfig = {
   theme: BrandTheme;
   /** Client logo in public/brands/, trimmed. Shown in the page header. */
   logo: { src: string; width: number; height: number };
-  cover: BrandCoverStyle;
+  cover: BrandCoverText;
+  postRules: BrandPostRules;
   ui: Record<UiLanguage, BrandUiText>;
   /** Q1 What do you like the most (multi). */
   q1: BrandOption[];

@@ -283,6 +283,31 @@ async function main() {
   // 9. Everything was written to the brand's own database only.
   check("9. only the fatt-chicken-dev database was written", [...mongo.dbs.keys()].join() === DB, [...mongo.dbs.keys()]);
 
+  // 10. Rules for every post: 5 hashtags with the brand's own, area in title and cover, name + place + emoji in the body.
+  const { listBrandIds, getBrandConfig } = await import("../lib/brands/registry");
+  const { enforcePostRules, pickSourceMention } = await import("../lib/brands/post-rules");
+  const { pickBrandHashtags } = await import("../lib/brands/prompt");
+  check("10. the reply has the outlines of the cover characters", !!valueAt(first.body as Doc, "coverFont.glyphs.鸡"), first.body);
+  for (const id of listBrandIds()) {
+    const brand = getBrandConfig(id)!;
+    const { titleWords, nameWords, placeWords } = brand.postRules;
+    const has = (text: string, words: string[]) => words.some((word) => text.toLowerCase().includes(word.toLowerCase()));
+    const tagSets = Array.from({ length: 200 }, () => pickBrandHashtags(brand));
+    check(`10. ${id}: always 5 different hashtags with the brand hashtag`, tagSets.every((tags) => tags.length === 5 && new Set(tags).size === 5 && tags.includes(brand.hashtags.fixed[0])));
+    for (const language of ["zh", "en", "th"] as const) {
+      const bare = enforcePostRules(brand, language, { title: "真的好吃", body: "很好吃。", cover: ["真的好吃", "还会再来"] });
+      check(
+        `10. ${id} ${language}: a post without area, name or emoji gets them`,
+        has(bare.title, titleWords) && has(bare.cover[0], titleWords) && has(bare.body, nameWords) && has(bare.body, placeWords) && bare.body.startsWith("很好吃。") && bare.cover[1] === "还会再来",
+        bare,
+      );
+    }
+    const good = { title: `曼谷${nameWords[0]}`, body: `在${placeWords[0]}吃${nameWords[0]}😋`, cover: ["曼谷这家好吃", "还会再来"] };
+    check(`10. ${id}: a post that follows the rules is not changed`, JSON.stringify(enforcePostRules(brand, "zh", good)) === JSON.stringify(good));
+  }
+  check("10. the source is mentioned below 1/3 only, and never for walk-ins", !!pickSourceMention("RedNote", "zh", () => 0.33) && pickSourceMention("RedNote", "zh", () => 0.34) === null && pickSourceMention("Walk in", "zh", () => 0) === null);
+  check("10. Chinese wording has no platform name", !["RedNote", "Dianping", "Google Maps", "Douyin"].some((source) => /小红书|大众点评|谷歌|抖音/.test(pickSourceMention(source, "zh", () => 0) ?? "")));
+
   const failures = checks.filter((item) => !item.ok);
   console.log(`${BRAND}: ${checks.length - failures.length}/${checks.length} checks passed`);
   for (const item of failures) console.log(`  FAIL ${item.name}${item.detail ? ` — ${item.detail}` : ""}`);

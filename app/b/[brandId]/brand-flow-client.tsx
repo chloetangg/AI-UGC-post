@@ -14,17 +14,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MenuSelect } from "@/components/ui/menu-select";
 import { countWords, Q3_MAX_LENGTH, type BrandAnswers } from "@/lib/brands/answers";
+import type { CoverGlyphs } from "@/lib/brands/cover-glyphs";
 import { brandPrivacyText } from "@/lib/brands/privacy";
 import type { BrandConfig, BrandOption, PostLanguage, UiLanguage } from "@/lib/brands/types";
 import { compressPhotosForGenerate } from "@/lib/compress-photo";
 import type { FinalSlide } from "@/lib/cover/post-layout";
 import { fetchWithBackup } from "@/lib/fetch-with-backup";
+import { cn } from "@/lib/utils";
 import { BrandShell, StepProgress } from "./brand-shell";
 import { CountryField } from "./country-field";
-import { drawBrandCover } from "./cover";
+import { COVER_TEMPLATES, drawBrandCover, pickCoverTemplate, type CoverTemplateId } from "./cover";
 import { notoSansSc, notoSansThai } from "./fonts";
 import { MAX_PHOTOS, PhotoField, type Photo } from "./photo-field";
-import { ShareStep, usePublishPackage } from "./share-step";
+import { COVER_ASPECT, ShareStep, usePublishPackage } from "./share-step";
 
 type Post = { title: string; body: string; cover: string[]; hashtags: string[] };
 type View = "review" | "generating" | "post" | "share";
@@ -38,6 +40,11 @@ const POST_LANGUAGE_OPTIONS = [
   { value: "th", label: "ไทย" },
 ];
 const EMPTY_TAGS: string[] = [];
+const COVER_NEEDS: Record<UiLanguage, string> = {
+  zh: "封面 3、4 需要 2 张照片，封面 5、6 需要 4 张。封面 7 只有照片，没有文字。",
+  en: "Covers 3 and 4 need 2 photos, covers 5 and 6 need 4. Cover 7 is the photo with no text.",
+  th: "ปก 3 และ 4 ต้องใช้ 2 รูป ปก 5 และ 6 ต้องใช้ 4 รูป ปก 7 เป็นรูปอย่างเดียว ไม่มีข้อความ",
+};
 
 const noopSubscribe = () => () => {};
 
@@ -96,6 +103,10 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
 
   const [post, setPost] = useState<Post | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [coverTemplate, setCoverTemplate] = useState<CoverTemplateId>("stickers");
+  /** What the current post's covers are drawn from; kept so another template needs no new request. */
+  const coverSource = useRef<{ lines: string[]; language: PostLanguage; font: CoverGlyphs } | null>(null);
+  const latestCover = useRef(0);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** Where "back" goes when writing fails: a failed rewrite keeps the post the guest already had. */
@@ -156,6 +167,25 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
     void generate("push");
   }
 
+  async function makeCover(template: CoverTemplateId) {
+    const source = coverSource.current;
+    if (!source) return;
+    const ticket = ++latestCover.current;
+    setCoverTemplate(template);
+    const blob = await drawBrandCover({
+      template,
+      photoUrls: photos.map((photo) => photo.url),
+      lines: source.lines,
+      place: brand.cover.place[source.language],
+      name: brand.cover.name,
+      font: source.font,
+      fallbackFont: `${notoSansSc.style.fontFamily}, ${notoSansThai.style.fontFamily}, sans-serif`,
+    }).catch(() => null);
+    if (ticket !== latestCover.current) return;
+    if (coverUrl) URL.revokeObjectURL(coverUrl);
+    setCoverUrl(blob ? URL.createObjectURL(blob) : null);
+  }
+
   async function generate(history: "push" | "replace") {
     const ticket = ++latestRequest.current;
     const current = () => ticket === latestRequest.current;
@@ -176,18 +206,20 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
         { method: "POST", body: form },
         { backupAfterMs: 20_000, giveUpAfterMs: 60_000 },
       );
-      const data = (await response.json().catch(() => ({}))) as { post?: Post; redeemCode?: string | null };
+      const data = (await response.json().catch(() => ({}))) as {
+        post?: Post;
+        coverFont?: CoverGlyphs;
+        redeemCode?: string | null;
+      };
       if (!current()) return;
       if (!response.ok || !data.post) return setFailure(response.status === 429 ? text.limit : text.fail);
-      const blob = await drawBrandCover({
-        style: brand.cover,
-        photoUrl: photos[0]?.url ?? null,
-        lines: data.post.cover.length ? data.post.cover : [data.post.title],
-        textFont: `${notoSansSc.style.fontFamily}, ${notoSansThai.style.fontFamily}, sans-serif`,
-      });
+      coverSource.current = {
+        lines: data.post.cover,
+        language: postLanguage,
+        font: data.coverFont ?? { unitsPerEm: 1000, glyphs: {} },
+      };
+      await makeCover(pickCoverTemplate(photos.length));
       if (!current()) return;
-      if (coverUrl) URL.revokeObjectURL(coverUrl);
-      setCoverUrl(blob ? URL.createObjectURL(blob) : null);
       setPost(data.post);
       setRedeemCode((code) => data.redeemCode ?? code);
       show("post", "replace");
@@ -196,7 +228,12 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
     }
   }
 
-  const photoUrls = useMemo(() => photos.map((photo) => photo.url), [photos]);
+  /** Photos after the cover. As on the Baan Ying pages, a one-photo cover is not followed by the same photo. */
+  const photoUrls = useMemo(() => {
+    const urls = photos.map((photo) => photo.url);
+    const single = COVER_TEMPLATES.find((item) => item.id === coverTemplate)?.photos === 1;
+    return coverUrl && single ? urls.slice(1) : urls;
+  }, [photos, coverTemplate, coverUrl]);
   const slides = useMemo<FinalSlide[]>(
     () => [
       ...(coverUrl ? [{ id: "cover", src: coverUrl, kind: "cover" as const }] : []),
@@ -379,7 +416,32 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
             <div className="space-y-7 pb-6">
               <section className="space-y-4">
                 <h2 className="text-base font-semibold">{t.result.coverLabel}</h2>
-                <PostSlideshow slides={slides} resetKey={coverUrl ?? ""} />
+                <div className={COVER_ASPECT}>
+                  <PostSlideshow slides={slides} resetKey={coverUrl ?? ""} />
+                </div>
+              </section>
+              <section className="space-y-3">
+                <h2 className="text-base font-semibold">{t.result.templateLabel}</h2>
+                <div className="flex flex-wrap gap-2">
+                  {COVER_TEMPLATES.map((template, index) => (
+                    <button
+                      key={template.id}
+                      type="button"
+                      aria-pressed={template.id === coverTemplate}
+                      disabled={template.photos > photos.length}
+                      onClick={() => void makeCover(template.id)}
+                      className={cn(
+                        "shrink-0 rounded-full border px-3.5 py-2 text-sm font-medium transition-all disabled:opacity-40",
+                        template.id === coverTemplate
+                          ? "border-primary bg-accent text-foreground shadow-sm ring-2 ring-primary/20"
+                          : "border-border bg-card text-muted-foreground hover:border-primary/30",
+                      )}
+                    >
+                      {t.result.templateLabel} {index + 1}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground">{COVER_NEEDS[lang]}</p>
               </section>
               <section className="space-y-3">
                 <div className="flex items-end justify-between">

@@ -20,6 +20,9 @@ import {
 } from "@/lib/rednote-publish";
 import { cn } from "@/lib/utils";
 
+/** The Baan Ying slideshow shows 4:5; the brand cover templates are 3:4. */
+export const COVER_ASPECT = "[&_img]:aspect-[3/4]";
+
 const noopSubscribe = () => () => undefined;
 
 /** Same page as components/publish/PublishAssistant.tsx, plus the reward card with the guest's code. */
@@ -134,7 +137,9 @@ export function ShareStep({
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {t.publish.coverLabel}
           </h2>
-          <PostSlideshow slides={slides} resetKey={slides.map((slide) => slide.src).join("|")} />
+          <div className={COVER_ASPECT}>
+            <PostSlideshow slides={slides} resetKey={slides.map((slide) => slide.src).join("|")} />
+          </div>
           <Button className="mt-4 w-full" variant="outline" disabled={busy} onClick={() => void saveImages()}>
             {t.publish.dianpingGuide.saveAll}
           </Button>

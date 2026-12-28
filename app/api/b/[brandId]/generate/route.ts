@@ -2,7 +2,9 @@ import OpenAI from "openai";
 import { runAfterResponse } from "@/lib/after-response";
 import { resolveAiProvider } from "@/lib/ai-provider";
 import { parseBrandAnswers } from "@/lib/brands/answers";
+import { coverGlyphs } from "@/lib/brands/cover-glyphs";
 import { BrandDatabaseConfigError, type StoredPost } from "@/lib/brands/db";
+import { enforcePostRules, pickSourceMention } from "@/lib/brands/post-rules";
 import {
   BRAND_POST_SCHEMA,
   buildBrandPrompt,
@@ -167,7 +169,9 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   });
 
   const dishReasons = pickDishReasons(brand, parsed.answers.q2);
-  const prompt = buildBrandPrompt(brand, parsed.answers, photos.length, dishReasons);
+  const { postLanguage } = parsed.answers;
+  const sourceMention = pickSourceMention(parsed.answers.q4, postLanguage);
+  const prompt = buildBrandPrompt(brand, parsed.answers, photos.length, dishReasons, sourceMention);
   let provider: "modelark" | "openai";
   let written: { post: BrandPost; usages: OpenAICallUsage[]; model: string };
   try {
@@ -187,10 +191,11 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   const cost = aggregateGenerationCost(written.usages);
   logGenerationCost(cost);
   const post: StoredPost = {
-    ...written.post,
+    ...enforcePostRules(brand, postLanguage, written.post),
     requestId,
     hashtags: pickBrandHashtags(brand),
     dishReasons,
+    sourceMention,
     provider,
     model: written.model,
     costUsd: cost.costKnown ? cost.totalCost : null,
@@ -198,6 +203,11 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
     createdAt: new Date(),
   };
 
+  // Without the outlines the browser still draws the cover, in Noto Sans.
+  const coverFont = await coverGlyphs([...post.cover, brand.cover.name, brand.cover.place[postLanguage], "><· "]).catch((error) => {
+    console.error("[brand-generate] cover font failed:", error instanceof Error ? error.message : error);
+    return { unitsPerEm: 1000, glyphs: {} };
+  });
   const redeemCode = await reserved;
   if (redeemCode) {
     await runAfterResponse(async () => {
@@ -211,6 +221,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
 
   return Response.json({
     post: { title: post.title, body: post.body, cover: post.cover, hashtags: post.hashtags },
+    coverFont,
     redeemCode,
   });
 }

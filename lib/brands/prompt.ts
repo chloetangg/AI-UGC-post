@@ -47,7 +47,7 @@ export function pickDishReasons(brand: BrandConfig, dishes: string[], random: ()
  * The same prompt the test page built in buildPrompt(), with the brand facts and DO NOT rules
  * from the brand config. Hashtags are not written by the model; the server adds them.
  */
-export function buildBrandPrompt(brand: BrandConfig, answers: BrandAnswers, photoCount: number, reasons: DishReason[] = []) {
+export function buildBrandPrompt(brand: BrandConfig, answers: BrandAnswers, photoCount: number, reasons: DishReason[] = [], sourceMention: string | null = null) {
   const dishes = answers.q2
     .map((value) => {
       if (value === "Others") return "another dish (see their own words)";
@@ -71,8 +71,7 @@ DO NOT
 ${brand.promptDoNot.map((line) => `- ${line}`).join("\n")}
 
 THE GUEST'S ANSWERS
-- Heard about us from: ${answers.q4}
-- From: ${countryNameEn(answers.q5)}
+${sourceMention ? `- Heard about us from: ${answers.q4}\n` : ""}- From: ${countryNameEn(answers.q5)}
 - Spent today (whole bill, not per person): ${answers.q6}
 - Liked most: ${answers.q1.join("; ")}
 - Recommended dishes: ${dishes}
@@ -81,9 +80,17 @@ ${photosLine}
 
 STYLE
 - Tone of voice: ${brand.promptTone}
-- Natural, warm, like a real guest sharing a find. Short paragraphs, a few fitting emoji, easy to scan on a phone.
-- Body 120 to 220 Chinese characters (or 80 to 150 words in English or Thai). Include the location so travellers can find it.
-- Keep the guest's own words and feelings at the centre. If a "why they recommend it" point disagrees with their own words, follow their own words and leave the point out.
+- Natural, warm, like a real guest sharing a find. Short paragraphs, easy to scan on a phone.
+- Use 2 to 5 emoji, each one matching what its sentence is about (the dish, the place, the feeling). No random emoji.
+- Body 120 to 220 Chinese characters (or 80 to 150 words in English or Thai).
+- The guest's own words are the main content of the post: build it around what they wrote and how they felt. If a "why they recommend it" point disagrees with their own words, follow their own words and leave the point out.
+
+EVERY POST MUST
+- Title: contain ${brand.postRules.titleHint}.
+- Cover line 1: also contain ${brand.postRules.titleHint}, and read as a finished phrase together with the guest's main point. Cover line 2 says a different thing.
+- Body: name the restaurant (${brand.postRules.nameWords.join(" or ")}) and where it is (${brand.postRules.placeWords.slice(0, 2).join(" or ")}).
+- Body: say how the food tastes, from the guest's own words or the "why they recommend it" points above.
+- ${sourceMention ? `Body: say briefly how the guest found the restaurant, worded like this: ${sourceMention}.` : "Do not say where the guest heard about the restaurant."}
 
 Reply with only this JSON. Put each paragraph of the body in its own string; do not put a line break inside a string:
 {"title":"post title, max 20 Chinese characters or 40 Latin characters, may include 1 emoji","bodyParagraphs":["paragraph 1","paragraph 2"],"cover":["cover line 1, max 10 characters","cover line 2, max 12 characters"]}`;

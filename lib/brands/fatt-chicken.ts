@@ -29,12 +29,20 @@ export const FATT_CHICKEN: BrandConfig = {
   },
   logo: { src: "/brands/fatt-chicken.png", width: 447, height: 176 },
   cover: {
-    "background": "#000000",
-    "badgeColor": "#000000",
-    "badgeText": "Fatt Chicken x Slim Pig",
-    "accentLine": "#ffffff",
-    "footer": "福鸡饭 · Siam Paragon 4F",
-    "fileName": "fatt-chicken-cover.jpg"
+    name: "福鸡饭 Fatt Chicken",
+    place: { zh: "曼谷 · 暹罗百丽宫 4 楼", en: "Siam Paragon 4F, Bangkok", th: "สยามพารากอน ชั้น 4" },
+  },
+  postRules: {
+    titleWords: ["曼谷", "暹罗", "百丽宫", "Siam", "Bangkok", "กรุงเทพ", "สยาม"],
+    titleHint: "曼谷, 暹罗百丽宫 or Siam Paragon (never call it 泰餐 or Thai food: it is Singaporean chicken rice and Hong Kong-style roast meats)",
+    titlePrefix: { zh: "曼谷｜", en: "Bangkok: ", th: "กรุงเทพ: " },
+    nameWords: ["福鸡饭", "Fatt Chicken"],
+    placeWords: ["百丽宫", "Siam Paragon", "สยามพารากอน"],
+    placeLine: {
+      zh: "📍 福鸡饭 Fatt Chicken｜暹罗百丽宫 4 楼",
+      en: "📍 Fatt Chicken x Slim Pig, Siam Paragon 4F, Bangkok",
+      th: "📍 Fatt Chicken x Slim Pig สยามพารากอน ชั้น 4 กรุงเทพฯ",
+    },
   },
   ui: {
     "zh": {
@@ -492,7 +500,7 @@ export const FATT_CHICKEN: BrandConfig = {
       "#暹罗百丽宫必吃泰餐",
       "#nextopia美食"
     ],
-    "pickFromPool": 7
+    "pickFromPool": 4
   },
   promptTone: "像朋友推荐，热情亲切 (like a friend's recommendation, warm and friendly)",
   promptFacts: [
