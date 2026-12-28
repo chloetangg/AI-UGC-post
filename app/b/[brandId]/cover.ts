@@ -180,7 +180,7 @@ export async function drawBrandCover(input: {
       photo(0, 0, 0, W, H);
       sticker(main, 440, 172, 122, { fill: cream, color: "#8c1c13", radius: 48, angle: -3 });
       sticker(sub, 610, 350, 108, { fill: cream, color: "#8c1c13", radius: 48, angle: -3 });
-      strokes("#ffffff", 7, ["M905 95q15 -25 5 -45", "M945 120q30 -20 45 -55", "M965 160q30 -5 50 5"]);
+      strokes("#ffffff", 7, ["M905 515q15 -25 5 -45", "M945 540q30 -20 45 -55", "M965 580q30 -5 50 5"]);
       strokes("#8c1c13", 11, ["M60 425q15 -18 30 0t30 0", "M75 458q15 -18 30 0t30 0"]);
       const line = `> ${place} <`;
       type.draw(line, W / 2, 1262, type.fit(line, 64, 940), { fill: cream, shadow: true });
@@ -192,11 +192,11 @@ export async function drawBrandCover(input: {
       c.fillStyle = brown;
       c.fillRect(0, 0, W, 433);
       type.draw(place, W / 2, 72, type.fit(place, 58, 900), { fill: "#fff" });
-      const px = type.fit(main, 180, 730);
+      const px = type.fit(main, 180, 850);
       const w = type.widthOf(main, px);
       type.draw(main, W / 2, 224, px, { fill: "#fff" });
-      box(W / 2 - w / 2 - 110, 216, 70, 16, 3, "#fff");
-      box(W / 2 + w / 2 + 40, 216, 70, 16, 3, "#fff");
+      box(W / 2 - w / 2 - 75, 216, 50, 16, 3, "#fff");
+      box(W / 2 + w / 2 + 25, 216, 50, 16, 3, "#fff");
       type.draw(`···· ${sub} ····`, W / 2, 372, type.fit(`···· ${sub} ····`, 52, 900), { fill: "#fff" });
       type.draw(name, W / 2, 1335, type.fit(name, 68, 940), { fill: "#fff", shadow: true });
       break;

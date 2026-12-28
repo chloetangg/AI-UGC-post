@@ -7,6 +7,8 @@
 | `lib/brands/<brand>.ts` | 品牌内容：卖点、故事线、Q1–Q8 三语选项、菜品理由、hashtag、关键词、优惠、AI 不能写的内容。照客户确认的 Onboarding Tracker sheet 填 |
 | `lib/brands/registry.ts` | 品牌列表；每个部署用 `BRAND_ID` 只开一个品牌 |
 | `lib/brands/prompt.ts` | 写笔记的 prompt（照测试页 `buildPrompt()`），hashtag 由服务器按品牌规则挑 |
+| `lib/brands/post-rules.ts` | 每篇都要符合的规则：标题和封面第一行有地点 / 曼谷 / 泰餐；正文有店名、地点和 emoji。AI 漏了就由服务器补上。约三篇有一篇提到在哪里看到（按顾客 Q4 的答案，中文只写「小🍠」「网上推荐」这类说法） |
+| `lib/brands/cover-glyphs.ts`、`app/b/[brandId]/cover.ts` | 封面：照 Grant 的 Canva 模板第 2、4、5、6、10、11 页，加一个只有照片的，共 7 个。在浏览器里画；服务器只传这几个字的字形，不用下载 5 MB 的字体 |
 | `lib/brands/dianping.ts` | 大众点评店铺链接。发布页要先复制正文（不带 hashtag），才能打开店铺 |
 | `app/b/[brandId]/` | 顾客页、隐私页、店员页。字体、布局和流程与 Baan Ying 相同，直接使用它的通用组件；每个品牌只换颜色（`theme.ts` 覆盖 `globals.css` 的颜色变量） |
 | `lib/brands/db.ts`、`submissions.ts` | MongoDB：`brand_submissions`（顾客回答 + 每一版笔记 + 核对码）、`brand_photos`（压缩后的照片）、`brand_redemptions`（员工核对记录） |
