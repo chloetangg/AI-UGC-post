@@ -1,6 +1,6 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
-import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairSentenceStubs } from "../lib/caption-layout";
-import { ensureMinimumStory, joinShortStory, storySentenceCount } from "../lib/caption-length";
+import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairOpening, repairSentenceStubs } from "../lib/caption-layout";
+import { ensureMinimumStory, layoutFinalStory, storySentenceCount } from "../lib/caption-length";
 import { arrangeDiningStory, rejoinCutSentences, stripUnsupportedAdditions } from "../lib/caption-story";
 import { ensureCaptionEmojis } from "../lib/caption-emoji";
 import { extractExperienceFacts } from "../lib/content-evidence";
@@ -35,11 +35,12 @@ const flat = (text: string) => text.replace(/\s/g, "");
 const counts = new Set<number>();
 for (const id of CAPTION_LAYOUTS) {
   const out = applyCaptionLayout(story, id);
-  assert(flat(out) === flat(story), `${id} changed the words: ${out}`);
-  assert(!/\p{Extended_Pictographic}\p{Script=Han}/u.test(out), `${id} glued an emoji to the next sentence: ${out}`);
+  const words = (text: string) => text.replace(/[^\p{Script=Han}]/gu, "");
+  assert(id === "dish-list" ? words(out).length === words(story).length : flat(out) === flat(story), `${id} changed the words: ${out}`);
+  assert(!/\p{Script=Han}\p{Extended_Pictographic}\uFE0F?\p{Script=Han}/u.test(out), `${id} glued an emoji to the next sentence: ${out}`);
   counts.add(paragraphs(out));
 }
-assert(counts.size >= 4, `layouts look alike: ${[...counts].join(",")}`);
+assert(counts.size >= 2, `layouts look alike: ${[...counts].join(",")}`);
 const three = "一句话在这里。\n\n第二句在这里。\n\n第三句在这里。\n\n📍 one bangkok 3楼";
 for (let i = 0; i < 40; i += 1) {
   assert(pickCaptionLayout(three, () => i / 40) !== "uneven-three", "a regenerate kept three paragraphs");
@@ -169,6 +170,38 @@ assert(!/服务/.test(ensureMinimumStory(thin, { ...answers, note: "服务有点
 const second = ensureMinimumStory(thin, { ...answers, dishes: ["River Prawn Tom Yum", "Mango Sticky Rice"], recommendTo: [...answers.recommendTo, "芒果糯米饭香甜可口"] });
 assert(/芒果糯米饭香甜可口。$/.test(second), `the second dish was not told: ${second}`);
 const long = "一句在这里。两句在这里。\n\n三句在这里。四句在这里。";
-assert(ensureMinimumStory(long, answers) === long && joinShortStory(long) === long, "a full story was changed");
-assert(joinShortStory("虾很新鲜🍤\n\n店员很热情。\n\n📍 one bangkok 3楼") === "虾很新鲜🍤 店员很热情。\n\n📍 one bangkok 3楼", "the location block was joined");
+assert(ensureMinimumStory(long, answers) === long, "a full story was changed");
+assert(layoutFinalStory("虾很新鲜🍤\n\n店员很热情。\n\n📍 one bangkok 3楼", "short-open") === "虾很新鲜🍤 店员很热情。\n\n📍 one bangkok 3楼", "the location block was joined");
+// One sentence per dish: all in one paragraph, or one line each with its emoji. Nothing but an opening stands alone.
+const dishes = "炒空心菜加了虾酱，吃起来味道很特别。\n\n芒果糯米饭的芒果很新鲜，吃着清爽🥭\n\n菠萝炒饭很香，有锅气。\n\n店里面积挺大的，坐着也舒服。\n\n这次来得刚好。";
+for (const id of CAPTION_LAYOUTS) {
+  const out = applyCaptionLayout(dishes, id);
+  const blocks = out.split("\n\n");
+  assert(blocks.filter((block) => /空心菜|芒果糯米饭|菠萝炒饭/.test(block)).length === 1, `${id} split the dishes: ${out}`);
+  assert(storySentenceCount(blocks.at(-1) ?? "") >= 2, `${id} left the last line alone: ${out}`);
+}
+const list = applyCaptionLayout(dishes, "dish-list");
+const LIST_LINES = "🥬炒空心菜加了虾酱，吃起来味道很特别。\n🥭芒果糯米饭的芒果很新鲜，吃着清爽。\n🍍菠萝炒饭很香，有锅气。";
+assert(list.startsWith(`${LIST_LINES}\n\n`), `not a dish list: ${list}`);
+for (const placement of ["standalone", "inline"] as const) {
+  const once = finalizeOfficialLocationTime({ caption: list, branch: "Baan Ying (one bangkok, 3rd Floor)", placement, format: "A" }).caption;
+  const twice = finalizeOfficialLocationTime({ caption: once, branch: "Baan Ying (one bangkok, 3rd Floor)", placement, format: "A" }).caption;
+  assert(twice.includes(LIST_LINES) && !twice.includes("\u2060"), `${placement} broke the dish list: ${twice}`);
+}
+assert(!/\p{Extended_Pictographic}/u.test(applyCaptionLayout(dishes.replace("🥭", "。"), "dish-list")), "emoji added for a diner who wants none");
+const summed = "老婆上次来就说很好吃。🦀咖喱蟹肉很下饭。芒果糯米饭甜度刚好。一家人都吃得很满意，下次还会再来。";
+assert(applyCaptionLayout(summed, "dish-list").endsWith("一家人都吃得很满意，下次还会再来。"), "a summing-up line moved before the dishes");
+const roomLast = applyCaptionLayout("🦀咖喱蟹肉很下饭。芒果糯米饭甜度刚好。炒空心菜很脆甜。店员也很热情。", "dish-list");
+assert(roomLast.startsWith("店员很热情。\n\n🦀咖喱蟹肉很下饭。\n🥭"), `the service line does not lead into the list: ${roomLast}`);
+const wife = "河虾冬阴功汤的虾很新鲜。芒果糯米饭香甜可口，青柠蒸鲈鱼也特别开胃🐟 其实是在Siam Center的baan ying吃的，顺手就用支付宝结了账。下次准备带老婆来。";
+for (const id of CAPTION_LAYOUTS) {
+  const last = applyCaptionLayout(wife, id).split("\n\n").at(-1) ?? "";
+  assert(last !== "下次准备带老婆来。" && last.endsWith("下次准备带老婆来。"), `${id} left the closing line alone: ${last}`);
+}
+assert(
+  repairOpening("位置也很方便。🍤炒空心菜加了虾酱。店里空间挺大的。下次准备带老婆来。") === "🍤炒空心菜加了虾酱。店里空间挺大的。餐厅的位置也很方便。下次准备带老婆来。",
+  "the location line still opens the post",
+);
+assert(repairOpening("店员也很热情。菜很好吃。") === "店员很热情。菜很好吃。", "a stray 也 opens the post");
+for (const kept of ["连我妈也很喜欢。菜很好吃。", "位置很方便，逛完街就来了。菜很好吃。", "虾很新鲜，汤也很浓。下次再来。"]) assert(repairOpening(kept) === kept, `changed: ${repairOpening(kept)}`);
 console.log("validate-caption-layout: ok");

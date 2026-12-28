@@ -1156,6 +1156,17 @@ export function scrubForeignBranchFacts(text: string, branch: string) {
     .trim();
 }
 
+/** Dish lines that each open with an emoji sit on neighbouring lines. The sentence steps below join such lines, so they pass as paragraphs with a mark. */
+const LIST_MARK = "\u2060";
+
+function splitListLines(caption: string) {
+  return caption.replace(/\n(?=\p{Extended_Pictographic}\uFE0F?\p{Script=Han})(?<=[。！？!?]\n)/gu, `\n\n${LIST_MARK}`);
+}
+
+function joinListLines(caption: string) {
+  return caption.replace(new RegExp(`\\n\\n${LIST_MARK}`, "g"), "\n").replaceAll(LIST_MARK, "");
+}
+
 export function finalizeOfficialLocationTime(input: {
   caption: string;
   branch: string;
@@ -1168,14 +1179,14 @@ export function finalizeOfficialLocationTime(input: {
   inlineSlot?: InlineLocationSlot | "";
 }) {
   const plan = planLocationTime(input);
-  const cleaned = scrubForeignBranchFacts(
-    sanitizeOfficialMallNames(stripGeneratedLocationTime(input.caption)),
-    input.branch,
+  const cleaned = splitListLines(
+    scrubForeignBranchFacts(sanitizeOfficialMallNames(stripGeneratedLocationTime(input.caption)), input.branch),
   );
-  const story =
+  const story = joinListLines(
     plan.placement === "inline"
       ? ensureInlineLocationPair(cleaned, input.branch)
-      : stripStandaloneLocationFacts(cleaned, input.branch);
+      : stripStandaloneLocationFacts(cleaned, input.branch),
+  );
 
   if (plan.placement === "inline") {
     return { caption: story, placement: "inline" as const, format: "" as const };

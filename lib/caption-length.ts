@@ -1,3 +1,4 @@
+import { applyCaptionLayout, repairOpening, type CaptionLayoutId } from "@/lib/caption-layout";
 import { sentenceSpans } from "@/lib/caption-story";
 import { chineseFullDishName } from "@/lib/cover/dish-names";
 import { contradictsNote } from "@/lib/evidence-priority";
@@ -73,13 +74,9 @@ export function ensureMinimumStory(
   return `${closed}\n\n${added.join("")}`;
 }
 
-/** A story of 3 sentences or fewer is one paragraph. The Location & Time block keeps its own lines. */
-export function joinShortStory(caption: string) {
+/** The last layout step, once the place is settled. The Location & Time block keeps its own lines. */
+export function layoutFinalStory(caption: string, layout: CaptionLayoutId) {
   const story = stripGeneratedLocationTime(caption).trim();
-  if (!story || !caption.startsWith(story) || sentenceSpans(story).length > MIN_CAPTION_SENTENCES) return caption;
-  const joined = story
-    .split(/\s*\n\s*/)
-    .filter(Boolean)
-    .reduce((text, part) => `${text}${/[。！？!?]$/.test(text) ? "" : /\p{Extended_Pictographic}\uFE0F?$/u.test(text) ? " " : "。"}${part}`);
-  return `${joined}${caption.slice(story.length)}`;
+  if (!story || !caption.startsWith(story)) return caption;
+  return `${applyCaptionLayout(repairOpening(story), layout)}${caption.slice(story.length)}`;
 }

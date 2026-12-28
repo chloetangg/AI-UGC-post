@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
 import { runAfterResponse } from "@/lib/after-response";
-import { ensureMinimumStory, joinShortStory, MIN_CAPTION_SENTENCES, storySentenceCount } from "@/lib/caption-length";
+import { ensureMinimumStory, layoutFinalStory, MIN_CAPTION_SENTENCES, storySentenceCount } from "@/lib/caption-length";
 import { dropOrphanParticle, applyCaptionLayout, pickCaptionLayout, repairSentenceStubs } from "@/lib/caption-layout";
 import {
   ensureDiscoveryMention,
@@ -699,7 +699,7 @@ export async function POST(request: Request) {
         inlineStyle: locationPlan.inlineStyle,
         inlineSlot: locationPlan.inlineSlot,
       });
-      return { laidOut, placed: { ...placed, caption: joinShortStory(placed.caption) } };
+      return { laidOut, placed: { ...placed, caption: layoutFinalStory(placed.caption, captionLayout) } };
     };
     // The location step can take out a sentence that only named the place, so a short result is topped up once more.
     let placedStory = placeStory(MIN_CAPTION_SENTENCES);
