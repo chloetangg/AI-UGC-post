@@ -121,6 +121,17 @@ for (const [branch, words] of [["one bangkok", 3], [t21, 4]] as const) {
   assert.ok(Object.values(covers).every((count) => Math.abs(count - 6000 / words) < 250), JSON.stringify(covers));
   if (words === 4) assert.ok(["cuisine", "city", "area"].every((word) => Math.abs(inTitles[word] - 4000) < 250), JSON.stringify(inTitles));
 }
+// asok is a place, not part of a dish name. The first line is the cover the client sent on 2026-12-28.
+const byArea = { titles: plan.titles, cover: "area" as const };
+assert.deepEqual(ensurePlanOnCover(ensureCoverPlaceKeyword({ title: "asok炒空心菜脆甜可口", subtitle: "滑蛋饭很嫩滑" }, t21), "terminal 21", byArea, t21), {
+  title: "asok这家炒空心菜脆甜",
+  subtitle: "滑蛋饭很嫩滑",
+});
+assert.equal(ensureCoverPlaceKeyword({ title: "asok泰餐超好吃", subtitle: "滑蛋饭很嫩滑" }, t21).title, "asok区这家泰餐超好吃");
+assert.equal(ensureCoverPlaceKeyword({ title: "asok芒果糯米饭香甜又软糯", subtitle: "滑蛋饭很嫩滑" }, t21).title, "asok这家泰餐超好吃");
+const split = ensurePlanInTitles(["asok炒空心菜脆甜可口", "terminal 21冬阴功的虾很新鲜", "曼谷这家泰餐很舒服"], "terminal 21", plan, t21);
+assert.deepEqual(split.slice(0, 2), ["asok区这家炒空心菜脆甜可口", "terminal 21这家冬阴功的虾很新鲜"]);
+for (const kept of ["asok这家泰餐超好吃", "asok这道虾仁很下饭", "terminal 21的冬阴功很开胃"]) assert.equal(ensureCoverPlaceKeyword({ title: kept, subtitle: "" }, t21).title, kept);
 for (const [raw, fixed] of [
   ["🇹🇭这家泰餐店里是很舒服的家庭感😌", "🇹🇭这家泰餐店里很舒服，很有家的感觉😌"],
   ["店里是满满的家庭温馨感", "店里很有家的感觉"],

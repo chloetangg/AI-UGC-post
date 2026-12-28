@@ -52,5 +52,9 @@ export function dropInventedChance(text: string, note = "") {
   if (!/随便|random/i.test(note)) next = next.replace(/(?:本来)?(?:只)?(?:是)?随便(?:找|点|选|挑)(?:到)?的/g, "");
   // 逛累了找的泰餐 → 泰餐
   if (!/逛|shop/i.test(note)) next = next.replace(/逛(?:街)?[累饿]了?(?:之后|以后|后)?(?:来|进来)?(?:找|吃|遇)(?:到)?的/g, "");
+  // 小朋友很喜欢 is somebody's reaction. The form only says the dish suits children.
+  if (!/孩|小朋友|儿子|女儿|宝宝|kid|child|son|daughter|เด็ก|ลูก|아이/i.test(note)) {
+    next = next.replace(/(?:小朋友|小孩子?|孩子)们?(?:都|也|超|真的|一定)*(?:很|会|特别)?(?:喜欢|爱吃)/g, "很适合孩子");
+  }
   return next;
 }

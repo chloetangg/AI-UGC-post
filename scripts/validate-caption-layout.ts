@@ -238,4 +238,6 @@ assert(praiseEggRice(wall).includes("滑蛋饭软乎乎的，口味很适合孩�
 assert(praiseEggRice("滑蛋饭口味清淡。芒果糯米饭粘度适中🥭") === "滑蛋饭很嫩滑。芒果糯米饭粘度适中🥭", praiseEggRice("滑蛋饭口味清淡。"));
 assert(praiseEggRice("滑蛋饭口味清淡。", "", ["滑蛋饭适合儿童"]) === "滑蛋饭口味很适合孩子。", "the picked reason was not used");
 assert(praiseEggRice("滑蛋饭口味清淡。", "滑蛋饭很清淡") === "滑蛋饭口味清淡。", "changed the diner's own word");
+assert(dropInventedChance("滑蛋饭嫩滑小朋友很喜欢") === "滑蛋饭嫩滑很适合孩子", dropInventedChance("滑蛋饭嫩滑小朋友很喜欢"));
+assert(dropInventedChance("滑蛋饭小朋友很喜欢", "小孩子很喜欢滑蛋饭") === "滑蛋饭小朋友很喜欢", "changed the diner's own children");
 console.log("validate-caption-layout: ok");

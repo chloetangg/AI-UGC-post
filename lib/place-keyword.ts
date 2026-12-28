@@ -79,6 +79,41 @@ function weave(body: string) {
   return `${CITY}这家${body}`;
 }
 
+const DISH_WORD =
+  "炒?空心菜|青?咖喱|菠萝炒饭|炒饭|芒果|糯米饭|滑蛋饭|青柠|鲈鱼|蒜炒|蒜香|虾|河虾|大头虾|冬阴功|酸甜酱|蟹肉|牛肉|粉红奶|泰奶|泰式奶茶";
+const PLACE_THEN_DISH = new RegExp(
+  `(asoke?|terminal\\s*21|siam\\s*center|central\\s*world|one\\s*bangkok)\\s*(?=(?:${DISH_WORD}))`,
+  "i",
+);
+const AREA_THEN_CUISINE = /(asoke?)\s*(?=泰餐)/i;
+
+/**
+ * asok and the mall are places, not part of a dish name: asok炒空心菜脆甜可口 → asok这家炒空心菜脆甜.
+ * The area gets 区 where there is room. A line that is too long gives up a filler word first.
+ */
+export function separatePlaceFromDish(line: string, fits: (text: string) => boolean) {
+  const found = line.match(PLACE_THEN_DISH) ?? line.match(AREA_THEN_CUISINE);
+  if (!found) return line;
+  const before = line.slice(0, found.index);
+  const place = found[1];
+  const after = line.slice((found.index ?? 0) + found[0].length);
+  const area = AREA_SPELLINGS.test(place);
+  const shorter = after.replace(/真的|特别|非常|十分|可口|超级/g, "");
+  const shortest = shorter.replace("炒空心菜", "空心菜").replace("河虾冬阴功汤", "冬阴功").replace(/的(?=\p{Script=Han}{1,2}很)/u, "");
+  const options = [after, shorter, shortest].flatMap((rest) => [
+    ...(area ? [`${before}${place}区这家${rest}`] : []),
+    `${before}${place}这家${rest}`,
+  ]);
+  return options.find(fits) ?? (area ? `${place}这家${CUISINE}超好吃` : line);
+}
+
+const fitsMain = (text: string) => countCoverUnits(text) <= COVER_MAIN_LIMIT;
+const fitsSub = (text: string) => countCoverUnits(text) <= COVER_SUB_LIMIT;
+
+function separateOnCover(cover: { title: string; subtitle: string }) {
+  return { title: separatePlaceFromDish(cover.title, fitsMain), subtitle: separatePlaceFromDish(cover.subtitle, fitsSub) };
+}
+
 /** Any leading 🇹🇭 or emoji stays first. A line that already has a place word is returned unchanged. */
 export function ensurePlaceKeyword(text: string, branch?: string) {
   if (!text.trim() || hasPlaceKeyword(text, branch)) return text;
@@ -99,7 +134,8 @@ export function ensureTitlePlaceKeywords<T extends readonly string[]>(titles: T,
 
 /** Both lines within their limits, and one place word, in the main line or the subtitle, wherever it fits. */
 export function ensureCoverPlaceKeyword(input: { title: string; subtitle: string }, branch?: string) {
-  const cover = fitCoverLength(input);
+  // Before the length check: a line that is too long would otherwise become 曼谷泰餐推荐.
+  const cover = fitCoverLength(separateOnCover(input));
   if (hasPlaceKeyword(cover.title, branch) || hasPlaceKeyword(cover.subtitle, branch)) return cover;
   const title = ensurePlaceKeyword(cover.title, branch);
   if (countCoverUnits(title) <= COVER_MAIN_LIMIT) return { ...cover, title };
@@ -212,7 +248,7 @@ export function ensurePlanInTitles<T extends readonly string[]>(
   if (area && areaAt >= 0 && !next.some((title) => hasArea(title, branch))) {
     next = placeInTitles(next, area, areaAt, branch) ?? next;
   }
-  return next as unknown as T;
+  return next.map((title) => separatePlaceFromDish(title, (text) => titleLength(text) <= MAX_TITLE_LENGTH)) as unknown as T;
 }
 
 /** For a cover that drew the mall or the area. A line that would grow past its limit, or has no natural spot, stays as it is. */
@@ -227,9 +263,9 @@ export function ensurePlanOnCover(
   if (!place) return cover;
   if ([cover.title, cover.subtitle].some((line) => hasMall(line, branch) || hasArea(line, branch))) return cover;
   const title = withPlace(cover.title, place);
-  if (title && countCoverUnits(title) <= COVER_MAIN_LIMIT) return { ...cover, title };
+  if (title && countCoverUnits(title) <= COVER_MAIN_LIMIT) return separateOnCover({ ...cover, title });
   const subtitle = withPlace(cover.subtitle, place);
-  if (subtitle && countCoverUnits(subtitle) <= COVER_SUB_LIMIT) return { ...cover, subtitle };
+  if (subtitle && countCoverUnits(subtitle) <= COVER_SUB_LIMIT) return separateOnCover({ ...cover, subtitle });
   return cover;
 }
 
@@ -240,7 +276,7 @@ export function formatPlaceKeywordRule(branch?: string) {
 Each of the 3 titles contains one place word, and the 3 titles use 3 different ones. One title always names the mall. The cover text (mainTitle or subTitle) contains one place word. THIS ROUND PLACE WORDS says which line uses which.
 Weave it into the customer's own point so it still sounds spoken: 这家泰餐的店员很热情 / 曼谷这道咖喱蟹肉太下饭了 / ${mall}这家的冬阴功很开胃. The mall is only where the restaurant is: do not say they went shopping unless they wrote it. Do not put the word in the same position in all 3 titles, and do not bolt it on with ｜, a colon, or a comma. This rule wins over any line that says a place word or the mall is optional.${
     area
-      ? `\n${area} is one more place word for this store: the area it is in. Write it in lowercase, only in the title or cover that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. Do not add a station, an exit, or a distance.`
+      ? `\n${area} is one more place word for this store: the area it is in. Write it in lowercase, only in the title or cover that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. It is a place, so a dish never follows it directly: ${area}这家炒空心菜很脆甜, not ${area}炒空心菜很脆甜. Do not add a station, an exit, or a distance.`
       : ""
   }`;
 }
