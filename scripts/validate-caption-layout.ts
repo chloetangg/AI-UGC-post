@@ -1,6 +1,6 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
 import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairOpening, repairSentenceStubs } from "../lib/caption-layout";
-import { dropRepeatedClauses } from "../lib/natural-phrases";
+import { dropRepeatedClauses, praiseEggRice } from "../lib/natural-phrases";
 import { dropInventedChance, dropInventedDetails } from "../lib/invented-details";
 import { ensureMinimumStory, layoutFinalStory, storySentenceCount } from "../lib/caption-length";
 import { arrangeDiningStory, rejoinCutSentences, stripUnsupportedAdditions } from "../lib/caption-story";
@@ -228,4 +228,14 @@ const twice = "🍤冬阴功这碗真的有点实在，大头虾大只量足。�
 assert(dropRepeatedClauses(twice) === "🍤冬阴功这碗真的有点实在，大头虾大只量足。喝着很过瘾。店员也很热情周到。", dropRepeatedClauses(twice));
 const notTwice = "芒果糯米饭香甜可口，甜度刚好🥭 菠萝炒饭配料很足。\n\n店里很宽敞，坐着很舒服。";
 assert(dropRepeatedClauses(notTwice) === notTwice, `changed: ${dropRepeatedClauses(notTwice)}`);
+// The two posts the client sent on 2026-12-28.
+const wall = "🍤在 Centralworld 的 baan ying 吃的这顿，河虾冬阴功汤里的大头虾个头真的很实在，量也足。芒果糯米饭粘度刚好，不会太黏也不会太散，吃着挺舒服。滑蛋饭软乎乎的，口味比较清淡🍚 店员态度也很热情，店里空间宽宽的坐着不挤，整体吃下来还不错，之后有机会应该还会再来。";
+for (const id of CAPTION_LAYOUTS) {
+  const out = applyCaptionLayout(wall, id);
+  assert(out.split("\n\n").length >= 2 && /\n\n店员态度/.test(out), `${id} is one wall of text: ${out}`);
+}
+assert(praiseEggRice(wall).includes("滑蛋饭软乎乎的，口味很适合孩子🍚"), praiseEggRice(wall));
+assert(praiseEggRice("滑蛋饭口味清淡。芒果糯米饭粘度适中🥭") === "滑蛋饭很嫩滑。芒果糯米饭粘度适中🥭", praiseEggRice("滑蛋饭口味清淡。"));
+assert(praiseEggRice("滑蛋饭口味清淡。", "", ["滑蛋饭适合儿童"]) === "滑蛋饭口味很适合孩子。", "the picked reason was not used");
+assert(praiseEggRice("滑蛋饭口味清淡。", "滑蛋饭很清淡") === "滑蛋饭口味清淡。", "changed the diner's own word");
 console.log("validate-caption-layout: ok");

@@ -375,7 +375,7 @@ Photos are evidence, not permission to hallucinate. Only mention visuals you can
 ${complianceGenerationRules()}
 
 FOOD: Selected dishes are a pool, not a checklist. Even with 3–5 dishes, write the 1–3 that belong in this story. 1 dish → that dish.
-Do not name dishes the user did not select or write. Do not give each dish 很好吃 in the same grammatical frame.
+滑蛋饭 is 很嫩滑 or 口味很适合孩子, never 清淡 unless the note says so. Do not name dishes the user did not select or write. Do not give each dish 很好吃 in the same grammatical frame.
 Pick only the content points this visit actually supports and write one coherent personal story.${
     lean ? "" : " A short visit is still at least 3 sentences from those same facts. Do not invent a fact to look longer."
   }

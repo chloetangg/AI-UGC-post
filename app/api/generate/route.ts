@@ -17,7 +17,7 @@ import {
 } from "@/lib/place-keyword";
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
-import { dropRepeatedClauses, repairAwkwardPhrases } from "@/lib/natural-phrases";
+import { dropRepeatedClauses, praiseEggRice, repairAwkwardPhrases } from "@/lib/natural-phrases";
 import { focusCover, focusLines, focusTitles } from "@/lib/headline-focus";
 import { fitCoverLength } from "@/lib/cover/cover-length";
 import { dropInventedChance, dropInventedDetails } from "@/lib/invented-details";
@@ -681,10 +681,12 @@ export async function POST(request: Request) {
       { titles: headlineTitles, caption: allocated.caption },
       { titles: headlineTitles, caption: locatedCaption },
     );
+    const factualLine = (line: string) =>
+      praiseEggRice(dropInventedChance(line, payload.diningExperienceNote), payload.diningExperienceNote, recommendTo);
     const toldCaption = ensureDiscoveryMention(
       dropRepeatedClauses(
         dropInventedDetails(
-          repairAwkwardPhrases(dropInventedChance(repairSentenceStubs(locatedCaption), payload.diningExperienceNote)),
+          repairAwkwardPhrases(factualLine(repairSentenceStubs(locatedCaption))),
           payload.diningExperienceNote,
         ),
       ),
@@ -734,8 +736,7 @@ export async function POST(request: Request) {
       branchId: payload.branchId,
     }).map((tag) => applyBrandSpelling(tag, brandSpelling)) as typeof compliant.hashtags;
     const dinerPoints = { note: payload.diningExperienceNote, recommendTo, enjoyMost: payload.enjoyMost };
-    const withoutChance = (line: string) => dropInventedChance(line, payload.diningExperienceNote);
-    const chosenTitles = headlineTitles.map(withoutChance) as typeof headlineTitles;
+    const chosenTitles = headlineTitles.map(factualLine) as typeof headlineTitles;
     const polishedTitles = fixFruitEmojisInTitles(
       ensureTitleFormats(focusTitles(chosenTitles, dinerPoints, located.caption), previousTitles, {
         ...titleOptions,
@@ -762,7 +763,7 @@ export async function POST(request: Request) {
       context: coverContext,
     });
     const fittedCover = focusCover(
-      fitCoverLength({ title: withoutChance(alignedCover.coverTitle), subtitle: withoutChance(alignedCover.coverSubtitle) }),
+      fitCoverLength({ title: factualLine(alignedCover.coverTitle), subtitle: factualLine(alignedCover.coverSubtitle) }),
       distinctHeadlines.titles,
       dinerPoints,
       located.caption,

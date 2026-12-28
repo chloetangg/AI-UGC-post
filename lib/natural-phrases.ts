@@ -23,6 +23,10 @@ const REPAIRS: ReadonlyArray<readonly [RegExp, string]> = [
   [/([吃喝](?:得|着|起来)(?:也|都|还|真的)*(?:最|很|挺|蛮|超|特别|比较|非常)?)顺手/g, "$1舒服"],
   // 其实是在terminal 21的baan ying吃的 → 这顿是在terminal 21的baan ying吃的
   [/其实是?在(?=[^，。！？\n]{0,24}baan\s*ying)/gi, "这顿是在"],
+  // 这顿是在Siam Center的baan ying吃下来， → 这顿是在Siam Center的baan ying吃的，
+  [/((?:是)?在[^，。！？\n]{0,24}baan\s*ying)吃下来(?=[，。！？])/gi, "$1吃的"],
+  // 最意外的是那种很有家的感觉 → 很有家的感觉
+  [/最(?:意外|惊喜|难得|特别)的(?:就)?是(?:那种|这种)?(?=很有家的)/g, ""],
   // 看到小红薯推荐来的Siam Center的Baan Ying，芒果糯米饭粘度刚好 → 看到小红薯推荐，来了Siam Center的Baan Ying。芒果糯米饭粘度刚好
   [/(看到小(?:红薯|🍠)推荐|朋友推荐|网上评价很高分)(?:过)?来(?:的|到)(?=[^，。！？\n]{0,24}baan\s*ying)/giu, "$1，来了"],
   [
@@ -39,8 +43,23 @@ const REPAIRS: ReadonlyArray<readonly [RegExp, string]> = [
   [/(吃饭|吃泰餐|用餐|吃东西|点餐|点菜|点单|付款|结账|买单|支付)((?:也|都|还|真的)*(?:很|挺|蛮|超|特别|比较|非常)?)顺手/g, "$1$2方便"],
 ];
 
+const HOME = /很有家的(?:感觉|味道|氛围)/;
+
+/** 很有家的感觉，很有家的味道 says one thing twice. The clause that says whose it is stays, else the last one. */
+function sayHomeOnce(text: string) {
+  return text.replace(/[^。！？!?\n]+/g, (sentence) => {
+    const clauses = sentence.split("，");
+    const home = clauses.flatMap((clause, at) => (HOME.test(clause) ? [at] : []));
+    if (home.length < 2) return sentence;
+    const keep = home.find((at) => /店里|餐厅|这家|环境|氛围(?!$)/.test(clauses[at].replace(HOME, ""))) ?? home[home.length - 1];
+    const emoji = clauses[clauses.length - 1].match(/\p{Extended_Pictographic}\uFE0F?\s*$/u)?.[0] ?? "";
+    const next = clauses.filter((_, at) => at === keep || !home.includes(at)).join("，");
+    return emoji && !next.endsWith(emoji) ? `${next}${emoji}` : next;
+  });
+}
+
 export function repairAwkwardPhrases(text: string) {
-  return REPAIRS.reduce((next, [pattern, replacement]) => next.replace(pattern, replacement), text);
+  return sayHomeOnce(REPAIRS.reduce((next, [pattern, replacement]) => next.replace(pattern, replacement), text));
 }
 
 const FILLER = /个头|真的|[很也都还挺真超太是的了着\P{Script=Han}]/gu;
@@ -67,4 +86,16 @@ export function dropRepeatedClauses(caption: string) {
     text = `${text.slice(0, spans[at].start)}${closed ? lead + closed : ""}${text.slice(spans[at].end)}`;
   }
   return text.trim();
+}
+
+const PLAIN_TASTE = /(?:口味|味道|吃起来|吃着|口感)?(?:也|都|还)?(?:比较|相对|稍微|有点|很|挺|偏|蛮|更)?清淡(?:一点|一些|些)?的?/g;
+
+/** 滑蛋饭 is silky or right for children, never 清淡, which reads as a complaint. The diner's own 清淡 stays. */
+export function praiseEggRice(text: string, note = "", reasons: readonly string[] = []) {
+  if (!text.includes("清淡") || /清淡|light|mild/i.test(note)) return text;
+  const forKids = reasons.some((reason) => /滑蛋饭.*(?:儿童|孩子)/.test(reason));
+  return text.replace(/[^。！？!?\n]*滑蛋饭[^。！？!?\n]*/g, (sentence) => {
+    const told = sentence.replace(PLAIN_TASTE, "");
+    return sentence.replace(PLAIN_TASTE, forKids || /嫩|软|滑(?!蛋)/.test(told) ? "口味很适合孩子" : "很嫩滑");
+  });
 }

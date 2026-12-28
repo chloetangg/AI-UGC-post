@@ -23,7 +23,7 @@ const REASON_LINES: Record<string, string> = {
   河虾冬阴功汤大头虾大只量足: "河虾冬阴功汤里的大头虾很大只，量也很足",
   河虾冬阴功汤浓浓的奶香味: "河虾冬阴功汤有浓浓的奶香味",
   酸甜酱炒河虾虾个头很大: "酸甜酱炒河虾的虾个头很大",
-  滑蛋饭适合儿童: "滑蛋饭小朋友也适合吃",
+  滑蛋饭适合儿童: "滑蛋饭口味很适合孩子",
 };
 
 const pickOne = <T,>(items: readonly T[], random: () => number) => items[Math.floor(random() * items.length)] ?? items[0];

@@ -44,11 +44,20 @@ The story has at least 3 full sentences. With only 3 sentences, write ONE paragr
 Write about 2–3 dishes at most. Every sentence is complete: never stop at a stub such as 最后用 / 对了 / 然后是.`;
 }
 
+/** A story this long is a wall of text in one paragraph, whatever layout was drawn. */
+const LONG_STORY = 80;
+/** A last sentence this long, such as one on the staff, the room, and the visit as a whole, is a paragraph of its own. */
+const LONG_SENTENCE = 20;
+
+function hanCount(text: string) {
+  return text.match(/\p{Script=Han}/gu)?.length ?? 0;
+}
+
 /** Where this layout would like to start a new paragraph, as sentence positions. */
-function breaksFor(id: CaptionLayoutId, count: number): number[] {
+function breaksFor(id: CaptionLayoutId, count: number, long: boolean): number[] {
   switch (id) {
     case "one-block":
-      return count <= 6 ? [] : [count - 2];
+      return count <= 6 && !long ? [] : [count - 2];
     case "short-open":
       return [1];
     case "long-then-aside":
@@ -69,16 +78,17 @@ function dishesIn(sentence: string) {
 
 /**
  * The breaks nearest to the ones asked for that read well: two dish sentences are never pulled apart, only the opening
- * may stand alone, and the last paragraph has at least 2 sentences.
+ * may stand alone, and the last paragraph has at least 2 sentences or one long one.
  */
 function readableBreaks(units: string[], wanted: number[]) {
   const dish = units.map((unit) => dishesIn(unit).length > 0);
+  const lastStart = hanCount(units.at(-1) ?? "") >= LONG_SENTENCE ? units.length - 1 : units.length - 2;
   const chosen: number[] = [];
   for (const target of wanted) {
     const from = chosen.at(-1) ?? 0;
     const open = units
       .map((_, at) => at)
-      .filter((at) => at > 0 && at <= units.length - 2 && !(dish[at - 1] && dish[at]) && (from === 0 || at - from >= 2))
+      .filter((at) => at > 0 && at <= lastStart && !(dish[at - 1] && dish[at]) && (from === 0 || at - from >= 2))
       .sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b);
     if (open[0] !== undefined) chosen.push(open[0]);
   }
@@ -145,8 +155,8 @@ function dishList(units: string[]) {
   if (size < 2 || size > MAX_STORY_EMOJI - 1) return null;
   const before = units.slice(0, best.start);
   const after = units.slice(best.end);
-  if (after.length === 1) {
-    // One line left over would stand alone. A line about the room or the service can go before the dishes. Anything else,
+  if (after.length === 1 && hanCount(after[0]) < LONG_SENTENCE) {
+    // One short line left over would stand alone. A line about the room or the service can go before the dishes. Anything else,
     // such as 一家人都吃得很满意，下次还会再来, has to come last, so that story is not made into a list.
     if (!ABOUT_PLACE.test(after[0]) || SUMS_UP.test(after[0])) return null;
     const [line] = after.splice(0);
@@ -198,7 +208,13 @@ export function applyCaptionLayout(story: string, id: CaptionLayoutId) {
     const list = dishList(units);
     if (list) return list;
   }
-  const starts = [0, ...readableBreaks(units, breaksFor(id, units.length))];
+  const long = hanCount(story) > LONG_STORY;
+  const starts = [0, ...readableBreaks(units, breaksFor(id, units.length, long))];
+  // Nothing but dishes, one after another: a list is the only way to give a long story some air.
+  if (long && starts.length === 1) {
+    const list = dishList(units);
+    if (list) return list;
+  }
   return starts.map((start, index) => joinAll(units.slice(start, starts[index + 1]))).join("\n\n");
 }
 
