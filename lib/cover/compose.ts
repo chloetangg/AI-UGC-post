@@ -239,14 +239,9 @@ function drawMemo(words: Words, font: Font) {
 
 /** Page 9: four photos, cream title on the cross. */
 function drawGridPlain({ title, subtitle }: Words, font: Font) {
-  const corner = ["Share", "the Moment"]
-    .map((text, index) => paintText({ text, font, size: 32, x: 41, middle: 54 + index * 35, fill: PALE_YELLOW }))
-    .join("");
   return softly(
     paintText({ text: title, font, size: fitTextSize([title], font, 176, 960), x: MID_X, middle: 676, align: "center", fill: PALE_YELLOW }) +
-      paintText({ text: subtitle, font, size: fitTextSize([subtitle], font, 68, 940), x: MID_X, middle: 830, align: "center", fill: PALE_YELLOW }) +
-      corner +
-      paintText({ text: "@What I eat today.", font, size: 42, x: 1009, middle: 1338, align: "right", fill: "#F7F2DD" }),
+      paintText({ text: subtitle, font, size: fitTextSize([subtitle], font, 68, 940), x: MID_X, middle: 830, align: "center", fill: PALE_YELLOW }),
   );
 }
 
