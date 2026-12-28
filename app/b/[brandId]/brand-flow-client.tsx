@@ -350,7 +350,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
         landing={landing}
         aside={<LanguageSwitch />}
         backLabel={t.common.goBack}
-        onBack={shown === "post" || shown === "share" ? () => window.history.back() : undefined}
+        onBack={shown === "post" ? () => show("review", "push") : shown === "share" ? () => show("post", "push") : undefined}
       >
         {!landing && shown !== "generating" ? (
           <StepProgress
