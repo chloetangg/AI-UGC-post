@@ -33,8 +33,8 @@ export const FATT_CHICKEN: BrandConfig = {
     place: { zh: "曼谷 · 暹罗百丽宫 4 楼", en: "Siam Paragon 4F, Bangkok", th: "สยามพารากอน ชั้น 4" },
   },
   postRules: {
-    titleWords: ["曼谷", "暹罗", "百丽宫", "Siam", "Bangkok", "กรุงเทพ", "สยาม"],
-    titleHint: "曼谷, 暹罗百丽宫 or Siam Paragon (never call it 泰餐 or Thai food: it is Singaporean chicken rice and Hong Kong-style roast meats)",
+    titleWords: ["泰餐", "曼谷", "暹罗", "百丽宫", "Siam", "Bangkok", "กรุงเทพ", "สยาม"],
+    titleHint: "曼谷, 暹罗百丽宫, Siam Paragon or 泰餐 (for example 暹罗百丽宫必吃泰餐)",
     titlePrefix: { zh: "曼谷｜", en: "Bangkok: ", th: "กรุงเทพ: " },
     nameWords: ["福鸡饭", "Fatt Chicken"],
     placeWords: ["百丽宫", "Siam Paragon", "สยามพารากอน"],
