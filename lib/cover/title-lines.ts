@@ -98,6 +98,10 @@ const KEEP_TOGETHER = [
   "顺便",
   "顺道",
   "家的感觉",
+  "支付宝",
+  "吃饭",
+  "用餐",
+  "空间",
 ] as const;
 
 const LINE2_STARTS = [
@@ -146,7 +150,7 @@ const LINE1_ENDS = [
   "都来吃",
 ] as const;
 
-const BAD_LINE2_PREFIX = /^(的|版|餐|店|汤|饭|菜|厅|荐|11)/u;
+const BAD_LINE2_PREFIX = /^(的|版|餐(?!厅)|店(?!员|里|家)|汤|饭|菜(?!品|单)|厅|荐|11)/u;
 const BAD_LINE1_SUFFIX = /(隐|藏|泰|美|食|7|-|–|—)$/u;
 
 function isLatin(part: string) {
@@ -298,4 +302,40 @@ export function splitTitleIntoLines(title: string, options?: TitleLineOptions): 
   }
 
   return { line1: best.line1, line2: best.line2 };
+}
+
+const wordSegmenter = (() => {
+  try {
+    return new Intl.Segmenter("zh", { granularity: "word" });
+  } catch {
+    return null;
+  }
+})();
+
+const PLACE_FIRST = /^(?:centralw?orld|central\s*world|terminal\s*21|siam\s*center|one\s*bangkok|asoke?)$/i;
+const HANGING_END = /(?:很|太|超|真|最|更|不|没|又|也|都|还|这|那|一|能|会|可以|刷|有|是|在|和|跟)$/u;
+
+/** Every place a title may break between two words, with how well each reads. Line lengths are left to the caller. */
+export function titleBreaks(title: string) {
+  const atoms = tokenize(toGraphemes(title));
+  const words = new Set<number>();
+  for (const part of wordSegmenter?.segment(title) ?? []) words.add(part.index);
+  const all: Array<{ line1: string; line2: string; score: number; word: boolean }> = [];
+  let at = 0;
+  for (const atom of atoms.slice(0, -1)) {
+    at += atom.length;
+    const line1 = title.slice(0, at).replace(/[\s，,、]+$/u, "");
+    const line2 = title.slice(at).replace(/^[\s，,、]+/u, "");
+    if (!line1 || !line2) continue;
+    // scoreSplit also counts characters. That is taken out again, because one bangkok is far narrower than 11 characters.
+    const reads = scoreSplit(line1, line2) + Math.abs(toGraphemes(line1).length - toGraphemes(line2).length) * 3;
+    const score =
+      (reads > 0 ? reads * 0.3 : reads) +
+      (PLACE_FIRST.test(line1) ? 25 : 0) +
+      (/[，,]\s*$/u.test(title.slice(0, at)) ? 40 : 0) -
+      (HANGING_END.test(line1) ? 60 : 0);
+    all.push({ line1, line2, score, word: words.size === 0 || words.has(at) });
+  }
+  const between = all.filter((item) => item.word);
+  return between.length > 0 ? between : all;
 }

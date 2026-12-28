@@ -4,7 +4,7 @@ import { sanitizeCoverLine } from "./cover-title";
 import { loadRequiredFonts, toUsedFont } from "./fonts";
 import { encodeOutput, prepareTileImage } from "./image";
 import { coverPhotoSlots, isCoverTemplateId, type CoverTemplateOptionId } from "./post-layout";
-import { splitTitleIntoLines } from "./title-lines";
+import { splitTitleIntoLines, titleBreaks } from "./title-lines";
 import { fitTextSize, keepRenderableCoverText, measureTextWidth, paintText, toGraphemes } from "./typography";
 import {
   ART_HEIGHT,
@@ -27,7 +27,7 @@ type Words = { title: string; subtitle: string; points: string[] };
 type Template = {
   titleFont: FontId;
   background: string;
-  tiles: (words: Words) => Tile[];
+  tiles: (words: Words, font: Font) => Tile[];
   draw: (words: Words, font: Font) => string;
 };
 
@@ -75,11 +75,55 @@ function twoLines(text: string, oneLineMax: number) {
   return [line1.trim(), line2.trim()].filter(Boolean);
 }
 
+type TextBox = {
+  maxSize: number;
+  /** Below this size the text takes one more line, up to 3. */
+  minSize: number;
+  width: number;
+  /** Up to this many characters stay on one line. Without it, one line is kept while it is large enough. */
+  oneLineMax?: number;
+  tracking?: number;
+  /** Room around each line, in em. */
+  pad?: number;
+};
+
+/** The room each template has for its main title. */
+export const TITLE_BOX: Record<Exclude<CoverTemplateOptionId, "photo-only">, TextBox> = {
+  "big-title": { maxSize: 196, minSize: 100, width: 898, oneLineMax: 3 },
+  "tilted-stickers": { maxSize: 138, minSize: 90, width: 770, oneLineMax: 3, pad: 0.58 },
+  "stacked-pills": { maxSize: 104, minSize: 84, width: 770 },
+  "memo-note": { maxSize: 92, minSize: 84, width: 925 },
+  "grid-plain": { maxSize: 176, minSize: 95, width: 960 },
+  "grid-outline": { maxSize: 140, minSize: 88, width: 930, tracking: 0.05 },
+};
+
+/** Breaks a line where it reads well and the letters stay large, so a long title gets more lines, not smaller letters. */
+export function layoutText(text: string, font: Font, box: TextBox): { lines: string[]; size: number } {
+  const { maxSize, minSize, width, oneLineMax, tracking = 0, pad = 0 } = box;
+  const sizeOf = (lines: string[]) =>
+    Math.min(maxSize, ...lines.map((line) => width / (measureTextWidth(line, 1, font, tracking) + pad)));
+  const split = (line: string) => {
+    const best = titleBreaks(line)
+      .map((item) => ({ ...item, total: item.score + (sizeOf([item.line1, item.line2]) / maxSize) * 100 }))
+      .sort((a, b) => b.total - a.total)[0];
+    return best ? [best.line1, best.line2] : [line];
+  };
+  let lines = [text];
+  const mustSplit = oneLineMax !== undefined && toGraphemes(text).length > oneLineMax;
+  while (lines.length < 3 && ((mustSplit && lines.length === 1) || sizeOf(lines) < minSize)) {
+    const widths = lines.map((line) => measureTextWidth(line, 1, font, tracking));
+    const widest = widths.indexOf(Math.max(...widths));
+    const next = lines.flatMap((line, index) => (index === widest ? split(line) : [line]));
+    if (next.length === lines.length) break;
+    lines = next;
+  }
+  return { lines, size: sizeOf(lines) };
+}
+
 /** Page 1: big two-colour title on one photo. Words sit further from the edges than on the Canva page. */
 function drawBigTitle({ title, subtitle }: Words, font: Font) {
   const margin = 76;
-  const lines = twoLines(title, 3);
-  const size = fitTextSize(lines, font, 196, ART_WIDTH - margin * 2);
+  const { lines, size } = layoutText(title, font, TITLE_BOX["big-title"]);
   const first = margin + size * 0.56;
   const titleArt = lines
     .map((text, index) =>
@@ -89,7 +133,7 @@ function drawBigTitle({ title, subtitle }: Words, font: Font) {
   const smileX = margin + measureTextWidth(lines[0], size, font) + 26;
   const smile =
     smileX + 130 <= ART_WIDTH - margin
-      ? `<g transform="translate(${smileX} ${first - 10})"><circle cx="26" cy="22" r="9" fill="#fff"/><circle cx="66" cy="14" r="9" fill="#fff"/>${pencil(
+      ? `<g transform="translate(${smileX} ${Math.min(first - 10, first + size * 0.45 - 88)})"><circle cx="26" cy="22" r="9" fill="#fff"/><circle cx="66" cy="14" r="9" fill="#fff"/>${pencil(
           "M4 62 C30 92 78 84 88 48 C94 22 66 26 72 46 C80 70 122 44 122 20 C122 0 98 4 92 24",
           "#fff",
           6,
@@ -116,8 +160,7 @@ function drawBigTitle({ title, subtitle }: Words, font: Font) {
 /** Page 2: two tilted cream stickers on one photo. */
 function drawTiltedStickers({ title, subtitle }: Words, font: Font) {
   const red = "#8E1B16";
-  const lines = twoLines(title, 3);
-  const size = fitTextSize(lines, font, 138, 690);
+  const { lines, size } = layoutText(title, font, TITLE_BOX["tilted-stickers"]);
   const height = size * 1.45;
   const sticker = (text: string, left: number, middle: number) => {
     const width = measureTextWidth(text, size, font) + size * 0.58;
@@ -130,66 +173,81 @@ function drawTiltedStickers({ title, subtitle }: Words, font: Font) {
   };
   const top = sticker(lines[0], 111, 174);
   let stickers = top.art;
-  if (lines[1]) {
-    const width = measureTextWidth(lines[1], size, font) + size * 0.58;
-    const left = Math.max(111, Math.min(961 - width, Math.max(202, top.right + 40 - width)));
-    stickers += sticker(lines[1], left, 174 + size * 1.21).art;
-  }
-  const waves =
-    pencil("M112 396 q14 -14 28 -2 t30 -4", red, 11) + pencil("M118 430 q14 -14 28 -2 t30 -4", red, 11);
+  let right = top.right;
+  lines.slice(1).forEach((text, index) => {
+    const width = measureTextWidth(text, size, font) + size * 0.58;
+    const left = Math.max(111, Math.min(961 - width, Math.max(202, right + 40 - width)));
+    const next = sticker(text, left, 174 + (index + 1) * size * 1.21);
+    stickers += next.art;
+    right = next.right;
+  });
+  // The waves sit under the last sticker.
+  const wavesDown = Math.max(0, 174 + (lines.length - 1) * size * 1.21 + height / 2 + 40 - 382);
+  const waves = `<g transform="translate(0 ${wavesDown})">${pencil("M112 396 q14 -14 28 -2 t30 -4", red, 11)}${pencil(
+    "M118 430 q14 -14 28 -2 t30 -4",
+    red,
+    11,
+  )}</g>`;
   const burst =
     pencil("M902 148 C924 128 962 130 962 156 C962 176 936 172 944 156 C954 140 984 166 966 208", CREAM, 7) +
     pencil("M950 118 L956 102 M980 126 L996 104 M1000 152 L1022 140", CREAM, 7);
-  const line = subtitle ? `> ${subtitle} <` : "";
+  const sub = layoutText(subtitle, font, { maxSize: 64, minSize: 50, width: 940, pad: 2 });
   const bottom =
-    paintText({ text: line, font, size: fitTextSize([line], font, 64, 940), x: MID_X, middle: 1270, align: "center", fill: CREAM }) +
+    sub.lines
+      .map((line, index) => {
+        const text = subtitle ? `${index === 0 ? "> " : ""}${line}${index === sub.lines.length - 1 ? " <" : ""}` : "";
+        const middle = 1270 - (sub.lines.length - 1 - index) * sub.size * 1.2;
+        return paintText({ text, font, size: sub.size, x: MID_X, middle, align: "center", fill: CREAM });
+      })
+      .join("") +
     paintText({ text: "Yummy Yummy", font, size: 36, x: MID_X, middle: 1334, align: "center", fill: CREAM });
   return waves + stickers + softly(burst + bottom);
 }
 
 /** Page 5: two photos stacked, white and yellow pills over the seam. */
 function drawStackedPills({ title, subtitle }: Words, font: Font) {
-  const label = (options: { text: string; max: number; pad: number; minWidth: number; height: number; at: string; fill: string }) => {
-    const size = fitTextSize([options.text], font, options.max, 770);
-    const width = Math.max(options.minWidth, measureTextWidth(options.text, size, font) + options.pad * 2);
-    return {
-      width,
-      art: `<g transform="${options.at}">${pill({ width, height: options.height, radius: options.height / 2, fill: options.fill, border: 5, drop: 8 })}${paintText(
-        { text: options.text, font, size, x: 0, middle: 0, align: "center", fill: "#1A1A1A" },
-      )}</g>`,
-    };
+  const label = (options: { text: string; box: TextBox; pad: number; minWidth: number; oneLine: number }) => {
+    const { lines, size } = layoutText(options.text, font, options.box);
+    const widest = Math.max(...lines.map((line) => measureTextWidth(line, size, font)));
+    const width = Math.max(options.minWidth, widest + options.pad * 2);
+    const height = options.oneLine + (lines.length - 1) * size * 1.15;
+    const words = lines
+      .map((text, index) =>
+        paintText({ text, font, size, x: 0, middle: (index - (lines.length - 1) / 2) * size * 1.15, align: "center", fill: "#1A1A1A" }),
+      )
+      .join("");
+    const art = (at: string, fill: string) =>
+      `<g transform="${at}">${pill({ width, height, radius: options.oneLine / 2, fill, border: 5, drop: 8 })}${words}</g>`;
+    return { width, extra: height - options.oneLine, art };
   };
-  const main = label({
-    text: title,
-    max: 104,
-    pad: 62,
-    minWidth: 600,
-    height: 148,
-    at: `translate(510 ${subtitle ? 644 : 700}) rotate(-1)`,
-    fill: "#FFFEFA",
-  });
-  if (!subtitle) return main.art;
+  const main = label({ text: title, box: TITLE_BOX["stacked-pills"], pad: 62, minWidth: 600, oneLine: 148 });
+  if (!subtitle) return main.art("translate(510 700) rotate(-1)", "#FFFEFA");
   const sub = label({
     text: subtitle,
-    max: 62,
+    box: { maxSize: 62, minSize: 48, width: 770 },
     pad: 56,
     minWidth: main.width * 0.86,
-    height: 112,
-    at: "translate(530 774) rotate(1.8)",
-    fill: "#FFDC66",
+    oneLine: 112,
   });
-  return main.art + sub.art;
+  return (
+    main.art(`translate(510 ${644 - main.extra / 2}) rotate(-1)`, "#FFFEFA") +
+    sub.art(`translate(530 ${774 + sub.extra / 2}) rotate(1.8)`, "#FFDC66")
+  );
 }
 
 function memoLines({ subtitle, points }: Words) {
   return [subtitle, ...points].filter(Boolean).slice(0, 3);
 }
 
-const memoLineY = (index: number) => 384 + index * 92;
+/** A title of 2 lines pushes the list and the photos down. */
+function memoTitle(words: Words, font: Font) {
+  const { lines, size } = layoutText(words.title, font, TITLE_BOX["memo-note"]);
+  return { lines, size, lineY: (index: number) => 384 + (lines.length - 1) * size * 1.15 + index * 92 };
+}
 
 /** The photos start under the last ticked line, so a shorter list leaves no gap. */
-function memoTiles(words: Words): Tile[] {
-  const top = memoLineY(Math.max(1, memoLines(words).length) - 1) + 92;
+function memoTiles(words: Words, font: Font): Tile[] {
+  const top = memoTitle(words, font).lineY(Math.max(1, memoLines(words).length) - 1) + 92;
   return [60, 535].map((x) => ({ x, y: top, width: 455, height: 1300 - top }));
 }
 
@@ -211,19 +269,17 @@ function drawMemo(words: Words, font: Font) {
     paintText({ text: "备忘录", font, size: 42, x: 87, middle: 90, fill: gold }) +
     paintText({ text: "完成", font, size: 42, x: 999, middle: 90, align: "right", fill: gold }) +
     paintText({ text: `今天 ${bangkokTime()}`, font, size: 28, x: MID_X, middle: 168, align: "center", fill: "#A8A49A" });
-  const title = paintText({
-    text: words.title,
-    font,
-    size: fitTextSize([words.title], font, 92, 925),
-    x: 64,
-    middle: 276,
-    fill: ink,
-  });
+  const heading = memoTitle(words, font);
+  const title = heading.lines
+    .map((text, index) =>
+      paintText({ text, font, size: heading.size, x: 64, middle: 276 + index * heading.size * 1.15, fill: ink }),
+    )
+    .join("");
   const lines = memoLines(words);
   const size = fitTextSize(lines, font, 48, 850);
   const list = lines
     .map((text, index) => {
-      const y = memoLineY(index);
+      const y = heading.lineY(index);
       return `<circle cx="87" cy="${y}" r="26" fill="#E8B53C"/>${pencil(`M75 ${y} L84 ${y + 9} L100 ${y - 9}`, "#fff", 6)}${paintText({
         text,
         font,
@@ -237,37 +293,64 @@ function drawMemo(words: Words, font: Font) {
   return header + title + list;
 }
 
+/** The title and the line under it, on the cross of the four photos. More lines grow both ways. */
+function crossText(
+  { title, subtitle }: Words,
+  font: Font,
+  style: { box: TextBox; subMax: number; subWidth: number; middle: number; subMiddle: (size: number, subSize: number) => number },
+) {
+  const main = layoutText(title, font, style.box);
+  const sub = layoutText(subtitle, font, { maxSize: style.subMax, minSize: 50, width: style.subWidth, tracking: style.box.tracking });
+  const step = main.size * 1.12;
+  const up = ((main.lines.length - 1) * step) / 2;
+  const subTop = style.subMiddle(main.size, sub.size) + up;
+  return {
+    up,
+    size: main.size,
+    subSize: sub.size,
+    title: main.lines.map((text, index) => ({ text, middle: style.middle - up + index * step })),
+    subtitle: sub.lines.map((text, index) => ({ text, middle: subTop + index * sub.size * 1.2 })),
+  };
+}
+
 /** Page 9: four photos, cream title on the cross. */
-function drawGridPlain({ title, subtitle }: Words, font: Font) {
-  return softly(
-    paintText({ text: title, font, size: fitTextSize([title], font, 176, 960), x: MID_X, middle: 676, align: "center", fill: PALE_YELLOW }) +
-      paintText({ text: subtitle, font, size: fitTextSize([subtitle], font, 68, 940), x: MID_X, middle: 830, align: "center", fill: PALE_YELLOW }),
-  );
+function drawGridPlain(words: Words, font: Font) {
+  const text = crossText(words, font, {
+    box: TITLE_BOX["grid-plain"],
+    subMax: 68,
+    subWidth: 940,
+    middle: 676,
+    subMiddle: () => 830,
+  });
+  const paint = (lines: Array<{ text: string; middle: number }>, size: number) =>
+    lines.map((line) => paintText({ ...line, font, size, x: MID_X, align: "center", fill: PALE_YELLOW })).join("");
+  return softly(paint(text.title, text.size) + paint(text.subtitle, text.subSize));
 }
 
 /** Page 11: four photos, yellow and white titles with a thick black outline. */
-function drawGridOutline({ title, subtitle }: Words, font: Font) {
+function drawGridOutline(words: Words, font: Font) {
   const tracking = 0.05;
-  const size = fitTextSize([title], font, 140, 930, tracking);
-  const subSize = fitTextSize([subtitle], font, 72, 930, tracking);
+  const text = crossText(words, font, {
+    box: TITLE_BOX["grid-outline"],
+    subMax: 72,
+    subWidth: 930,
+    middle: 646,
+    subMiddle: (size, subSize) => 646 + size * 0.62 + subSize * 0.8,
+  });
   const petal = (x: number, y: number, turn: number) =>
-    `<path transform="translate(${x} ${y}) rotate(${turn})" d="M0 0 C-20 -14 -20 -46 0 -54 C20 -46 20 -14 0 0 Z" fill="#fff" fill-opacity="0.35" stroke="#fff" stroke-width="4"/>`;
+    `<path transform="translate(${x} ${y - text.up}) rotate(${turn})" d="M0 0 C-20 -14 -20 -46 0 -54 C20 -46 20 -14 0 0 Z" fill="#fff" fill-opacity="0.35" stroke="#fff" stroke-width="4"/>`;
+  const paint = (lines: Array<{ text: string; middle: number }>, size: number, fill: string) =>
+    lines
+      .map((line) =>
+        paintText({ ...line, font, size, x: MID_X, align: "center", tracking, fill, stroke: { color: "#000", width: size * 0.163 } }),
+      )
+      .join("");
   return (
     petal(918, 556, -14) +
     petal(944, 566, 28) +
     petal(958, 590, 66) +
-    paintText({ text: title, font, size, x: MID_X, middle: 646, align: "center", tracking, fill: "#FFD84D", stroke: { color: "#000", width: size * 0.163 } }) +
-    paintText({
-      text: subtitle,
-      font,
-      size: subSize,
-      x: MID_X,
-      middle: 646 + size * 0.62 + subSize * 0.8,
-      align: "center",
-      tracking,
-      fill: "#fff",
-      stroke: { color: "#000", width: subSize * 0.163 },
-    })
+    paint(text.title, text.size, "#FFD84D") +
+    paint(text.subtitle, text.subSize, "#fff")
   );
 }
 
@@ -318,7 +401,7 @@ export async function composeCover(request: ComposeRequest): Promise<ComposeResu
   const sources = [request.image, ...(request.images ?? [])]
     .filter((item) => item?.length)
     .slice(0, coverPhotoSlots(templateId));
-  const photos = await Promise.all(template.tiles(words).map((tile, index) => paintPhoto(sources, index, tile)));
+  const photos = await Promise.all(template.tiles(words, font).map((tile, index) => paintPhoto(sources, index, tile)));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ART_WIDTH}" height="${ART_HEIGHT}" viewBox="0 0 ${ART_WIDTH} ${ART_HEIGHT}"><defs>${SOFT_SHADOW}</defs><rect width="${ART_WIDTH}" height="${ART_HEIGHT}" fill="${template.background}"/>${photos.join("")}${template.draw(words, font)}</svg>`;
   const png = new Resvg(svg, {
     fitTo: { mode: "width", value: CANVAS_WIDTH },

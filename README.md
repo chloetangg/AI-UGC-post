@@ -820,7 +820,7 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 
 ### 7 个封面模版
 
-版式照 Canva「SeedAI 小红书封面模板」的第 1、2、5、8、9、11 页，四家分店共用。POST 页可点选；换封面只重打 `/api/compose-cover`，**不再调用 AI**。
+版式照 Canva「SeedAI 小红书封面模板」的第 1、2、5、8、9、11 页，四家分店共用。每个模版的主标题都有最小字号（`TITLE_BOX`，`lib/cover/compose.ts`）：放不下就多分一行（最多 3 行），不缩小字。断行按实际宽度和词语选，例如 `one bangkok / 用餐空间很大`、`曼谷吃饭 / 能刷支付宝`；用 `scripts/validate-cover-text-size.ts` 检查。POST 页可点选；换封面只重打 `/api/compose-cover`，**不再调用 AI**。
 
 | 页面显示 | Canva 页 | templateId | 用几张照片 |
 | --- | --- | --- | --- |
