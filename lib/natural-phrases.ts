@@ -1,3 +1,5 @@
+import { sentenceSpans } from "@/lib/caption-story";
+
 /**
  * Half-finished Chinese the model writes now and then, put back into words a diner would say.
  * Runs on titles, cover lines, and the caption. The meaning stays the same: nothing is added.
@@ -27,6 +29,10 @@ const REPAIRS: ReadonlyArray<readonly [RegExp, string]> = [
     /(推荐|很高分)，来了([^，。！？\n]{0,24}baan\s*ying)，(?=[^，。！？\n]*(?:冬阴功|蟹肉|空心菜|炒饭|糯米饭|滑蛋饭|鲈鱼|虾仁|河虾|牛肉))/gi,
     "$1，来了$2。",
   ],
+  // 逛街顺路吃到舒服小店 → 逛街顺路来吃很舒服
+  [/吃到(?:一家)?(舒服|温馨|舒适)的?小店/g, "来吃很$1"],
+  // 这次真的有记住我 → 这次真的让我记住了
+  [/(?<!让)有?记住我(?!们)了?/g, "让我记住了"],
   // 配饭吃特别下饭 → 特别下饭
   [/(?:用来)?配着?(?:白|米)?饭(?:吃)?(?:起来)?(?=(?:真的|也|都)?(?:很|挺|蛮|超|太|特别|非常)?下饭)/g, ""],
   // Siam Center吃饭很顺手 → Siam Center吃饭很方便
@@ -35,4 +41,30 @@ const REPAIRS: ReadonlyArray<readonly [RegExp, string]> = [
 
 export function repairAwkwardPhrases(text: string) {
   return REPAIRS.reduce((next, [pattern, replacement]) => next.replace(pattern, replacement), text);
+}
+
+const FILLER = /个头|真的|[很也都还挺真超太是的了着\P{Script=Han}]/gu;
+
+/** 大头虾大只量足。大头虾个头大只，量也足，喝着很过瘾。 → the second sentence keeps only what the first did not say. */
+export function dropRepeatedClauses(caption: string) {
+  const spans = sentenceSpans(caption);
+  let text = caption;
+  for (let at = spans.length - 1; at > 0; at -= 1) {
+    const said = new Set(caption.slice(spans[at - 1].start, spans[at - 1].end).replace(FILLER, ""));
+    const sentence = caption.slice(spans[at].start, spans[at].end);
+    const clauses = sentence.split("，");
+    let dropped = false;
+    const kept = clauses.filter((clause) => {
+      const words = [...clause.replace(FILLER, "")];
+      const again = words.length >= (dropped ? 2 : 4) && words.every((char) => said.has(char));
+      if (again) dropped = true;
+      return !again;
+    });
+    if (!dropped) continue;
+    const lead = kept[0] === clauses[0] ? "" : (sentence.match(/^\s*/)?.[0] ?? "");
+    const rest = kept.join("，").trimStart();
+    const closed = rest && kept.at(-1) !== clauses.at(-1) ? `${rest}。` : rest;
+    text = `${text.slice(0, spans[at].start)}${closed ? lead + closed : ""}${text.slice(spans[at].end)}`;
+  }
+  return text.trim();
 }

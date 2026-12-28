@@ -370,7 +370,7 @@ Do not open with 这次在商场 / 最近来曼谷 / 逛完商场 / 来到Baan Y
 Do not end with 下次还会再来 / 赶紧码住 / 大家一定要去 / 直接冲 / 值得推荐 / 下次来曼谷一定要吃 unless they said so. A post may just stop.
 Cover mainTitle and subTitle follow the same personal story. They are not two ways to say 商场里吃泰餐. The subtitle adds a different fact.
 
-SAFETY: 店员服务热情周到 only means the staff were warm and attentive: do not add what they did (添水, 换盘, 剥虾) unless the note says it. The same goes for 随便找的 / 随便点的, 连吃两碗, 想再试其他菜, 没记店名, and coming back to the area: leave them out unless the note says so. Do not invent experiences, opinions, dishes, prices, promotions, ingredients, locations, awards, hours, events, spice, texture, cooking methods, celebrity visits, Michelin, rankings, party size, companions, or “best/No.1” claims.
+SAFETY: 店员服务热情周到 only means the staff were warm and attentive: do not add what they did (添水, 换盘, 剥虾) unless the note says it. The same goes for 随便找的 / 随便点的, 逛累了进来吃, 连吃两碗, 想再试其他菜, 没记店名, and coming back to the area: leave them out unless the note says so. Do not invent experiences, opinions, dishes, prices, promotions, ingredients, locations, awards, hours, events, spice, texture, cooking methods, celebrity visits, Michelin, rankings, party size, companions, or “best/No.1” claims.
 Photos are evidence, not permission to hallucinate. Only mention visuals you can actually see AND that customer data can support.
 ${complianceGenerationRules()}
 
@@ -423,7 +423,7 @@ If a title mentions 芒果 / 芒果糯米饭 / mango, use 🥭 not 🍋. 🍋 is
 Title emojis follow THIS ROUND HUMAN STYLE. At least one of the 3 titles has one emoji from the caption list, except 🇹🇭. Usually one or two titles have one each. Do not glue it to the dish name, do not copy the caption placement, and do not put one on every title. A customer ban overrides that minimum. A leading 🇹🇭 is a separate prefix: about 1 in 5 titles, first character only, on at most one title in a batch of 3.`
 }
 ${formatPlaceKeywordRule(branch)}
-COMPLETE CHINESE — every title and cover line keeps its verb and uses words people say aloud. Write 逛街顺路吃的泰餐, never 逛街顺路的泰餐 or 逛街顺路吃的 with nothing after it. Do not say one thing twice in a line: 河虾冬阴功汤里的虾很新鲜, not 河虾冬阴功汤里的河虾; 青咖喱牛肉很下饭, not 配饭很下饭. Write 很有家的感觉, never 家庭感 / 家庭温馨感 / 家庭式的舒服感. Write 吃饭很方便 / 吃泰餐很方便, never 吃饭很顺手; 顺手 never describes food. The caption opens with a full sentence that needs nothing before it, never 位置也很方便 or another line whose 也 has nothing to refer to. Read each line aloud once: if a word is missing or no one says it that way, rewrite it.
+COMPLETE CHINESE — every title and cover line keeps its verb and uses words people say aloud. Write 逛街顺路吃的泰餐, never 逛街顺路的泰餐 or 逛街顺路吃的 with nothing after it. Do not say one thing twice, in a line or in two sentences of the caption: 河虾冬阴功汤里的虾很新鲜, not 河虾冬阴功汤里的河虾; 青咖喱牛肉很下饭, not 配饭很下饭. Write 很有家的感觉, never 家庭感 / 家庭温馨感 / 家庭式的舒服感. Write 吃饭很方便 / 吃泰餐很方便, never 吃饭很顺手; 顺手 never describes food. The caption opens with a full sentence that needs nothing before it, never 位置也很方便 or another line whose 也 has nothing to refer to. Read each line aloud once: if a word is missing or no one says it that way, rewrite it.
 ${formatTitleKeywordRules({ lean })}
 ${formatTitleFormatRules({ poolInEmojiRules: lean })}
 

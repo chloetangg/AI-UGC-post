@@ -17,7 +17,7 @@ import {
 } from "@/lib/place-keyword";
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
-import { repairAwkwardPhrases } from "@/lib/natural-phrases";
+import { dropRepeatedClauses, repairAwkwardPhrases } from "@/lib/natural-phrases";
 import { focusCover, focusLines, focusTitles } from "@/lib/headline-focus";
 import { fitCoverLength } from "@/lib/cover/cover-length";
 import { dropInventedChance, dropInventedDetails } from "@/lib/invented-details";
@@ -682,9 +682,11 @@ export async function POST(request: Request) {
       { titles: headlineTitles, caption: locatedCaption },
     );
     const toldCaption = ensureDiscoveryMention(
-      dropInventedDetails(
-        repairAwkwardPhrases(dropInventedChance(repairSentenceStubs(locatedCaption), payload.diningExperienceNote)),
-        payload.diningExperienceNote,
+      dropRepeatedClauses(
+        dropInventedDetails(
+          repairAwkwardPhrases(dropInventedChance(repairSentenceStubs(locatedCaption), payload.diningExperienceNote)),
+          payload.diningExperienceNote,
+        ),
       ),
       discoveryMention,
     );

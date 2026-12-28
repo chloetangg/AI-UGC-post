@@ -146,6 +146,9 @@ for (const [raw, fixed] of [
   ["其实是在terminal 21的baan ying吃的。", "这顿是在terminal 21的baan ying吃的。"],
   ["看到小红薯推荐来的Siam Center的Baan Ying，芒果糯米饭粘度也刚好。", "看到小红薯推荐，来了Siam Center的Baan Ying。芒果糯米饭粘度也刚好。"],
   ["看到小红薯推荐来的。", "看到小红薯推荐来的。"],
+  ["逛街顺路吃到舒服小店", "逛街顺路来吃很舒服"],
+  ["河虾冬阴功汤这次真的有记住我，很开胃。", "河虾冬阴功汤这次真的让我记住了，很开胃。"],
+  ["这道汤让我记住了", "这道汤让我记住了"],
 ]) assert.equal(repairAwkwardPhrases(raw), fixed);
 assert.deepEqual(splitTitleIntoLines("逛街顺路吃的泰餐", { oneLineMax: 3 }), { line1: "逛街顺路", line2: "吃的泰餐" });
 assert.equal(

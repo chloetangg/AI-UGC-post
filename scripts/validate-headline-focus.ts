@@ -5,7 +5,7 @@ import { focusCover, focusLines, focusTitles, keepCoverFocus, lacksFocus } from 
 import { DISH_RECOMMENDATION_REASONS } from "../lib/recommendation-reasons";
 
 // Lines from the real posts of 2026-12-28.
-for (const line of ["泰式炒空心菜意外好吃", "asok这边吃到很合胃口的一顿", "Siam Center里的家庭风泰餐还挺舒服", "one bangkok里的泰式料理", "这家泰餐的炒空心菜有点东西", "曼谷吃到一道让人记住的空心菜", "这道泰餐炒空心菜还挺特别的", "泰餐这道空心菜很特别", "泰餐店里的惊喜空心菜", "one bangkok里的连锁泰餐吃着很省心", "one bangkok里的连锁泰餐", "这家泰餐的虾仁很对味", "asok这里的服务让人感觉很舒服", "🇹🇭terminal 21这家的冬阴功很对胃口🍤", "曼谷泰餐推荐", "在one bangkok吃的这顿泰餐"])
+for (const line of ["泰餐居然这么合口味", "one bangkok商场里舒服的一餐", "泰式炒空心菜意外好吃", "asok这边吃到很合胃口的一顿", "Siam Center里的家庭风泰餐还挺舒服", "one bangkok里的泰式料理", "这家泰餐的炒空心菜有点东西", "曼谷吃到一道让人记住的空心菜", "这道泰餐炒空心菜还挺特别的", "泰餐这道空心菜很特别", "泰餐店里的惊喜空心菜", "one bangkok里的连锁泰餐吃着很省心", "one bangkok里的连锁泰餐", "这家泰餐的虾仁很对味", "asok这里的服务让人感觉很舒服", "🇹🇭terminal 21这家的冬阴功很对胃口🍤", "曼谷泰餐推荐", "在one bangkok吃的这顿泰餐"])
   assert.ok(lacksFocus(line), `not caught: ${line}`);
 for (const line of ["centralworld店里空间真的很宽敞", "🍤曼谷吃到放虾酱的炒空心菜", "🇹🇭泰餐里加虾酱的空心菜有点特别🍤", "曼谷这家泰式青柠蒸鲈鱼很开胃", "这家泰餐可以用支付宝", "asok这家泰餐的服务挺贴心", "one bangkok逛街顺路吃的泰餐", "泰餐店里能喝到这么鲜的冬阴功有点惊喜", "这家泰餐坐着吃饭真的很舒服"])
   assert.ok(!lacksFocus(line), `changed a good line: ${line}`);

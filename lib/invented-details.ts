@@ -12,6 +12,7 @@ const ACTS: ReadonlyArray<{ act: RegExp; told: RegExp }> = [
   { act: /递\s*(?:纸巾|湿巾)|拉椅子/, told: /纸巾|湿巾|椅子|tissue|napkin|chair/i },
   { act: /(?:连|又|一口气|一不小心|不知不觉|一个人)[^，。！？!?\n]{0,5}[两二三2-3]\s*[碗份盘杯]/, told: /[两二三2-3]\s*[碗份盘杯]|two|three|second|สอง|두/i },
   { act: /试[^，。！？!?\n]{0,3}(?:其他|别的)/, told: /其他|别的|other|อื่น|다른/i },
+  { act: /逛(?:街)?(?:得|到)?(?:有点|很)?(?:累|饿|肚子饿)/, told: /逛|累|shop|tired|เดิน|쇼핑/i },
   { act: /记(?:住|下)?(?:这家)?店名/, told: /店名|名字|name/i },
   { act: /再来附近|来附近逛/, told: /附近|逛|near|shop/i },
 ];
@@ -47,6 +48,9 @@ export function dropInventedDetails(caption: string, note = "") {
 
 /** 本来是随便点的炒空心菜 → 炒空心菜. For titles, cover lines, and the caption. */
 export function dropInventedChance(text: string, note = "") {
-  if (/随便|random/i.test(note)) return text;
-  return text.replace(/(?:本来)?(?:只)?(?:是)?随便(?:找|点|选|挑)(?:到)?的/g, "");
+  let next = text;
+  if (!/随便|random/i.test(note)) next = next.replace(/(?:本来)?(?:只)?(?:是)?随便(?:找|点|选|挑)(?:到)?的/g, "");
+  // 逛累了找的泰餐 → 泰餐
+  if (!/逛|shop/i.test(note)) next = next.replace(/逛(?:街)?[累饿]了?(?:之后|以后|后)?(?:来|进来)?(?:找|吃|遇)(?:到)?的/g, "");
+  return next;
 }

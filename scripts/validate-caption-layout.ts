@@ -1,5 +1,6 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
 import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairOpening, repairSentenceStubs } from "../lib/caption-layout";
+import { dropRepeatedClauses } from "../lib/natural-phrases";
 import { dropInventedChance, dropInventedDetails } from "../lib/invented-details";
 import { ensureMinimumStory, layoutFinalStory, storySentenceCount } from "../lib/caption-length";
 import { arrangeDiningStory, rejoinCutSentences, stripUnsupportedAdditions } from "../lib/caption-story";
@@ -220,4 +221,11 @@ assert(
 assert(dropInventedDetails("这顿是在baan ying吃的，本来没想着特意记店名。很开胃。") === "这顿是在baan ying吃的。很开胃。", "store name remark stayed");
 assert(dropInventedDetails("咖喱蟹肉很下饭，一个人就吃了两碗。", "咖喱蟹肉吃了两碗饭") === "咖喱蟹肉很下饭，一个人就吃了两碗。", "took out the diner's two bowls");
 assert(dropInventedChance("曼谷随便找的泰式炒空心菜意外好吃") === "曼谷泰式炒空心菜意外好吃" && dropInventedChance("随便点的炒空心菜", "随便点的") === "随便点的炒空心菜", "随便");
+assert(dropInventedChance("逛累了找的泰餐居然这么合口味") === "泰餐居然这么合口味", "逛累了 stayed in a title");
+assert(dropInventedDetails("店里的布置让人坐着很放松。逛累了进来吃一顿刚好。") === "店里的布置让人坐着很放松。", "逛累了 stayed");
+assert(dropInventedDetails("很放松。逛累了进来吃一顿刚好。", "跟朋友逛街来的") === "很放松。逛累了进来吃一顿刚好。", "took out the diner's own trip");
+const twice = "🍤冬阴功这碗真的有点实在，大头虾大只量足。大头虾个头大只，量也足，喝着很过瘾。店员也很热情周到。";
+assert(dropRepeatedClauses(twice) === "🍤冬阴功这碗真的有点实在，大头虾大只量足。喝着很过瘾。店员也很热情周到。", dropRepeatedClauses(twice));
+const notTwice = "芒果糯米饭香甜可口，甜度刚好🥭 菠萝炒饭配料很足。\n\n店里很宽敞，坐着很舒服。";
+assert(dropRepeatedClauses(notTwice) === notTwice, `changed: ${dropRepeatedClauses(notTwice)}`);
 console.log("validate-caption-layout: ok");
