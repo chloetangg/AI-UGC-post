@@ -1126,16 +1126,17 @@ ${previousHint}
 Do not invent a shopping / passing-by / transit reason unless the dining note supports it.`;
 }
 
+/** Another store's name or floor goes together with the 的 behind it, so no line is left opening with 的. */
 export function scrubForeignBranchFacts(text: string, branch: string) {
   const currentKey = branchKey(branch);
   const current = currentKey ? OFFICIAL_LOCATIONS[currentKey] : OFFICIAL_LOCATIONS.centralworld;
   let next = text;
   for (const location of Object.values(OFFICIAL_LOCATIONS)) {
     if (location.id === current.id) continue;
-    if (location.id === "centralworld") next = next.replace(/central\s*world/gi, "");
-    else next = next.replace(new RegExp(location.englishName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
-    if (location.chineseName) next = next.split(location.chineseName).join("");
-    if (location.id === "siam") next = next.replace(/siam\s*center/gi, "");
+    if (location.id === "centralworld") next = next.replace(/central\s*world(?:\s*的)?/gi, "");
+    else next = next.replace(new RegExp(location.englishName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:\\s*的)?", "gi"), "");
+    if (location.chineseName) next = next.replace(new RegExp(`${location.chineseName}的?`, "g"), "");
+    if (location.id === "siam") next = next.replace(/siam\s*center(?:\s*的)?/gi, "");
     if (location.hoursDisplay !== current.hoursDisplay) {
       // Keep this branch's own hours intact when another branch's hours are part of them (one bangkok's Sunday).
       next = next
@@ -1144,7 +1145,7 @@ export function scrubForeignBranchFacts(text: string, branch: string) {
         .join(current.hoursDisplay);
     }
     if (location.floorZh && location.floorZh !== current.floorZh) {
-      next = next.replace(new RegExp(`(?<![0-9０-９])${location.floorZh}`, "g"), "");
+      next = next.replace(new RegExp(`(?<![0-9０-９])${location.floorZh}的?`, "g"), "");
     }
   }
   return next

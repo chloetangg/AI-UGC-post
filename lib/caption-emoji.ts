@@ -147,6 +147,11 @@ export function closeEmojiEndings(caption: string) {
   );
 }
 
+/** An emoji ends its sentence. Words running straight on from it (绝了🥭粉红奶) get a space, so the two sentences do not read as one. */
+export function spaceAfterEmoji(caption: string) {
+  return caption.replace(new RegExp(`(?<=\\p{Script=Han})(${EMOJI_CLUSTER})(?=\\p{Script=Han})`, "gu"), "$1 ");
+}
+
 export function tidyEmojiPunctuation(text: string, keepClusters = false) {
   let next = text.replace(new RegExp(`(${EMOJI_CLUSTER})[ \\t]*[。．.，,！!？?；;]+`, "gu"), "$1 ");
   if (!keepClusters) {

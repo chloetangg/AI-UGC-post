@@ -329,6 +329,8 @@ const OUTPUT_FIELDS = [
 function canon(text: string, p: Place) {
   return (
     text
+      // Three stores have one more tag of their own in the pool.
+      .replace(/ #(?:暹罗商圈|terminal21|onebangkok)必吃泰餐/g, "")
       // Floor and hours are drawn in one of two styles per post.
       .split(twelveHourText(p.hours))
       .join(p.hours)
@@ -540,6 +542,10 @@ const HOURS_LINE =
 /** A case that asks for a template with hours makes such a store draw another one, which shifts the later draws. */
 const DRAWN_LINE = /Restaurant, every time:|Hashtags use the same letters|short lines, one sentence per|^\s*\S+\+\s+(?:\d+ paragraphs|ONE paragraph)/;
 
+/** terminal 21 has asok as a fourth place word, so its rule line and its draw may differ. */
+const AREA_STORES = new Set(["baan-ying-terminal-21"]);
+const AREA_LINE = /THIS ROUND PLACE WORDS|asok is one more place word/;
+
 /** The story without the location block, paragraph breaks, or letter case. */
 function storyOnly(caption: string) {
   return caption
@@ -597,7 +603,9 @@ function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
       }
       const noHours = NO_HOURS_STORES.has(otherId);
       const redrawn = noHours && a.body.locationFormat !== b.body.locationFormat;
-      const expected = (line: string) => noHours && (HOURS_LINE.test(line) || (redrawn && DRAWN_LINE.test(line)));
+      const expected = (line: string) => (noHours && (HOURS_LINE.test(line) || (redrawn && DRAWN_LINE.test(line)))) ||
+        (AREA_STORES.has(otherId) && AREA_LINE.test(line));
+      const drewArea = AREA_STORES.has(otherId) && b.modelArkCalls.some((call) => /THIS ROUND PLACE WORDS:[^\n]*asok/.test(call.user));
       const labels = (r: CaseResult) => r.modelArkCalls.map((call) => call.label).join(",");
       if (labels(a) !== labels(b)) fail(a.id, `ModelArk calls cw=[${labels(a)}] ${tag}=[${labels(b)}]`);
       for (const [index, call] of a.modelArkCalls.entries()) {
@@ -616,6 +624,9 @@ function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
             ? ((body.titles as string[] | undefined) ?? []).map((title) => title.replace(/^🇹🇭/, "")).sort()
             : body[field];
         if (redrawn && field === "locationFormat") continue;
+        // The pools differ by one tag, so the draw differs. Foreign tags are caught by the leak check above.
+        if (field === "hashtags") continue;
+        if (drewArea && (field === "titles" || field === "coverTitle" || field === "coverSubtitle")) continue;
         const plain = (text: string) => {
           if (noHours && field === "caption") return storyOnly(text);
           return redrawn ? text.toLowerCase() : text;

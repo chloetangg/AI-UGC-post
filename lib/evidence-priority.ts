@@ -34,7 +34,7 @@ function noteClauses(note: string) {
 
 function splitEvidence(text: string) {
   return text
-    .split(/[。！？!?\n，,]/)
+    .split(/[。！？!?\n，,]|(?<=\p{Script=Han})\s+(?=\p{Script=Han})/u)
     .map((item) => item.trim())
     .filter(Boolean);
 }

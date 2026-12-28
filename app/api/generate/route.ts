@@ -1,16 +1,22 @@
 import { randomUUID } from "node:crypto";
 import OpenAI from "openai";
 import { runAfterResponse } from "@/lib/after-response";
-import { applyCaptionLayout, pickCaptionLayout, repairSentenceStubs } from "@/lib/caption-layout";
+import { dropOrphanParticle, applyCaptionLayout, pickCaptionLayout, repairSentenceStubs } from "@/lib/caption-layout";
 import {
   ensureDiscoveryMention,
   finishDiscoveryMention,
   pickDiscoveryMention,
 } from "@/lib/discovery-mention";
-import { ensureCoverPlaceKeyword, ensureTitlePlaceKeywords } from "@/lib/place-keyword";
+import {
+  ensureCoverPlaceKeyword,
+  ensurePlanInTitles,
+  ensurePlanOnCover,
+  ensureTitlePlaceKeywords,
+  pickPlaceWordPlan,
+} from "@/lib/place-keyword";
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
-import { closeEmojiEndings, ensureCaptionEmojis, tidyEmojiPunctuation, fixFruitEmojisInTitles } from "@/lib/caption-emoji";
+import { closeEmojiEndings, ensureCaptionEmojis, fixFruitEmojisInTitles, spaceAfterEmoji, tidyEmojiPunctuation } from "@/lib/caption-emoji";
 import {
   buildSystemPrompt,
   buildUserPrompt,
@@ -150,6 +156,9 @@ export async function POST(request: Request) {
     payload.branchId = generationContext.branchId;
     payload.campaignId = generationContext.campaignId;
     payload.branch = generationContext.branch.surveyValue as GenerateRequestBody["branch"];
+    // Drawn first, so every store draws the same way whatever its location plan needs.
+    const placeWords = pickPlaceWordPlan(payload.branch);
+    payload.placeWords = placeWords;
     const locationPlan = planLocationTime({
       branch: payload.branch,
       placement: payload.requiredLocationPlacement,
@@ -719,21 +728,27 @@ export async function POST(request: Request) {
       caption: located.caption,
       context: coverContext,
     });
-    const spelledTitles = ensureTitlePlaceKeywords(
-      distinctHeadlines.titles.map((title) =>
-        applyBrandSpelling(scrubForeignBranchFacts(title, payload.branch), brandSpelling),
-      ) as typeof headlineTitles,
+    const spelledTitles = ensurePlanInTitles(
+      ensureTitlePlaceKeywords(
+        distinctHeadlines.titles.map((title) =>
+          applyBrandSpelling(dropOrphanParticle(scrubForeignBranchFacts(title, payload.branch)), brandSpelling),
+        ) as typeof headlineTitles,
+        payload.branch,
+      ),
+      brandSpelling.mall,
+      placeWords,
       payload.branch,
     );
     const officialCaption = finishDiscoveryMention(
-      applyBrandSpelling(tidyEmojiPunctuation(located.caption, true), brandSpelling),
+      applyBrandSpelling(dropOrphanParticle(spaceAfterEmoji(tidyEmojiPunctuation(located.caption, true))), brandSpelling),
       discoveryMention,
     );
     const spelledCaption = applyLocationStyle(officialCaption, payload.branch, pickLocationStyle());
-    const spelledCover = ensureCoverPlaceKeyword({
-      title: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch), brandSpelling),
-      subtitle: applyBrandSpelling(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch), brandSpelling),
+    const placedCover = ensureCoverPlaceKeyword({
+      title: applyBrandSpelling(dropOrphanParticle(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch)), brandSpelling),
+      subtitle: applyBrandSpelling(dropOrphanParticle(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch)), brandSpelling),
     }, payload.branch);
+    const spelledCover = ensurePlanOnCover(placedCover, brandSpelling.mall, placeWords, payload.branch);
     snap(
       "applyBrandSpelling",
       { titles: distinctHeadlines.titles, caption: located.caption },

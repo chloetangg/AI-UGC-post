@@ -5,8 +5,19 @@
 import assert from "node:assert/strict";
 import { mallText } from "../lib/branches/mall-text";
 import { countCoverUnits } from "../lib/cover/cover-rules";
+import { separateOverlappingHeadlines } from "../lib/headline-overlap";
 import { OFFICIAL_LOCATIONS } from "../lib/locations";
-import { ensureCoverPlaceKeyword, ensurePlaceKeyword, ensureTitlePlaceKeywords, formatPlaceKeywordRule, hasPlaceKeyword } from "../lib/place-keyword";
+import {
+  ensureCoverPlaceKeyword,
+  ensurePlanInTitles,
+  ensurePlanOnCover,
+  ensurePlaceKeyword,
+  ensureTitlePlaceKeywords,
+  formatPlaceKeywordRule,
+  hasPlaceKeyword,
+  pickPlaceWordPlan,
+  type PlaceWordPlan,
+} from "../lib/place-keyword";
 
 const EXPECTED: Record<string, string> = {
   咖喱蟹肉真的很下饭: "曼谷这道咖喱蟹肉真的很下饭",
@@ -51,5 +62,61 @@ for (const location of Object.values(OFFICIAL_LOCATIONS)) {
   assert.equal(long.title, "青柠蒸鲈鱼酸得刚刚好", "a full main line sends the word to the subtitle");
   assert.ok(hasPlaceKeyword(long.subtitle, branch) && countCoverUnits(long.subtitle) <= 15);
   assert.ok(formatPlaceKeywordRule(branch).includes(`泰餐 / 曼谷 / ${mall.name}`));
+}
+const plan: PlaceWordPlan = { titles: ["mall", "city", "cuisine"], cover: "mall" };
+for (const location of Object.values(OFFICIAL_LOCATIONS)) {
+  const branch = location.surveyValue;
+  const mall = mallText(branch).name;
+  for (const input of Object.keys(EXPECTED)) {
+    const [named] = ensurePlanInTitles([ensurePlaceKeyword(input, branch)], mall, plan, branch);
+    assert.ok(named.includes(mall), `${named} has no mall`);
+  }
+  const titles = ["曼谷这道咖喱蟹肉很下饭", "这家泰餐店员很热情", "来曼谷玩的朋友推荐的泰餐"];
+  const named = ensurePlanInTitles(titles, mall, plan, branch);
+  assert.equal(named.filter((title) => title.includes(mall)).length, 1, "exactly one title takes the mall");
+  assert.deepEqual(ensurePlanInTitles(named, mall, plan, branch), named, "a set that names the mall is not touched");
+  assert.deepEqual(ensurePlanOnCover({ title: "曼谷这家泰餐", subtitle: "虾很新鲜" }, mall, plan, branch), {
+    title: `${mall}这家泰餐`,
+    subtitle: "虾很新鲜",
+  });
+}
+// A note typed with spaces instead of commas once reached the cover whole.
+const spacedNote = "位置很方便 很正宗的泰餐 在centralwOrld逛街看到小红薯分享过来尝试 推荐";
+const fitted = ensureCoverPlaceKeyword({ title: spacedNote, subtitle: "逛商场顺道来吃很方便" });
+assert.deepEqual(fitted, { title: "很正宗的泰餐", subtitle: "逛商场顺道来吃很方便" });
+const separated = separateOverlappingHeadlines({
+  titles: ["朋友推荐的这家泰餐", "滑蛋饭很香", "逛完来吃很方便"],
+  coverTitle: "朋友推荐的泰餐",
+  coverSubtitle: "逛商场顺道来吃很方便",
+  note: spacedNote,
+});
+assert.ok(countCoverUnits(separated.coverTitle) <= 10, separated.coverTitle);
+for (const long of ["青柠蒸鲈鱼酸得刚刚好而且一点都不腥还很嫩", "店员服务很热情，环境也很舒服，还会再来"]) {
+  const cover = ensureCoverPlaceKeyword({ title: long, subtitle: `${long}${long}` });
+  assert.ok(countCoverUnits(cover.title) <= 10 && countCoverUnits(cover.subtitle) <= 15, JSON.stringify(cover));
+}
+// No title has a spot for the mall: it still gets in.
+const stuck = ensurePlanInTitles(["来曼谷玩的第一天", "来曼谷玩的第二天", "来曼谷玩的第三天"], "one bangkok", plan, "one bangkok");
+assert.equal(stuck[0], "在one bangkok吃的这顿泰餐");
+const t21 = "Baan Ying (terminal 21, 5th Floor)";
+assert.ok(hasPlaceKeyword("asok这家很下饭", t21) && !hasPlaceKeyword("asok这家很下饭", "one bangkok"));
+assert.deepEqual(
+  ensurePlanInTitles(["曼谷这道咖喱蟹肉很下饭", "这家泰餐店员很热情", "曼谷这家很舒服"], "terminal 21", { titles: ["area", "cuisine", "mall"], cover: "city" }, t21),
+  ["asok这道咖喱蟹肉很下饭", "这家泰餐店员很热情", "terminal 21这家很舒服"],
+);
+assert.ok(!formatPlaceKeywordRule("one bangkok").includes("asok") && formatPlaceKeywordRule(t21).includes("asok"));
+for (const [branch, words] of [["one bangkok", 3], [t21, 4]] as const) {
+  const covers: Record<string, number> = {};
+  const inTitles: Record<string, number> = {};
+  for (let index = 0; index < 6000; index += 1) {
+    const drawn = pickPlaceWordPlan(branch);
+    assert.equal(new Set(drawn.titles).size, 3, "the 3 titles use 3 different words");
+    assert.ok(drawn.titles.includes("mall"), "one title always draws the mall");
+    covers[drawn.cover] = (covers[drawn.cover] ?? 0) + 1;
+    for (const word of drawn.titles) inTitles[word] = (inTitles[word] ?? 0) + 1;
+  }
+  assert.equal(Object.keys(covers).length, words);
+  assert.ok(Object.values(covers).every((count) => Math.abs(count - 6000 / words) < 250), JSON.stringify(covers));
+  if (words === 4) assert.ok(["cuisine", "city", "area"].every((word) => Math.abs(inTitles[word] - 4000) < 250), JSON.stringify(inTitles));
 }
 console.log("place keyword ok");

@@ -150,7 +150,7 @@ export function ensureTitleKeywords(
 
 /**
  * `lean` drops the lines already stated once in the /api/generate prompt (3 titles differ, no hashtags in titles)
- * and words the mall line the same way as EVIDENCE PRIORITY: the mall is never required.
+ * and leaves which line names the mall to PLACE WORD.
  */
 export function formatTitleKeywordRules(options: { lean?: boolean } = {}) {
   const differ = options.lean
@@ -158,7 +158,7 @@ export function formatTitleKeywordRules(options: { lean?: boolean } = {}) {
     : "\nThe 3 titles must differ in angle, sentence shape, and which fact comes first. Do not write the same claim three times with different adjectives.";
   const noHashtags = options.lean ? "" : "\nNo hashtags in titles.";
   const mall = options.lean
-    ? "If the titles or the cover name the mall, use the locked mall spelling. 泰餐 or 曼谷 can stand in for it. Weave it; do not stuff."
+    ? "One title names the mall, in the locked mall spelling. Weave it; do not stuff."
     : "Across the 3 titles + cover title + cover subtitle, the locked mall spelling must appear once if the dining location is that mall. Weave it; do not stuff.";
   return `TITLE SEARCH KEYWORDS — auxiliary only, never the topic.
 Real customer input and confirmed restaurant facts outrank generic keywords. Keywords must not invent a story.

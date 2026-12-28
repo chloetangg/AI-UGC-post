@@ -92,6 +92,11 @@ export function applyCaptionLayout(story: string, id: CaptionLayoutId) {
 
 const STUB = /^(?:最后|然后|另外|还有|接着|顺便|再|以及)*(?:用|点了?|配|来|吃|是|有|上|加|选了?|要)?$/u;
 
+/** A sentence, clause, or title that opens with 的 lost the words before it. 的确 and 的士 are words of their own. */
+export function dropOrphanParticle(text: string) {
+  return text.replace(/(^|[\n。！？!?，,；;])([^\S\n]*)的+(?!确|士)(?=\p{Script=Han}|[A-Za-z])/gu, "$1$2");
+}
+
 /** 最后用。 says nothing and goes. 对了。 was meant to run into the next sentence, so it gets its comma back. */
 export function repairSentenceStubs(caption: string) {
   return caption

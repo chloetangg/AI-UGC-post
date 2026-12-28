@@ -28,6 +28,7 @@ export const SIAM_CENTER_HASHTAGS = [
   "#SiamCenter美食",
   "#SiamCenter泰餐",
   "#SiamCenter泰餐推荐",
+  "#暹罗商圈必吃泰餐",
 ] as const;
 
 export const TERMINAL_21_HASHTAGS = [
@@ -36,6 +37,7 @@ export const TERMINAL_21_HASHTAGS = [
   "#terminal21美食",
   "#terminal21泰餐",
   "#terminal21泰餐推荐",
+  "#terminal21必吃泰餐",
 ] as const;
 
 export const ONE_BANGKOK_HASHTAGS = [
@@ -44,6 +46,7 @@ export const ONE_BANGKOK_HASHTAGS = [
   "#onebangkok美食",
   "#onebangkok泰餐",
   "#onebangkok泰餐推荐",
+  "#onebangkok必吃泰餐",
 ] as const;
 
 export function hashtagPoolForBranchId(branchId?: string) {

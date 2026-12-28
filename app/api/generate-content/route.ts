@@ -14,7 +14,7 @@ import { generateHashtags } from "@/lib/generate-hashtags/generate";
 import { getBranchBySurvey } from "@/lib/branches/registry";
 import { DeploymentMismatchError } from "@/lib/deployment/config";
 import { assertDeploymentOutput } from "@/lib/deployment/isolation";
-import { ensureTitlePlaceKeywords } from "@/lib/place-keyword";
+import { ensurePlanInTitles, ensureTitlePlaceKeywords, pickPlaceWordPlan } from "@/lib/place-keyword";
 import { applyLocationStyle, pickLocationStyle } from "@/lib/location-style";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { normalizeHashtags } from "@/lib/hashtags";
@@ -130,10 +130,15 @@ export async function POST(request: Request) {
       hashtags = normalizeHashtags(compliant.hashtags, [], {
         branchId: branchConfig?.id,
       });
-      const titles = ensureTitlePlaceKeywords(
-        fixFruitEmojisInTitles(compliant.titles).map((title) =>
-          applyBrandSpelling(scrubForeignBranchFacts(title, diningBranch), brandSpelling),
+      const titles = ensurePlanInTitles(
+        ensureTitlePlaceKeywords(
+          fixFruitEmojisInTitles(compliant.titles).map((title) =>
+            applyBrandSpelling(scrubForeignBranchFacts(title, diningBranch), brandSpelling),
+          ),
+          diningBranch,
         ),
+        brandSpelling.mall,
+        pickPlaceWordPlan(diningBranch),
         diningBranch,
       );
       const body = applyBrandSpelling(located.caption, brandSpelling);

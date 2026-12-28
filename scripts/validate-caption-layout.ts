@@ -1,10 +1,10 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
-import { applyCaptionLayout, CAPTION_LAYOUTS, pickCaptionLayout, repairSentenceStubs } from "../lib/caption-layout";
-import { arrangeDiningStory, rejoinCutSentences } from "../lib/caption-story";
+import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairSentenceStubs } from "../lib/caption-layout";
+import { arrangeDiningStory, rejoinCutSentences, stripUnsupportedAdditions } from "../lib/caption-story";
 import { ensureCaptionEmojis } from "../lib/caption-emoji";
 import { extractExperienceFacts } from "../lib/content-evidence";
 import { ensureContentLock } from "../lib/content-lock";
-import { finalizeOfficialLocationTime, LOCATION_TIME_FORMAT_IDS } from "../lib/locations";
+import { finalizeOfficialLocationTime, LOCATION_TIME_FORMAT_IDS, scrubForeignBranchFacts } from "../lib/locations";
 import { ensureGenerationVariation, planGenerationVariation } from "../lib/generation-variation";
 import { pickStoryScope } from "../lib/story-scope";
 
@@ -142,5 +142,19 @@ assert(!facts.some((fact) => /^是/.test(fact.captionLine)), "a clause with no s
 for (const format of LOCATION_TIME_FORMAT_IDS) {
   const out = finalizeOfficialLocationTime({ caption: "咖喱蟹肉很下饭。", branch: "Baan Ying (one bangkok, 3rd Floor)", placement: "standalone", format }).caption;
   assert(/one bangkok 3楼/.test(out) && !/⏰|营业|\d:\d/.test(out), `One Bangkok shows hours: ${out}`);
+}
+// A caption once opened with 的一家泰餐: the word before 的 was removed and 的 stayed.
+const rest = "一家泰餐来暹罗商圈逛街可以来吃。";
+for (const lead of ["很正宗的", "挺有人气的", "味道正宗的"]) {
+  const out = stripUnsupportedAdditions(`${lead}${rest}`, "来暹罗商圈逛街可以来吃");
+  assert(out === rest, `${lead} left: ${out}`);
+}
+for (const lead of ["centralwOrld的", "one bangkok 的", "terminal 21的", "3楼的"]) {
+  const out = scrubForeignBranchFacts(`${lead}${rest}`, "Baan Ying (Siam Center, 2nd Floor)");
+  assert(out === rest, `${lead} left: ${out}`);
+}
+assert(dropOrphanParticle(`的${rest}`) === rest, "a leading 的 is dropped");
+for (const kept of ["的确很好吃。", "店里的菜很香，朋友推荐的。", "坐的士过来的。"]) {
+  assert(dropOrphanParticle(kept) === kept, `changed: ${kept}`);
 }
 console.log("validate-caption-layout: ok");

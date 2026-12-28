@@ -246,22 +246,23 @@ function tasteSupportedFor(evidence: string, taste: RegExp, dishes: string[]) {
   return dishes.some((dish) => bound.some((name) => sameDish(dish, name)));
 }
 
+/** A removed word takes its own 的 with it: 很正宗的一家泰餐 becomes 一家泰餐, never 的一家泰餐. */
 function stripUnsupportedSpans(part: string, evidence: string, dishes: string[]) {
   let next = part;
-  if (!/人气/.test(evidence)) next = next.replace(/也?挺有人气的?|人气比较高|有人气/g, "");
+  if (!/人气/.test(evidence)) next = next.replace(/也?挺有人气的?|人气比较高的?|有人气的?/g, "");
   if (!/小红薯|小红书/.test(evidence)) next = next.replace(/在小红薯上|在小红书上/g, "");
   if (!/每次|常去|常来|又来/.test(evidence)) {
     next = next.replace(/(?:每|这)次来基本都会点的?|(?:每|这)次来都会点|每次基本都会点|每次来|基本都会点/g, "");
   }
-  if (!tasteSupportedFor(evidence, /香/, dishes)) next = next.replace(/拌饭吃超香|拌饭超香|香喷喷|超香|很香/g, "");
+  if (!tasteSupportedFor(evidence, /香/, dishes)) next = next.replace(/(?:拌饭吃超香|拌饭超香|香喷喷|超香|很香)的?/g, "");
   if (!tasteSupportedFor(evidence, /甜润|甜丝丝|甜而不腻|口感甜/, dishes)) {
-    next = next.replace(/口感甜润|甜而不腻|甜丝丝|甜润/g, "");
+    next = next.replace(/(?:口感甜润|甜而不腻|甜丝丝|甜润)的?/g, "");
   }
   if (!tasteSupportedFor(evidence, /满足/, dishes)) {
-    next = next.replace(/(?:这顿)?吃(?:起来|着|下来)很满足|这顿吃下来很满足/g, "");
+    next = next.replace(/(?:这顿)?吃(?:起来|着|下来)很满足的?/g, "");
   }
-  if (/熟悉的泰式风味/.test(next) && !/熟悉的泰式风味/.test(evidence)) next = next.replace(/吃起来就是很熟悉的泰式风味|很熟悉的泰式风味|熟悉的泰式风味/g, "");
-  if (/正宗/.test(next) && !/正宗/.test(evidence)) next = next.replace(/(?:味道|食物)?很?正宗/g, "");
+  if (/熟悉的泰式风味/.test(next) && !/熟悉的泰式风味/.test(evidence)) next = next.replace(/(?:吃起来就是很熟悉的泰式风味|很熟悉的泰式风味|熟悉的泰式风味)的?/g, "");
+  if (/正宗/.test(next) && !/正宗/.test(evidence)) next = next.replace(/(?:味道|食物)?很?正宗的?/g, "");
   if (!/多吃|半碗|不知不觉/.test(evidence)) next = next.replace(/不知不觉就?多吃了半碗/g, "");
   const tidy = next.replace(/^[，、\s]+|[，、\s]+$/g, "").replace(/[，、]{2,}/g, "，").trim();
   // 芒果糯米饭的甜润 without 甜润 must not leave 芒果糯米饭的.

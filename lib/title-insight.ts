@@ -74,9 +74,10 @@ export function distillCustomerHook(clause: string, index = 0) {
   return stripped || clause;
 }
 
+/** Some diners type a space instead of a comma, so a space between two Chinese words also ends a clause. */
 function noteParts(note: string) {
   return note
-    .split(/[。！？!?\n；;，,]+/)
+    .split(/[。！？!?\n；;，,]+|(?<=\p{Script=Han})\s+(?=\p{Script=Han})/u)
     .map((item) => item.trim())
     .filter((item) => hanKey(item).length >= 4);
 }

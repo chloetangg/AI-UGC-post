@@ -1,20 +1,29 @@
 import { mallText } from "@/lib/branches/mall-text";
+import { COVER_MAIN_LIMIT, COVER_SUB_LIMIT, fitCoverLength } from "@/lib/cover/cover-length";
 import { countCoverUnits } from "@/lib/cover/cover-rules";
 import { collectFullDishNames } from "@/lib/cover/dish-names";
 
 /**
- * Every post title, and the text on every cover, names the cuisine (泰餐), the city (曼谷), or this store's mall.
+ * Every post title, and the text on every cover, names the cuisine (泰餐), the city (曼谷), this store's mall,
+ * or its area where the store has one (asok for terminal 21). Every post names the mall in at least one title.
  * The prompt asks for it. This file is the last check: a line that still has none gets one woven in.
  */
 const CUISINE = "泰餐";
 const CITY = "曼谷";
-const MAX_MAIN_UNITS = 10;
-const MAX_SUB_UNITS = 15;
+
+const AREA_SPELLINGS = /asoke?(?![a-z])/i;
+
+/** The area name a store also uses as a place word, or "" for none. */
+function areaOf(branch?: string) {
+  return mallText(branch).name === "terminal 21" ? "asok" : "";
+}
+
+function hasArea(text: string, branch?: string) {
+  return Boolean(areaOf(branch)) && AREA_SPELLINGS.test(text);
+}
 
 export function hasPlaceKeyword(text: string, branch?: string) {
-  if (text.includes(CUISINE) || text.includes(CITY)) return true;
-  const mall = mallText(branch);
-  return new RegExp(mall.spaced, "i").test(text) || text.includes(mall.chineseStem);
+  return text.includes(CUISINE) || text.includes(CITY) || hasMall(text, branch) || hasArea(text, branch);
 }
 
 const DEGREE = "真|很|太|超|也|都|挺|蛮|特别|非常|刚|最|不|就|还";
@@ -88,19 +97,146 @@ export function ensureTitlePlaceKeywords<T extends readonly string[]>(titles: T,
   return next as unknown as T;
 }
 
-/** One place word on the cover is enough, in the main line or the subtitle, wherever it fits. */
-export function ensureCoverPlaceKeyword(cover: { title: string; subtitle: string }, branch?: string) {
+/** Both lines within their limits, and one place word, in the main line or the subtitle, wherever it fits. */
+export function ensureCoverPlaceKeyword(input: { title: string; subtitle: string }, branch?: string) {
+  const cover = fitCoverLength(input);
   if (hasPlaceKeyword(cover.title, branch) || hasPlaceKeyword(cover.subtitle, branch)) return cover;
   const title = ensurePlaceKeyword(cover.title, branch);
-  if (countCoverUnits(title) <= MAX_MAIN_UNITS) return { ...cover, title };
+  if (countCoverUnits(title) <= COVER_MAIN_LIMIT) return { ...cover, title };
   const subtitle = ensurePlaceKeyword(cover.subtitle, branch);
-  if (subtitle && countCoverUnits(subtitle) <= MAX_SUB_UNITS) return { ...cover, subtitle };
-  return { ...cover, title };
+  if (subtitle && countCoverUnits(subtitle) <= COVER_SUB_LIMIT) return { ...cover, subtitle };
+  return { ...cover, subtitle: `在${CITY}吃的这顿${CUISINE}` };
+}
+
+export type PlaceWord = "cuisine" | "city" | "mall" | "area";
+/** Which place word each line of one post uses. */
+export type PlaceWordPlan = { titles: [PlaceWord, PlaceWord, PlaceWord]; cover: PlaceWord };
+
+const PLACE_WORDS: readonly PlaceWord[] = ["cuisine", "city", "mall"];
+
+function shuffled<T>(items: readonly T[], random: () => number) {
+  const next = [...items];
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    [next[index], next[other]] = [next[other], next[index]];
+  }
+  return next;
+}
+
+/**
+ * Drawn once per post. The 3 titles get 3 different words in random order, one of them always the mall, so the
+ * mall is there even under a cover with no words. The cover draws one word, each with the same chance.
+ * A store with an area name draws from 4 words: the area then takes the place of 泰餐 or 曼谷 in 2 posts out of 3.
+ */
+export function pickPlaceWordPlan(branch?: string, random: () => number = Math.random): PlaceWordPlan {
+  const titles = shuffled(PLACE_WORDS, random) as PlaceWordPlan["titles"];
+  const cover = PLACE_WORDS[Math.floor(random() * PLACE_WORDS.length)] ?? "mall";
+  // Every store makes the same number of draws, so the later random choices do not depend on the store.
+  const titleArea = random();
+  const coverArea = random();
+  if (!areaOf(branch)) return { titles, cover };
+  const replaced: PlaceWord | "" = titleArea < 1 / 3 ? "cuisine" : titleArea < 2 / 3 ? "city" : "";
+  return {
+    titles: titles.map((word) => (word === replaced ? "area" : word)) as PlaceWordPlan["titles"],
+    cover: coverArea < 1 / 4 ? "area" : cover,
+  };
+}
+
+function hasMall(text: string, branch?: string) {
+  const mall = mallText(branch);
+  return new RegExp(mall.spaced, "i").test(text) || text.includes(mall.chineseStem);
+}
+
+/** 曼谷 as the city of a trip (来曼谷玩, 曼谷的朋友) stays 曼谷. Anywhere else a closer place can stand in its place. */
+const CITY_AS_PLACE = /曼谷(?!旅|自由|之|行|玩|几|第|朋友|人|最|本地|当地|天|街|市|的(?:朋友|第|最|天|街))/;
+
+/** The same line with the mall or area name in it, or null when no spot reads naturally. */
+function withPlace(text: string, place: string) {
+  const swaps: ReadonlyArray<readonly [RegExp, string]> = [
+    [/曼谷(?=baan\s*ying)/i, `${place}的`],
+    [CITY_AS_PLACE, place],
+    [/(?=这(?:家|间|[道口碗份杯盘]|一?顿))/, place],
+    [/(来|去)吃泰餐/, `$1${place}吃泰餐`],
+    [/吃泰餐/, `在${place}吃泰餐`],
+    [/(?=一家泰餐)/, place],
+    [/(^|的)泰餐/, `$1${place}泰餐`],
+  ];
+  const swap = swaps.find(([pattern]) => pattern.test(text));
+  return swap ? text.replace(swap[0], swap[1]) : null;
+}
+
+/** 小红书 counts a Latin letter, digit, or space as half a character and stops a title at 20. */
+function titleLength(text: string) {
+  return [...text].reduce((sum, char) => sum + (char.charCodeAt(0) < 128 ? 0.5 : 1), 0);
+}
+const MAX_TITLE_LENGTH = 20;
+
+/** Puts `place` into the title that drew the word, else the next free title it fits. Null when it fits none. */
+function placeInTitles(titles: readonly string[], place: string, drawn: number, branch?: string) {
+  for (const index of titles.map((_, at) => (drawn + at) % titles.length)) {
+    if (hasMall(titles[index], branch) || hasArea(titles[index], branch)) continue;
+    const named = withPlace(titles[index], place);
+    if (named && titleLength(named) <= MAX_TITLE_LENGTH) return titles.map((title, at) => (at === index ? named : title));
+  }
+  return null;
+}
+
+/**
+ * The model tends to write only 泰餐 and 曼谷, so the mall, and the area when a title drew it, are checked here.
+ * The mall is guaranteed: when no title can take it, the title that drew it becomes a plain line with the mall.
+ */
+export function ensurePlanInTitles<T extends readonly string[]>(
+  titles: T,
+  mall: string,
+  plan: PlaceWordPlan,
+  branch?: string,
+): T {
+  const area = areaOf(branch);
+  let next: readonly string[] = area ? titles.map((title) => title.replace(AREA_SPELLINGS, area)) : titles;
+  if (!next.some((title) => hasMall(title, branch))) {
+    const drawn = plan.titles.indexOf("mall");
+    next =
+      placeInTitles(next, mall, drawn, branch) ??
+      next.map((title, at) => (at === drawn ? `在${mall}吃的这顿${CUISINE}` : title));
+  }
+  const areaAt = plan.titles.indexOf("area");
+  if (area && areaAt >= 0 && !next.some((title) => hasArea(title, branch))) {
+    next = placeInTitles(next, area, areaAt, branch) ?? next;
+  }
+  return next as unknown as T;
+}
+
+/** For a cover that drew the mall or the area. A line that would grow past its limit, or has no natural spot, stays as it is. */
+export function ensurePlanOnCover(
+  cover: { title: string; subtitle: string },
+  mall: string,
+  plan: PlaceWordPlan,
+  branch?: string,
+) {
+  const area = areaOf(branch);
+  const place = plan.cover === "mall" ? mall : plan.cover === "area" ? area : "";
+  if (!place) return cover;
+  if ([cover.title, cover.subtitle].some((line) => hasMall(line, branch) || hasArea(line, branch))) return cover;
+  const title = withPlace(cover.title, place);
+  if (title && countCoverUnits(title) <= COVER_MAIN_LIMIT) return { ...cover, title };
+  const subtitle = withPlace(cover.subtitle, place);
+  if (subtitle && countCoverUnits(subtitle) <= COVER_SUB_LIMIT) return { ...cover, subtitle };
+  return cover;
 }
 
 export function formatPlaceKeywordRule(branch?: string) {
   const mall = mallText(branch).name;
+  const area = areaOf(branch);
   return `PLACE WORD — HARD RULE, checked on every post. Place words: 泰餐 / 曼谷 / ${mall}.
-Each of the 3 titles contains at least one place word. The cover text (mainTitle or subTitle) contains at least one place word.
-One is enough. Weave it into the customer's own point so it still sounds spoken: 这家泰餐的店员会帮忙剥虾 / 曼谷这道咖喱蟹肉太下饭了 / 逛完${mall}来吃刚刚好 (only if they shopped there). Do not use the same place word or the same position in all 3 titles, and do not bolt it on with ｜, a colon, or a comma. This rule wins over any line that says a place word is optional.`;
+Each of the 3 titles contains one place word, and the 3 titles use 3 different ones. One title always names the mall. The cover text (mainTitle or subTitle) contains one place word. THIS ROUND PLACE WORDS says which line uses which.
+Weave it into the customer's own point so it still sounds spoken: 这家泰餐的店员会帮忙剥虾 / 曼谷这道咖喱蟹肉太下饭了 / ${mall}这家的冬阴功很开胃. The mall is only where the restaurant is: do not say they went shopping unless they wrote it. Do not put the word in the same position in all 3 titles, and do not bolt it on with ｜, a colon, or a comma. This rule wins over any line that says a place word or the mall is optional.${
+    area
+      ? `\n${area} is one more place word for this store: the area it is in. Write it in lowercase, only in the title or cover that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. Do not add a station, an exit, or a distance.`
+      : ""
+  }`;
+}
+
+export function formatPlaceWordPlan(plan: PlaceWordPlan, mall: string, branch?: string) {
+  const word: Record<PlaceWord, string> = { cuisine: CUISINE, city: CITY, mall, area: areaOf(branch) };
+  return `THIS ROUND PLACE WORDS: title 1 uses ${word[plan.titles[0]]}; title 2 uses ${word[plan.titles[1]]}; title 3 uses ${word[plan.titles[2]]}; the cover uses ${word[plan.cover]}.`;
 }

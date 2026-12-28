@@ -1200,7 +1200,8 @@ const warmthReuse = separateOverlappingHeadlines({
   recommendTo: ["青咖喱牛肉椰香味很足"],
   enjoyMost: ["店里是满满的家庭温馨感"],
 });
-assert(warmthReuse.coverTitle === "店里是满满的家庭温馨感", `warmth was not used for the cover: ${warmthReuse.coverTitle}`);
+// The full line is 11 units, one over the cover limit.
+assert(warmthReuse.coverTitle === "店里氛围很温馨", `warmth was not used for the cover: ${warmthReuse.coverTitle}`);
 assert(warmthReuse.coverSubtitle === "芒果糯米饭很新鲜", `warmth reuse changed the other dish: ${warmthReuse.coverSubtitle}`);
 assert(warmthReuse.titles[0] === "青咖喱牛肉椰香真的很足🍛", `cover dedupe rewrote the post title: ${warmthReuse.titles[0]}`);
 

@@ -504,7 +504,7 @@ export function formatCoverTitleInstance(context: CoverTitleContext = {}, option
   const enjoy = (context.enjoyMost ?? []).filter(Boolean).join(", ") || "none";
   const dishes = (context.dishes ?? []).filter(Boolean).join(", ") || "none";
   const locationHint = location
-    ? `Dining location (system-provided): ${location}. Use this mall on the cover only when the place is the hook. Do not require it across the titles and the cover. Do not name any other mall.`
+    ? `Dining location (system-provided): ${location}. Use this mall on the cover when THIS ROUND PLACE WORDS gives it to the cover. Do not name any other mall.`
     : "No dining mall keyword is available. Do NOT invent a mall.";
   return `THIS VISIT COVER EVIDENCE — apply COVER OVERLAY rules from the system prompt. Do not invent.
 

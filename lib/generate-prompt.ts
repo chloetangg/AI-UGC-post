@@ -15,7 +15,8 @@ import { formatHashtagFieldRules, isRequiredHashtag } from "@/lib/hashtags";
 import { formatCaptionEmojiRules } from "@/lib/caption-emoji";
 import { formatTitleFormatRules } from "@/lib/title-formats";
 import { formatTitleKeywordRules } from "@/lib/title-keywords";
-import { formatPlaceKeywordRule } from "@/lib/place-keyword";
+import { formatPlaceKeywordRule, formatPlaceWordPlan } from "@/lib/place-keyword";
+import { mallText } from "@/lib/branches/mall-text";
 import { complianceGenerationRules } from "@/lib/compliance/prompt";
 import { resolveAiProvider, type AiProviderId } from "@/lib/ai-provider";
 import { BAAN_YING_BRAND_CONTEXT } from "@/lib/brand/baan-ying-context";
@@ -481,7 +482,7 @@ ${lean ? REGENERATION_RULE_LEAN : REGENERATION_RULE}
 
 ${lean ? "OUTPUT: Return ONLY JSON matching the schema. No Markdown fences." : LEGACY_OUTPUT_SAMPLE}
 
-VALIDATE: each title and the cover text has a PLACE WORD; titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
+VALIDATE: each title and the cover text has the PLACE WORD this round gave it; titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
 ${formatHumanStyleAntiAiCheck()}`;
 }
 
@@ -775,7 +776,7 @@ Pick selectedPhotoIndex from 0 to ${Math.max((input.photoCount || 1) - 1, 0)}. D
   }
 
 ${previousBlock}
-${input.discoveryMention ? `\n${formatDiscoveryMention(input.discoveryMention)}\n` : ""}${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
+${input.placeWords ? `\n${formatPlaceWordPlan(input.placeWords, spelling?.mall ?? mallText(diningBranch).name, diningBranch)}\n` : ""}${input.discoveryMention ? `\n${formatDiscoveryMention(input.discoveryMention)}\n` : ""}${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
 ${
   lean
     ? "Return JSON with titles[3], captionParagraphs (story only), hashtags[5], mainTitle (the customer's angle, not a location headline), subTitle (a different fact, not a synonym of mainTitle), selectedPhotoIndex, selectedPhotoIndexes, photoSelectionReason, remainingPhotoOrder, remainingOrderPattern."

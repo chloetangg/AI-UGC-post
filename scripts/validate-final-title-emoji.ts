@@ -7,7 +7,8 @@
  *   FINAL_COPY_TRACE=1 npx tsx scripts/...                   also print every post-processing stage
  *   FINAL_COPY_DUMP=/tmp/out.json npx tsx scripts/...        write the final outputs for a before/after diff
  */
-import { ensureTitlePlaceKeywords, hasPlaceKeyword } from "../lib/place-keyword";
+import { mallText } from "../lib/branches/mall-text";
+import { ensurePlanInTitles, ensureTitlePlaceKeywords, hasPlaceKeyword, type PlaceWord } from "../lib/place-keyword";
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
@@ -469,6 +470,8 @@ async function runChild() {
       text?: { format?: { name?: string } };
       response_format?: { json_schema?: { name?: string } };
     };
+    // The OpenAI client draws a random number for its own log id, so both providers restart the draws from here.
+    Math.random = mulberry32(SEED + 1);
     if (target.includes("bytepluses.com/api/v3/responses")) {
       // The main request sends no response schema.
       const label = body.text?.format?.name ?? "xiaohongshu_ugc_post";
@@ -716,6 +719,7 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
 
   add("3 non-empty titles", titles.length === 3 && titles.every((title) => hanKey(title).length >= 4), titles);
   const keys = titles.map(hanKey);
+  add("one title names the mall", titles.some((title) => title.toLowerCase().includes(mallText(p.branch).name.toLowerCase())), titles);
   add("every title has 泰餐, 曼谷, or the mall", titles.every((title) => hasPlaceKeyword(title, p.branch)), titles);
   add("the cover has 泰餐, 曼谷, or the mall", cover.some((line) => hasPlaceKeyword(line, p.branch)), cover);
   add("titles differ beyond emoji/punctuation", new Set(keys).size === keys.length, titles);
@@ -802,7 +806,23 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
   for (const fact of testCase.keep ?? []) add(`caption keeps "${fact}"`, story.includes(fact), story);
   if (testCase.id === "natural-titles-kept") {
     const expected = ensureTitlePlaceKeywords(model.titles, p.branch);
-    add("natural titles kept, plus a place word", titles.map(hanKey).join("|") === expected.map(hanKey).join("|"), { titles, expected });
+    // The mall lands in whichever title drew it, so any of the three draws is right.
+    const mall = mallText(p.branch).name;
+    const draws: [PlaceWord, PlaceWord, PlaceWord][] = [
+      ["mall", "city", "cuisine"],
+      ["city", "mall", "cuisine"],
+      ["city", "cuisine", "mall"],
+      ["mall", "area", "cuisine"],
+      ["mall", "city", "area"],
+      ["area", "mall", "cuisine"],
+      ["city", "mall", "area"],
+      ["area", "cuisine", "mall"],
+      ["city", "area", "mall"],
+    ];
+    const accepted = draws.map((words) =>
+      ensurePlanInTitles(expected, mall, { titles: words, cover: "city" }, p.branch).map(hanKey).join("|").toLowerCase(),
+    );
+    add("natural titles kept, plus a place word", accepted.includes(titles.map(hanKey).join("|").toLowerCase()), { titles, accepted });
   }
   if (testCase.id === "location-emoji-not-counted") {
     add("📍 line kept outside the story", /📍/u.test(caption) && !/📍/u.test(story), caption);

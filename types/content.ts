@@ -1,3 +1,4 @@
+import type { PlaceWordPlan } from "@/lib/place-keyword";
 import {
   BAAN_YING_BRANCHES,
   DEFAULT_BAAN_YING_BRANCH,
@@ -315,6 +316,8 @@ export type GeneratePostInput = {
   discoverySource?: string;
   /** Set on the server: the words about it this post works in, or empty. */
   discoveryMention?: string;
+  /** Which of 泰餐 / 曼谷 / the mall each title and the cover uses, drawn by the server. */
+  placeWords?: PlaceWordPlan;
   previousTitles?: string[];
   previousLocationFormat?: LocationTimeFormatId | "";
   previousLocationFormats?: LocationTimeFormatId[];
