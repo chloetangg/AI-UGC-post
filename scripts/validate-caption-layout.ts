@@ -1,5 +1,6 @@
 /** 2–3 dishes per post, varied paragraph layouts, no cut-off sentences, and no One Bangkok hours. Run: npx tsx scripts/validate-caption-layout.ts */
 import { applyCaptionLayout, CAPTION_LAYOUTS, dropOrphanParticle, pickCaptionLayout, repairOpening, repairSentenceStubs } from "../lib/caption-layout";
+import { dropInventedService } from "../lib/service-details";
 import { ensureMinimumStory, layoutFinalStory, storySentenceCount } from "../lib/caption-length";
 import { arrangeDiningStory, rejoinCutSentences, stripUnsupportedAdditions } from "../lib/caption-story";
 import { ensureCaptionEmojis } from "../lib/caption-emoji";
@@ -204,4 +205,12 @@ assert(
 );
 assert(repairOpening("店员也很热情。菜很好吃。") === "店员很热情。菜很好吃。", "a stray 也 opens the post");
 for (const kept of ["连我妈也很喜欢。菜很好吃。", "位置很方便，逛完街就来了。菜很好吃。", "虾很新鲜，汤也很浓。下次再来。"]) assert(repairOpening(kept) === kept, `changed: ${repairOpening(kept)}`);
+// A sentence that goes on about the dish before it, without naming it, stays beside it.
+const goesOn = "🍤就是奔着这道炒空心菜来的，放了虾酱吃起来味道很特别。咸香里带着点鲜，一下就记住了。菠萝炒饭配料很足。芒果糯米饭的芒果也新鲜🥭 店里面积挺大的，坐起来很舒展。";
+for (const id of CAPTION_LAYOUTS) assert(applyCaptionLayout(goesOn, id).includes("味道很特别。咸香里"), `${id} cut the dish in two: ${applyCaptionLayout(goesOn, id)}`);
+// Acts of service need the diner's own words.
+const served = "河虾很新鲜。店员态度挺热情的，添水什么的都很及时，整个吃饭过程很自在。";
+assert(dropInventedService(served) === "河虾很新鲜。店员态度挺热情的，整个吃饭过程很自在。", dropInventedService(served));
+assert(dropInventedService(served, "店员一直帮忙加水") === served, "took out what the diner wrote");
+assert(dropInventedService("河虾很新鲜。店员会主动添水，很贴心。") === "河虾很新鲜。店员很贴心。", "lost the subject");
 console.log("validate-caption-layout: ok");

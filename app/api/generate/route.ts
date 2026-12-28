@@ -18,6 +18,9 @@ import {
 import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { repairAwkwardPhrases } from "@/lib/natural-phrases";
+import { focusCover, focusLines, focusTitles } from "@/lib/headline-focus";
+import { fitCoverLength } from "@/lib/cover/cover-length";
+import { dropInventedService } from "@/lib/service-details";
 import { closeEmojiEndings, ensureCaptionEmojis, fixFruitEmojisInTitles, spaceAfterEmoji, tidyEmojiPunctuation } from "@/lib/caption-emoji";
 import {
   buildSystemPrompt,
@@ -678,7 +681,10 @@ export async function POST(request: Request) {
       { titles: headlineTitles, caption: allocated.caption },
       { titles: headlineTitles, caption: locatedCaption },
     );
-    const toldCaption = ensureDiscoveryMention(repairSentenceStubs(locatedCaption), discoveryMention);
+    const toldCaption = ensureDiscoveryMention(
+      dropInventedService(repairSentenceStubs(locatedCaption), payload.diningExperienceNote),
+      discoveryMention,
+    );
     const placeStory = (minSentences: number) => {
       const laidOut = applyCaptionLayout(
         ensureMinimumStory(
@@ -722,8 +728,9 @@ export async function POST(request: Request) {
     const hashtags = normalizeHashtags(compliant.hashtags, payload.previousHashtags ?? [], {
       branchId: payload.branchId,
     }).map((tag) => applyBrandSpelling(tag, brandSpelling)) as typeof compliant.hashtags;
+    const dinerPoints = { note: payload.diningExperienceNote, recommendTo, enjoyMost: payload.enjoyMost };
     const polishedTitles = fixFruitEmojisInTitles(
-      ensureTitleFormats(headlineTitles, previousTitles, {
+      ensureTitleFormats(focusTitles(headlineTitles, dinerPoints, located.caption), previousTitles, {
         ...titleOptions,
         caption: located.caption,
       }),
@@ -741,12 +748,18 @@ export async function POST(request: Request) {
       recommendTo: payload.recommendTo,
       enjoyMost: payload.enjoyMost,
     });
-    const fittedCover = alignCoverWithCaption({
+    const alignedCover = alignCoverWithCaption({
       coverTitle: distinctHeadlines.coverTitle,
       coverSubtitle: distinctHeadlines.coverSubtitle,
       caption: located.caption,
       context: coverContext,
     });
+    const fittedCover = focusCover(
+      fitCoverLength({ title: alignedCover.coverTitle, subtitle: alignedCover.coverSubtitle }),
+      distinctHeadlines.titles,
+      dinerPoints,
+      located.caption,
+    );
     const spelledTitles = ensurePlanInTitles(
       ensureTitlePlaceKeywords(
         distinctHeadlines.titles.map((title) =>
@@ -757,6 +770,7 @@ export async function POST(request: Request) {
       brandSpelling.mall,
       placeWords,
       payload.branch,
+      focusLines(dinerPoints, located.caption),
     );
     const officialCaption = finishDiscoveryMention(
       applyBrandSpelling(finishWording(spaceAfterEmoji(tidyEmojiPunctuation(located.caption, true))), brandSpelling),
@@ -764,8 +778,8 @@ export async function POST(request: Request) {
     );
     const spelledCaption = applyLocationStyle(officialCaption, payload.branch, pickLocationStyle());
     const placedCover = ensureCoverPlaceKeyword({
-      title: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.coverTitle, payload.branch)), brandSpelling),
-      subtitle: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.coverSubtitle, payload.branch)), brandSpelling),
+      title: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.title, payload.branch)), brandSpelling),
+      subtitle: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.subtitle, payload.branch)), brandSpelling),
     }, payload.branch);
     const spelledCover = ensurePlanOnCover(placedCover, brandSpelling.mall, placeWords, payload.branch);
     snap(

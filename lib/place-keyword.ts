@@ -194,14 +194,19 @@ export function ensurePlanInTitles<T extends readonly string[]>(
   mall: string,
   plan: PlaceWordPlan,
   branch?: string,
+  /** The diner's points, for a mall title that says more than where the meal was. */
+  points: readonly string[] = [],
 ): T {
   const area = areaOf(branch);
   let next: readonly string[] = area ? titles.map((title) => title.replace(AREA_SPELLINGS, area)) : titles;
   if (!next.some((title) => hasMall(title, branch))) {
     const drawn = plan.titles.indexOf("mall");
+    const point = points.find((line) => !next.some((title, at) => at !== drawn && title.includes(line)));
+    const named = point ? `${mall}这家的${point.replace(/^店里/, "")}` : "";
+    const plain = named && !/的[很有可]/.test(named) && titleLength(named) <= MAX_TITLE_LENGTH ? named : `在${mall}吃的这顿${CUISINE}`;
     next =
       placeInTitles(next, mall, drawn, branch) ??
-      next.map((title, at) => (at === drawn ? `在${mall}吃的这顿${CUISINE}` : title));
+      next.map((title, at) => (at === drawn ? plain : title));
   }
   const areaAt = plan.titles.indexOf("area");
   if (area && areaAt >= 0 && !next.some((title) => hasArea(title, branch))) {
@@ -233,7 +238,7 @@ export function formatPlaceKeywordRule(branch?: string) {
   const area = areaOf(branch);
   return `PLACE WORD — HARD RULE, checked on every post. Place words: 泰餐 / 曼谷 / ${mall}.
 Each of the 3 titles contains one place word, and the 3 titles use 3 different ones. One title always names the mall. The cover text (mainTitle or subTitle) contains one place word. THIS ROUND PLACE WORDS says which line uses which.
-Weave it into the customer's own point so it still sounds spoken: 这家泰餐的店员会帮忙剥虾 / 曼谷这道咖喱蟹肉太下饭了 / ${mall}这家的冬阴功很开胃. The mall is only where the restaurant is: do not say they went shopping unless they wrote it. Do not put the word in the same position in all 3 titles, and do not bolt it on with ｜, a colon, or a comma. This rule wins over any line that says a place word or the mall is optional.${
+Weave it into the customer's own point so it still sounds spoken: 这家泰餐的店员很热情 / 曼谷这道咖喱蟹肉太下饭了 / ${mall}这家的冬阴功很开胃. The mall is only where the restaurant is: do not say they went shopping unless they wrote it. Do not put the word in the same position in all 3 titles, and do not bolt it on with ｜, a colon, or a comma. This rule wins over any line that says a place word or the mall is optional.${
     area
       ? `\n${area} is one more place word for this store: the area it is in. Write it in lowercase, only in the title or cover that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. Do not add a station, an exit, or a distance.`
       : ""

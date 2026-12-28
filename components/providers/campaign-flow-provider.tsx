@@ -29,6 +29,7 @@ import { unansweredQuestions } from "@/lib/review-form";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
 import { memoCoverPoints } from "@/lib/cover/cover-caption-fit";
 import { layoutCoverOverlay } from "@/lib/cover/cover-title";
+import { keepCoverFocus } from "@/lib/headline-focus";
 import { ensureCoverPlaceKeyword } from "@/lib/place-keyword";
 import { normalizePhotoIndexes, pickCoverSources } from "@/lib/cover/collage";
 import {
@@ -255,7 +256,7 @@ async function composeCoverFromState(cover: CoverState, files: File[], diningNot
     throw new Error("Cover generation failed");
   }
   // The overlay check can swap a line, so the place word is checked again on what is drawn.
-  const overlay = ensureCoverPlaceKeyword(layoutCoverOverlay(cover.coverTitle, cover.coverSubtitle, [], { diningNote }));
+  const overlay = ensureCoverPlaceKeyword(keepCoverFocus(layoutCoverOverlay(cover.coverTitle, cover.coverSubtitle, [], { diningNote }), { title: cover.coverTitle, subtitle: cover.coverSubtitle }, diningNote));
   if (!overlay.title) {
     throw new Error("Cover generation failed");
   }
@@ -772,14 +773,19 @@ export function CampaignFlowProvider({
       visitFrequency: current.productFeedback.visitFrequency,
       customerType: current.productFeedback.customerType,
     };
-    const overlay = ensureCoverPlaceKeyword(layoutCoverOverlay(data.coverTitle ?? "", data.coverSubtitle ?? "", [
+    const servedCover = { title: data.coverTitle ?? "", subtitle: data.coverSubtitle ?? "" };
+    const drawnCover = layoutCoverOverlay(servedCover.title, servedCover.subtitle, [
       data.titles[0],
       data.titles[1],
       data.titles[2],
     ], {
       ...coverContext,
       sourceTexts: [data.titles[0], data.titles[1], data.titles[2], data.caption],
-    }), diningBranch);
+    });
+    const overlay = ensureCoverPlaceKeyword(
+      keepCoverFocus(drawnCover, servedCover, current.productFeedback.diningExperienceNote),
+      diningBranch,
+    );
     const coverTitle = overlay.title;
     const coverSubtitle = overlay.subtitle;
     const previousTemplateId = current.cover?.selectedCoverTemplateId || "";

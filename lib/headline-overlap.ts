@@ -141,7 +141,7 @@ function alternateRank(text: string, prefer: AlternatePrefer) {
   return theme ? 0 : dishEval ? 1 : 2;
 }
 
-function keepDecoration(previous: string, next: string) {
+export function keepDecoration(previous: string, next: string) {
   const flag = previous.trimStart().startsWith("🇹🇭") ? "🇹🇭" : "";
   const body = next.replace(/\p{Extended_Pictographic}/gu, "").replace(/^🇹🇭/u, "").trim();
   const emoji = previous.replace(/^🇹🇭/u, "").match(/\p{Extended_Pictographic}/u)?.[0] ?? "";

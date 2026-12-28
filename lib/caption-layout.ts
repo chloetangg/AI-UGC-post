@@ -166,6 +166,20 @@ function dishList(units: string[]) {
   return [calm(before), lines.join("\n"), calm(after)].filter(Boolean).join("\n\n");
 }
 
+/** 咸香里带着点鲜，一下就记住了。 after a dish sentence is still about that dish, although it does not name it. */
+const TASTE = /咸|酸|甜|辣|鲜|香|脆|嫩|软|浓|入味|开胃|下饭|汤底|酱汁|锅气|嚼劲/;
+
+function continuesDish(previous: string, sentence: string) {
+  return (
+    dishesIn(previous).length > 0 &&
+    dishesIn(sentence).length === 0 &&
+    TASTE.test(sentence) &&
+    !ABOUT_PLACE.test(sentence) &&
+    !SUMS_UP.test(sentence) &&
+    !CLOSING.test(sentence)
+  );
+}
+
 /** Groups the finished sentences by this round's layout. No sentence is added, dropped, or reworded. */
 export function applyCaptionLayout(story: string, id: CaptionLayoutId) {
   // 口感也很软。 and 配着饭吃刚好。 have no subject of their own, so they stay beside the sentence they continue.
@@ -173,7 +187,7 @@ export function applyCaptionLayout(story: string, id: CaptionLayoutId) {
     .map((span) => story.slice(span.start, span.end).trim())
     .reduce<string[]>((list, sentence) => {
       const previous = list.at(-1);
-      if (previous && LEANS_BACK.test(sentence)) list[list.length - 1] = joinSentence(previous, sentence);
+      if (previous && (LEANS_BACK.test(sentence) || continuesDish(previous, sentence))) list[list.length - 1] = joinSentence(previous, sentence);
       else list.push(sentence);
       return list;
     }, []);

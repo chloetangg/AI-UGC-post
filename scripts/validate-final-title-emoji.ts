@@ -801,6 +801,8 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
   add("caption food emoji matches its sentence", wrongFoodEmoji(story).length === 0, wrongFoodEmoji(story));
   const blocks = story.split(/\n{2,}/).filter((part) => part.trim()).length;
   if (storySentenceCount(caption) <= 3) add("a story of 3 sentences or fewer is one paragraph", blocks === 1, story);
+  // Every sentence of this story is about its dishes, so there is no place to start a new paragraph.
+  else if (testCase.id === "titles-one-emoji") add("a story only about dishes is one paragraph", blocks === 1, story);
   else add("paragraphs kept", blocks >= Math.min(2, model.captionParagraphs.length), story);
   for (const fact of testCase.keep ?? []) add(`caption keeps "${fact}"`, story.includes(fact), story);
   if (testCase.id === "natural-titles-kept") {
