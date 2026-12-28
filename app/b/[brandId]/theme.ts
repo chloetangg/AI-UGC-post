@@ -14,7 +14,7 @@ export function brandThemeCss(brand: BrandConfig) {
     popover: t.card,
     "popover-foreground": t.ink,
     primary: t.deep,
-    "primary-foreground": "#f6f3ec",
+    "primary-foreground": "#ffffff",
     secondary: t.line,
     "secondary-foreground": t.deep,
     muted: `color-mix(in srgb, ${t.line} 60%, ${t.bg})`,

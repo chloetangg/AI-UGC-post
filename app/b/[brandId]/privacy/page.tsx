@@ -39,8 +39,7 @@ export default async function BrandPrivacyPage({ params, searchParams }: Props) 
   return (
     <div className="flex flex-1 flex-col" lang={lang === "zh" ? "zh-Hans" : lang}>
       <BrandShell
-        name={brand.displayName}
-        detail={brand.headerSub}
+        brand={brand}
         aside={
           <nav className="flex shrink-0 items-center gap-1 text-[11px] font-semibold tracking-[0.06em]" aria-label="Language">
             {LANGUAGES.map(([code, label]) => (

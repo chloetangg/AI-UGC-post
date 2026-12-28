@@ -17,20 +17,22 @@ export const FATT_CHICKEN: BrandConfig = {
   },
   defaultUiLanguage: "zh",
   defaultPostLanguage: "zh",
+  /** Colours taken from the client logo. */
   theme: {
-    "bg": "#f6f3ec",
+    "bg": "#fafafa",
     "card": "#ffffff",
-    "ink": "#16262b",
-    "mute": "#5b6b6e",
-    "line": "#e3ded2",
-    "deep": "#16262b",
-    "accentSoft": "#f5ddd3"
+    "ink": "#000000",
+    "mute": "#5c5c5c",
+    "line": "#e2e2e2",
+    "deep": "#000000",
+    "accentSoft": "#ececec"
   },
+  logo: { src: "/brands/fatt-chicken.png", width: 447, height: 176 },
   cover: {
-    "background": "#16262b",
-    "badgeColor": "#a8452a",
+    "background": "#000000",
+    "badgeColor": "#000000",
     "badgeText": "Fatt Chicken x Slim Pig",
-    "accentLine": "#ffd9a8",
+    "accentLine": "#ffffff",
     "footer": "福鸡饭 · Siam Paragon 4F",
     "fileName": "fatt-chicken-cover.jpg"
   },

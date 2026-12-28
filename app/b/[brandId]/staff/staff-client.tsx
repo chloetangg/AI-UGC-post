@@ -81,7 +81,7 @@ export function StaffClient({ brand }: { brand: BrandConfig }) {
   }
 
   return (
-    <BrandShell name={brand.displayName} detail="Staff check">
+    <BrandShell brand={brand} detail="Staff check">
       <PageTitle title="Staff check" subtitle={brand.reward.summary} />
       <div className="space-y-6 pb-8">
         <section className="space-y-4 rounded-3xl border border-border bg-card p-4 shadow-sm">

@@ -87,7 +87,7 @@ export async function drawBrandCover(input: {
     c.fillText(line, 70, y);
     y += 124;
   });
-  c.fillStyle = "#f6f3ec";
+  c.fillStyle = "#fff";
   c.font = `500 38px ${input.textFont}`;
   c.fillText(input.style.footer, 70, H - 70);
 

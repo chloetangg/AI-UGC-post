@@ -1,29 +1,27 @@
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
+import type { BrandConfig } from "@/lib/brands/types";
 import { cn } from "@/lib/utils";
 
 /** Same frame as components/campaign/CampaignShell.tsx, which only works for Baan Ying campaigns. */
 export function BrandShell({
-  name,
-  detail,
+  brand,
+  detail = brand.headerSub,
   aside,
   onBack,
   backLabel,
   children,
 }: {
-  name: string;
-  detail: string;
+  brand: BrandConfig;
+  detail?: string;
   aside?: ReactNode;
   onBack?: () => void;
   backLabel?: string;
   children: ReactNode;
 }) {
-  const initials = name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const { logo, displayName } = brand;
+  /** A wide logo already spells out the name and leaves no room for text beside it on a phone. */
+  const wide = logo.width > logo.height * 1.6;
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -40,16 +38,22 @@ export function BrandShell({
             </button>
           ) : null}
           <div className="flex min-w-0 flex-1 items-center gap-3 py-1">
-            <div
-              className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1 text-xs shadow-sm ring-1 ring-border"
-              aria-hidden
-            >
-              <span className="font-semibold text-primary">{initials}</span>
-            </div>
-            <div className="min-w-0 text-left">
-              <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{name}</p>
-              <p className="truncate text-sm font-semibold text-foreground">{detail}</p>
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={logo.src}
+              width={logo.width}
+              height={logo.height}
+              alt={displayName}
+              className="h-11 w-auto shrink-0"
+            />
+            {wide ? null : (
+              <div className="min-w-0 text-left">
+                <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  {displayName}
+                </p>
+                <p className="truncate text-sm font-semibold text-foreground">{detail}</p>
+              </div>
+            )}
           </div>
           {aside}
         </div>

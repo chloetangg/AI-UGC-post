@@ -108,6 +108,8 @@ export type BrandConfig = {
   defaultUiLanguage: UiLanguage;
   defaultPostLanguage: PostLanguage;
   theme: BrandTheme;
+  /** Client logo in public/brands/, trimmed. Shown in the page header. */
+  logo: { src: string; width: number; height: number };
   cover: BrandCoverStyle;
   ui: Record<UiLanguage, BrandUiText>;
   /** Q1 What do you like the most (multi). */

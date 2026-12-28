@@ -229,8 +229,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
   return (
     <div className={ready ? "flex flex-1 flex-col" : "invisible flex flex-1 flex-col"}>
       <BrandShell
-        name={brand.displayName}
-        detail={brand.headerSub}
+        brand={brand}
         aside={<LanguageSwitch />}
         backLabel={t.common.goBack}
         onBack={view === "post" || view === "share" ? () => window.history.back() : undefined}
