@@ -17,20 +17,22 @@ export const ORANUCH: BrandConfig = {
   },
   defaultUiLanguage: "zh",
   defaultPostLanguage: "zh",
+  /** Colours taken from the client logo. */
   theme: {
-    "bg": "#f4f1e4",
+    "bg": "#fbf8fb",
     "card": "#ffffff",
-    "ink": "#18291d",
-    "mute": "#56685a",
-    "line": "#e0dccb",
-    "deep": "#1c3a26",
-    "accentSoft": "#f7e1cc"
+    "ink": "#231f20",
+    "mute": "#6b5b6b",
+    "line": "#e6dae6",
+    "deep": "#8d278b",
+    "accentSoft": "#f4e6f4"
   },
+  logo: { src: "/brands/oranuch.png", width: 138, height: 176 },
   cover: {
-    "background": "#1c3a26",
-    "badgeColor": "#b5561b",
+    "background": "#3f113e",
+    "badgeColor": "#8d278b",
     "badgeText": "Oranuch Thai Dining",
-    "accentLine": "#ffd9a8",
+    "accentLine": "#f6d3f5",
     "footer": "Oranuch · BTS Asok, Bangkok",
     "fileName": "oranuch-cover.jpg"
   },
