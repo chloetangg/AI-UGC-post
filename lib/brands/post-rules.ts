@@ -51,6 +51,8 @@ export type PostPlan = {
   style: LocationStyle;
   coverFocus: CoverFocus;
   discoveryMention: string;
+  /** How this post writes each English name, e.g. { bts: "Bts", asok: "asok" }. */
+  casing: Record<string, string>;
 };
 
 export const MAX_SENTENCES = 8;
@@ -69,6 +71,24 @@ export function brandDishNames(brand: BrandConfig) {
   return [...new Set(names.filter(Boolean))].sort((a, b) => b.length - a.length);
 }
 
+/** Guests type English names in all kinds of ways: bts asok, Bts asok, Bts Asok, BTS Asok. */
+function pickCasing(brand: BrandConfig, random: () => number) {
+  const { nameWords, placeWords } = brand.postRules;
+  const casing: Record<string, string> = {};
+  const add = (written: string) => written.split(" ").forEach((word) => (casing[word.toLowerCase()] ??= word));
+  if (placeWords.includes("Asok")) add(pick(["bts asok", "Bts asok", "Bts Asok", "BTS Asok"], random));
+  for (const name of [...nameWords, ...placeWords].filter((word) => /^[a-z ]+$/i.test(word))) {
+    const lower = name.toLowerCase();
+    add(pick([...new Set([lower, lower.charAt(0).toUpperCase() + lower.slice(1), name])], random));
+  }
+  return casing;
+}
+
+/** Only whole English words change, so the same name looks the same everywhere in one post. */
+function applyCasing(text: string, casing: Record<string, string>) {
+  return text.replace(/[a-z]+/gi, (word) => casing[word.toLowerCase()] ?? word);
+}
+
 /** The Baan Ying draws: layout, 📍 at the end or in the story (the other one next time), and how the guest came. */
 export function planPost(
   brand: BrandConfig,
@@ -82,7 +102,7 @@ export function planPost(
   return {
     layout: pickCaptionLayout(caption, random),
     placement: pickNextLocationPlacement(previousPlacement),
-    format: pickNextLocationTimeFormat(detectLocationTimeFormat(caption.replace(`\n${name}\n📍`, "\nBaan Ying\n📍"))),
+    format: pickNextLocationTimeFormat(detectLocationTimeFormat(caption.replace(new RegExp(`\\n${name}\\n📍`, "i"), "\nBaan Ying\n📍"))),
     inlineHours: random() < 0.5,
     style: pickLocationStyle(random),
     coverFocus: pick(previousDish ? COVER_FOCUSES.filter((focus) => focus !== "dish") : COVER_FOCUSES, random),
@@ -90,6 +110,7 @@ export function planPost(
       { source: input.source, note: input.note, previousCaption: caption },
       random,
     ),
+    casing: pickCasing(brand, random),
   };
 }
 
@@ -264,10 +285,10 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: BrandPost, note = ""): BrandPost {
   const cover = finishCover(brand, plan, { title: post.coverTitle, subtitle: post.coverSubtitle });
   return {
-    titles: finishTitles(brand, post.titles, note),
-    caption: finishCaption(brand, plan, post.caption, note),
-    coverTitle: cover.title,
-    coverSubtitle: cover.subtitle,
+    titles: finishTitles(brand, post.titles, note).map((title) => applyCasing(title, plan.casing)) as BrandPost["titles"],
+    caption: applyCasing(finishCaption(brand, plan, post.caption, note), plan.casing),
+    coverTitle: applyCasing(cover.title, plan.casing),
+    coverSubtitle: applyCasing(cover.subtitle, plan.casing),
     coverPhotoIndexes: post.coverPhotoIndexes,
   };
 }
