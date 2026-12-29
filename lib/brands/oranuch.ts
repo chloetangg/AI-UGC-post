@@ -10,11 +10,6 @@ export const ORANUCH: BrandConfig = {
   displayName: "Oranuch Thai Dining",
   headerSub: "BTS Asok, Bangkok",
   storeName: "BTS Asok",
-  reward: {
-    "summary": "฿100 off when you post on RedNote, min. spend ฿1,000 per bill",
-    "minSpendThb": 1000,
-    "discountThb": 100
-  },
   defaultUiLanguage: "en",
   defaultPostLanguage: "zh",
   /** Colours taken from the client logo. */
@@ -45,10 +40,6 @@ export const ORANUCH: BrandConfig = {
       "name": "Oranuch",
       "coverTag": "封面",
       "postLanguage": "笔记语言",
-      "howTitle": "怎么领 ฿100 优惠",
-      "redeem1": "复制笔记，保存封面图。",
-      "redeem2": "在小红书发布，记得带上你的照片。",
-      "redeem3": "把已发布的笔记给店员看，即享 ฿100 优惠（单笔消费满 ฿1,000）。",
       "fail": "写的时候出了点问题，请再试一次。",
       "limit": "尝试太频繁了，请稍等一下再试。",
       "removePhoto": "删除照片"
@@ -58,10 +49,6 @@ export const ORANUCH: BrandConfig = {
       "name": "Oranuch",
       "coverTag": "Cover",
       "postLanguage": "Post language",
-      "howTitle": "How to get ฿100 off",
-      "redeem1": "Copy the post and save the cover.",
-      "redeem2": "Post it on RedNote with your photos.",
-      "redeem3": "Show the published post to our staff to get ฿100 off your bill (min. spend ฿1,000 per bill).",
       "fail": "Something went wrong while writing. Please try again.",
       "limit": "Too many tries at once. Please wait a moment and try again.",
       "removePhoto": "Remove photo"
@@ -71,10 +58,6 @@ export const ORANUCH: BrandConfig = {
       "name": "Oranuch",
       "coverTag": "ปก",
       "postLanguage": "ภาษาของโพสต์",
-      "howTitle": "วิธีรับส่วนลด ฿100",
-      "redeem1": "คัดลอกโพสต์และบันทึกรูปปก",
-      "redeem2": "โพสต์บน RedNote พร้อมรูปของคุณ",
-      "redeem3": "แสดงโพสต์ที่เผยแพร่แล้วให้พนักงานดู เพื่อรับส่วนลด ฿100 (ยอดขั้นต่ำ ฿1,000 ต่อบิล)",
       "fail": "เกิดข้อผิดพลาดระหว่างเขียน กรุณาลองอีกครั้ง",
       "limit": "ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่",
       "removePhoto": "ลบรูป"
