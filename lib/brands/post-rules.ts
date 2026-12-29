@@ -381,12 +381,24 @@ function applySpellings(brand: BrandConfig, plan: PostPlan, text: string) {
     .join(plan.addressText);
 }
 
+function hasStation(brand: BrandConfig, text: string) {
+  return Boolean(brand.spellings) && new RegExp(brand.spellings!.station.words, "iu").test(text);
+}
+
+/** The station is told once: 素坤逸23巷（近asok bts） loses its brackets when the story already has the station. */
+function withoutStation(brand: BrandConfig, address: string) {
+  return address.replace(/\s*[（(]([^）)]*)[）)]/, (all, inside: string) => (hasStation(brand, inside) ? "" : all));
+}
+
 function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: string) {
   const { nameWords, placeWords, floor, hours } = brand.postRules;
   const facts = (text: string) => dropInventedDetails(dropInventedChance(text, note), note);
   let story = stripAllHashtagsFromCaption(raw).replace(/[📍⏰]\uFE0F?\s*/gu, "");
   story = repairStory(brand, dropRepeatedClauses(facts(dropStroll(wording(rewriteCompliantText(story, "caption")), note))), note);
-  if (plan.placement === "inline") story = writeDrawnAddress(brand, plan, story);
+  if (plan.placement === "inline") {
+    story = writeDrawnAddress(brand, plan, story);
+    if (hasStation(brand, story.replaceAll(plan.addressText, ""))) story = story.replaceAll(plan.addressText, withoutStation(brand, plan.addressText));
+  }
   story = dropRepeatedPlace(brand, story, plan.addressText, plan.placement === "standalone" ? plan.addressText : "");
   story = dropRepeatedDish(brand, story);
   const sentences = sentenceSpans(story);
@@ -400,11 +412,7 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 
   const named = includesAny(story, nameWords);
   let caption = story;
-  // The station is told once: 素坤逸23巷（近asok bts） loses its brackets when the story already has the station.
-  const station = brand.spellings && new RegExp(brand.spellings.station.words, "iu");
-  const place = station?.test(story)
-    ? { ...plan, addressText: plan.addressText.replace(/\s*[（(]([^）)]*)[）)]/, (all, inside: string) => (station.test(inside) ? "" : all)) }
-    : plan;
+  const place = { ...plan, addressText: hasStation(brand, story) ? withoutStation(brand, plan.addressText) : plan.addressText };
   // Form F carries the restaurant's name, so it is for a story that does not.
   if (plan.placement === "standalone") caption = `${story}\n\n${locationBlock(brand, !named ? "F" : plan.format === "F" ? "A" : plan.format, place)}`;
   else if (!named || !includesAny(story, [...placeWords, plan.addressText])) caption = `${story}\n\n${locationBlock(brand, named ? "A" : "F", place)}`;

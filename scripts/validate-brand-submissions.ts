@@ -273,7 +273,7 @@ async function main() {
       const shownIn = (list: string[], text: (item: (typeof posts)[number]) => string) => list.filter((word) => !posts.some((item) => text(item).includes(word)));
       const nearby = Array.from({ length: 400 }, () => {
         const plan = planPost(brand, { source: "", note: "", previous: nothingBefore });
-        const caption = enforcePostRules(brand, { ...plan, layout: "one-block" }, { ...posts[0].post, caption: `这次来${name}吃。菜很好吃，离${station.list[0]}很近。店员很贴心。` }, answers.q3).caption;
+        const caption = enforcePostRules(brand, { ...plan, layout: "one-block" }, { ...posts[0].post, caption: `这次来${name}吃。菜很好吃，离${station.list[0]}很近。${plan.placement === "inline" ? `店在${plan.addressText}。` : ""}店员很贴心。` }, answers.q3).caption;
         return { plan, caption };
       });
       const missing = [
