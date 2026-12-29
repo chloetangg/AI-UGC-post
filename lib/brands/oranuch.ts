@@ -15,7 +15,7 @@ export const ORANUCH: BrandConfig = {
     "minSpendThb": 1000,
     "discountThb": 100
   },
-  defaultUiLanguage: "zh",
+  defaultUiLanguage: "en",
   defaultPostLanguage: "zh",
   /** Colours taken from the client logo. */
   theme: {
