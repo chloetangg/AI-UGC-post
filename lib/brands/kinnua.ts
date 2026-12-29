@@ -96,7 +96,7 @@ export const KINNUA: BrandConfig = {
   },
   q1: [
     { en: "Esan flavours", th: "รสชาติอีสาน", zh: "伊善风味" },
-    { en: "Super fresh, no fishy taste", th: "สดมาก ไม่คาว", zh: "超新鲜，没有腥味" },
+    { en: "Very fresh ingredients", th: "วัตถุดิบสดมาก", zh: "食材很新鲜" },
     { en: "Bold yet well-balanced flavours", th: "รสจัดจ้านแต่กลมกล่อม", zh: "味道浓郁又平衡" },
     { en: "Many Esan dipping sauces to try", th: "มีน้ำจิ้มอีสานให้ลองหลายแบบ", zh: "多种伊善蘸酱可以尝试" },
     { en: "Stunning cave-inspired interior", th: "ร้านตกแต่งสไตล์ถ้ำ สวยมาก", zh: "洞穴风格装修超出片" },
