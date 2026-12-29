@@ -126,7 +126,18 @@ Vercel 上是两个项目。数据库变量按环境分开配：Production 和 D
 | `live/baan-ying-terminal-21` | terminal 21 正式站的发布分支 | 只在「上线 terminal 21」时动 |
 | `live/baan-ying-one-bangkok` | one bangkok 正式站的发布分支 | 只在「上线 one bangkok」时动 |
 
-**测试：** 推到 `main` 后约 1–2 分钟，两家店的测试站自动更新到最新版本。测试站地址固定不变：
+**测试：** 推到 `main` 或 `brand/*` 不会自动更新测试站（`vercel.json` 的 `git.deploymentEnabled`）。免费版 Vercel 每天只能部署 100 次，以前每推一次会把全部 7 个项目都部署一遍。推完后用这条命令更新指定的测试站，正式站不会动：
+
+```bash
+npm run deploy:test -- baan-ying
+```
+
+- `baan-ying` 是四家店一起；也可以只写一家（`siam-center`），或一个品牌（`oranuch`、`fatt-chicken`、`kinnua`）。
+- 加 `--dry-run` 只看会部署什么，不会真的部署。
+- 新品牌要在 `scripts/deploy-test.mjs` 的 `SITES` 加一行，它的分支也要有同样的 `vercel.json`。
+- `live/*` 分支还是推了就部署，上线流程不变。
+
+Baan Ying 四家测试站地址固定不变：
 
 | 分店 | 测试站 | 数据写进 |
 | --- | --- | --- |

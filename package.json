@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "release": "node scripts/release.mjs",
+    "deploy:test": "node scripts/deploy-test.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
