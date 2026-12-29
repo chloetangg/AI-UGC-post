@@ -75,7 +75,7 @@ export function buildBrandPrompt(input: {
   const location =
     plan.placement === "inline"
       ? `Say where it is inside the story, in one natural clause in the middle or near the end: ${address}${plan.inlineHours ? `, open ${hours}` : ". Do not write the opening hours"}. No 📍 and no ⏰.`
-      : "The website adds the address and opening hours under your text. Do not write an address, a floor, opening hours, 📍 or ⏰ yourself.";
+      : "The website adds the address and opening hours under your text, so the story must not say it as well: no street, mall, floor, BTS station, \"near ...\", opening hours, 📍 or ⏰. If they liked how easy it is to get there, 吃饭很方便 is enough.";
   const again = previous?.caption
     ? `
 THE GUEST ASKED FOR ANOTHER VERSION. Open differently and use other sentences, titles and cover words than this one:
@@ -104,6 +104,7 @@ LENGTH - HARD RULE
 - Usually 4 or 5 short sentences, about 60 to 120 Chinese characters in total. At least 3 sentences, never more than ${MAX_SENTENCES}.
 - One idea per sentence. No introduction, no summary at the end, no explaining. Stop when the point is made.
 - Write about at most 2 or 3 dishes, one short reason each.
+- SAY EVERYTHING ONCE. Each dish, main ingredient, the service, the room and the location come up in one place only. If their own words already praise something, put the dish name and its reason right there and do not come back to it later. Wrong: 蟹肉超好吃 in the first sentence, then 蟹肉滑蛋蟹肉放得很多 further down. Right: 蟹肉滑蛋的蟹肉很新鲜，放得也多, once.
 ${formatCaptionLayout(plan.layout)}${plan.layout === "dish-list" ? "\nEach dish sentence opens with one emoji that fits the dish, then the dish name, and is a whole sentence: 🍗海南鸡饭的鸡肉很嫩。 Never a label with a space after it." : ""}
 
 VOICE
@@ -139,7 +140,7 @@ ${brand.promptDoNot.map((line) => `- ${line}`).join("\n")}
 RESTAURANT FACTS - background to keep you correct. Use at most one small fact beyond the name and place, and only if the guest's answers lead to it.
 ${brand.promptFacts.map((line) => `- ${line}`).join("\n")}
 ${again}
-Before you reply, read the caption again and cut every sentence that adds nothing.
+Before you reply, read the caption again. Cut every sentence that adds nothing, and every point, dish, ingredient or place that was already mentioned.
 Reply with only this JSON. Put each paragraph in its own string, with no line break inside a string:
 {"titles":["title 1","title 2","title 3"],"captionParagraphs":["paragraph 1","paragraph 2"],"mainTitle":"cover main line","subTitle":"cover second line","coverPhotoOrder":[0]}`;
 }

@@ -23,7 +23,7 @@ export function BrandShell({
   children: ReactNode;
 }) {
   const { logo, displayName } = brand;
-  /** A wide logo already spells out the name, so only the place goes with it, underneath: there is no room beside it on a phone. */
+  /** A wide logo goes in a circle, like the Baan Ying logo, so the name and place fit beside it on a phone. */
   const wide = logo.width > logo.height * 1.6;
 
   return (
@@ -41,25 +41,33 @@ export function BrandShell({
               <ArrowLeft className="size-4" />
             </button>
           ) : null}
-          <div className={cn("flex min-w-0 flex-1 py-1", wide ? "flex-col gap-1" : "items-center gap-3")}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={logo.src}
-              width={logo.width}
-              height={logo.height}
-              alt={displayName}
-              className="h-11 w-auto shrink-0 self-start"
-            />
-            {wide ? (
-              <p className="truncate text-xs font-semibold text-foreground">{detail}</p>
-            ) : (
-              <div className="min-w-0 text-left">
-                <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  {displayName}
-                </p>
-                <p className="truncate text-sm font-semibold text-foreground">{detail}</p>
-              </div>
-            )}
+          <div className="flex min-w-0 flex-1 items-center gap-3 py-1">
+            <div
+              className={cn(
+                "flex h-11 shrink-0 items-center justify-center",
+                wide && "w-11 overflow-hidden rounded-full bg-card p-[2px] shadow-sm ring-1 ring-border",
+              )}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logo.src}
+                width={logo.width}
+                height={logo.height}
+                alt={displayName}
+                className={wide ? "h-auto w-full" : "h-11 w-auto"}
+              />
+            </div>
+            <div className="min-w-0 text-left">
+              <p
+                className={cn(
+                  "text-[11px] font-medium uppercase leading-tight text-muted-foreground",
+                  onBack ? "tracking-[0.04em]" : "tracking-[0.14em]",
+                )}
+              >
+                {displayName}
+              </p>
+              <p className="text-sm font-semibold leading-tight text-foreground max-[400px]:text-[13px]">{detail}</p>
+            </div>
           </div>
           {landing ? null : aside}
         </div>

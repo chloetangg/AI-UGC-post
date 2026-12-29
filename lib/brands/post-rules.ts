@@ -115,13 +115,16 @@ function wording(text: string) {
 }
 
 /** One title always names the area, all have a place word, and no title carries a complaint. */
-function finishTitles(brand: BrandConfig, titles: BrandPost["titles"]): BrandPost["titles"] {
+/** Eating more than usual, and praise nobody would believe. */
+const TITLE_INVENTED = /[两二三几]碗|再来一碗|连吃|舔盘|光盘/;
+
+function finishTitles(brand: BrandConfig, titles: BrandPost["titles"], note: string): BrandPost["titles"] {
   const { area, titleWords, placeWords } = brand.postRules;
   const spare = [`在${area}吃的这顿泰餐`, "在曼谷吃的一顿泰餐", "这家泰餐吃得很满足"];
   const fits = (text: string) => titleUnits(text) <= MAX_TITLE_UNITS;
   let next = titles.map((raw, index) => {
     let title = wording(rewriteCompliantText(raw, "title"));
-    if (isComplaintLine(title)) return spare[index];
+    if (isComplaintLine(title) || (TITLE_INVENTED.test(title) && !TITLE_INVENTED.test(note))) return spare[index];
     if (!fits(title)) title = title.split(/[，,。！!？?｜|：:]/).find((part) => titleUnits(part) >= 5 && fits(part))?.trim() ?? title;
     if (!includesAny(title, titleWords)) title = ensurePlaceKeyword(title);
     return separatePlaceFromDish(brand, title, fits);
@@ -192,11 +195,51 @@ function repairStory(brand: BrandConfig, text: string, note: string) {
     .replace(new RegExp(`(^|[。！？\\s])(?:这家)?(?:店|餐厅)?(?:就)?是${name}`, "gu"), `$1这家店叫${name}`);
 }
 
+/** 逛到福鸡饭 → 来福鸡饭, when the guest never said they were out shopping. */
+function dropStroll(text: string, note: string) {
+  return /逛|shop/i.test(note) ? text : text.replace(/(?:今天|刚好|正好)?逛(?:街)?(?:到|着)了?/g, "这次来");
+}
+
+/**
+ * The place is told once. A later mention of a place word already written, or already in the 📍 block, is taken out:
+ * 靠近BTS Asok吃饭很方便 → 吃饭很方便. A clause that only gives the place goes completely.
+ */
+function dropRepeatedPlace(brand: BrandConfig, story: string, block: string) {
+  const { address, nameWords, placeWords } = brand.postRules;
+  const HELD = "\uE001";
+  const tokens = [...new Set([...placeWords, "BTS"])].sort((a, b) => b.length - a.length);
+  const told = (text: string) => tokens.filter((word) => text.toLowerCase().includes(word.toLowerCase()));
+  const seen = new Set(told(block));
+  const place = `(?:${tokens.join("|")})`;
+  const phrase = new RegExp(`(?:就)?(?:在|靠近|紧邻|临近|邻近|近|离)?${place}(?:\\s*${place})*(?:站|附近|旁边|旁|里面|里)?(?:的)?`, "giu");
+  // The address has a comma of its own, so it is held together while the clauses are read.
+  const text = story.replaceAll(address, HELD);
+  const out = sentenceSpans(text).map(({ start, end }) => {
+    const sentence = text.slice(start, end);
+    const tail = sentence.match(/[。！？!?\s\p{Extended_Pictographic}\uFE0F\u200D]*$/u)?.[0] ?? "";
+    const clauses = sentence.slice(0, sentence.length - tail.length).split(/[，,]/);
+    const kept = clauses.flatMap((clause) => {
+      const words = told(clause.replace(HELD, address));
+      if (words.length === 0 || words.some((word) => !seen.has(word))) {
+        words.forEach((word) => seen.add(word));
+        return [clause];
+      }
+      const rest = clause.replace(HELD, placeWords[0]).replace(phrase, "").trim();
+      const stands = includesAny(rest, nameWords) || ((rest.match(/\p{Script=Han}/gu)?.length ?? 0) >= 5 && !/^(?:很|不|走|出|位置|地点|餐厅|店)/.test(rest));
+      return stands ? [rest] : [];
+    });
+    return kept.length > 0 ? kept.join("，") + tail : /\n/.test(tail) ? "\n\n" : "";
+  });
+  const next = out.join("").replaceAll(HELD, address).trim();
+  return next || story;
+}
+
 function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: string) {
   const { nameWords, placeWords, floor, hours } = brand.postRules;
   const facts = (text: string) => dropInventedDetails(dropInventedChance(text, note), note);
   let story = stripAllHashtagsFromCaption(raw).replace(/[📍⏰]\uFE0F?\s*/gu, "");
-  story = repairStory(brand, dropRepeatedClauses(facts(wording(rewriteCompliantText(story, "caption")))), note);
+  story = repairStory(brand, dropRepeatedClauses(facts(dropStroll(wording(rewriteCompliantText(story, "caption")), note))), note);
+  story = dropRepeatedPlace(brand, story, plan.placement === "standalone" ? brand.postRules.address : "");
   const sentences = sentenceSpans(story);
   // The line on how they came may still be added below.
   const room = plan.discoveryMention && !story.includes(plan.discoveryMention) ? MAX_SENTENCES - 1 : MAX_SENTENCES;
@@ -221,7 +264,7 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: BrandPost, note = ""): BrandPost {
   const cover = finishCover(brand, plan, { title: post.coverTitle, subtitle: post.coverSubtitle });
   return {
-    titles: finishTitles(brand, post.titles),
+    titles: finishTitles(brand, post.titles, note),
     caption: finishCaption(brand, plan, post.caption, note),
     coverTitle: cover.title,
     coverSubtitle: cover.subtitle,

@@ -271,6 +271,14 @@ async function main() {
     check(`7. ${brandId}: after a cover with a dish, the next one is not about a dish`, Array.from({ length: 60 }, () => planPost(brand, { source: "", note: "", previous: { caption: "", cover: `${dish}很香` } })).every((plan) => plan.coverFocus !== "dish"));
     const messy = enforcePostRules(brand, { ...plans[0], layout: "one-block", placement: "inline", discoveryMention: "" }, { ...posts[0].post, coverTitle: "曼谷泰餐推荐", coverSubtitle: "坐着很放松", caption: `菜很好吃。🍗 ${dish} 做得很香。店是${name}，在${placeWords[0]}。随附的两张照片一张很暗。` }, answers.q3);
     check(`7. ${brandId}: no photo talk, dish labels, 店是 or empty cover line`, !/照片| 做得|店是/.test(messy.caption) && messy.caption.includes(`${dish}，做得很香`) && messy.caption.includes(`这家店叫${name}`) && messy.coverTitle !== "曼谷泰餐推荐", messy);
+    const told = (placement: "standalone" | "inline", caption: string) => enforcePostRules(brand, { ...plans[0], layout: "one-block", placement, discoveryMention: "" }, { ...posts[0].post, caption }, answers.q3).caption;
+    const spot = placeWords[0];
+    const count = (text: string) => text.split(spot).length - 1;
+    const once = told("standalone", `这次来${name}吃。菜很好吃，服务很周到，靠近${spot}吃饭很方便。位置就在${spot}。`);
+    const inside = told("inline", `这次来${name}吃，在${brand.postRules.address}。菜很好吃，店就在${spot}附近。`);
+    check(`7. ${brandId}: the place is told once`, count(once) === 1 && once.includes("服务很周到，吃饭很方便") && count(inside) === 1 && inside.includes(brand.postRules.address.slice(0, 5)), { once, inside });
+    const strolled = enforcePostRules(brand, plans[0], { ...posts[0].post, titles: [`${area}咖喱香到连吃两碗饭`, "曼谷A", "泰餐B"], caption: `今天逛到${name}坐下吃了。菜很好吃。` }, answers.q3);
+    check(`7. ${brandId}: no second helping or shopping the guest never mentioned`, !JSON.stringify(strolled).match(/两碗|逛/), strolled);
     const prompt = buildBrandPrompt({ brand, answers: { ...answers, q1: [brand.q1[0].en], q2: [brand.q2[0].en] }, plan: plans[0], photoCount: 1 });
     check(`7. ${brandId}: the model gets the place words and the length rule`, prompt.includes(`泰餐 / 曼谷 / ${area}`) && prompt.includes("60 to 120 Chinese characters") && !prompt.includes("Baan Ying"));
   }
