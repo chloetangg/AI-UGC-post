@@ -97,13 +97,14 @@ ${photoCount ? `- Their photos are attached (${photoCount}): Photo 1 = index 0, 
 WHAT TO WRITE FROM, in this order: their own words, then the dishes with the reason given, then what they liked most, then what the photos clearly show, then the restaurant facts.
 - Their own words are the main line. If they say why they came, build the post on that. If a "why" disagrees with their own words, leave it out.
 - Add nothing they did not say: who they came with, how many people, shopping or being tired first, finding the place by chance, staff refilling water, second helpings, a repeat visit, plans to come back. "Friendly staff" only means the staff were friendly.
+- Never talk about the photos (照片, 图里, 拍了). They only show you what was served.
 - The answers are not a checklist. Leave out what does not fit.
 
 LENGTH - HARD RULE
 - Usually 4 or 5 short sentences, about 60 to 120 Chinese characters in total. At least 3 sentences, never more than ${MAX_SENTENCES}.
 - One idea per sentence. No introduction, no summary at the end, no explaining. Stop when the point is made.
 - Write about at most 2 or 3 dishes, one short reason each.
-${formatCaptionLayout(plan.layout)}${plan.layout === "dish-list" ? "\nEach dish sentence opens with one emoji that fits the dish, then the dish name." : ""}
+${formatCaptionLayout(plan.layout)}${plan.layout === "dish-list" ? "\nEach dish sentence opens with one emoji that fits the dish, then the dish name, and is a whole sentence: 🍗海南鸡饭的鸡肉很嫩。 Never a label with a space after it." : ""}
 
 VOICE
 - Plain spoken Chinese, as the guest would tell a friend. Tone of the brand: ${brand.promptTone}
@@ -114,7 +115,7 @@ VOICE
 ${plan.discoveryMention ? formatDiscoveryMention(plan.discoveryMention) : "- Do not say how the guest heard about the restaurant, unless they wrote it in their own words."}
 
 PLACE
-- Name the restaurant once: ${name}.
+- Name the restaurant once, early, inside a sentence about the visit, such as 这次来${name}吃. Never as a statement on its own such as 店是${name}.
 - ${location}
 
 TITLES - exactly 3
@@ -126,7 +127,7 @@ TITLES - exactly 3
 COVER
 - mainTitle: 4 to 10 Chinese characters. It is about ${COVER_FOCUS[plan.coverFocus]}
 - subTitle: 6 to 15 Chinese characters, a different fact. It may name a dish.
-- One of the two lines contains 泰餐, 曼谷 or ${area}. No emoji. Both are finished phrases people would say aloud. Not one of the titles again.
+- One of the two lines contains 泰餐, 曼谷 or ${area}. No emoji. Each line makes one point and is a finished phrase people would say aloud, never a label such as 曼谷泰餐推荐. Not one of the titles again.
 - coverPhotoOrder: all photo indexes, best cover photo first. The best one is sharp and bright, with the food large and the whole dish in the frame. Do not default to upload order.
 
 NEVER WRITE

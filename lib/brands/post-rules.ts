@@ -143,9 +143,9 @@ function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; s
   };
   let title = clean(raw.title, "coverTitle");
   let subtitle = clean(raw.subtitle, "coverSubtitle");
+  /** A label such as 海南鸡饭 or 曼谷泰餐推荐, which says nothing about the visit. */
   const onlyDish = (line: string) =>
-    includesAny(line, dishes) &&
-    [...dishes, ...titleWords, "这家", "这道", "招牌", "必吃", "推荐", "的"].reduce((rest, word) => rest.replaceAll(word, ""), line).trim() === "";
+    [...dishes, ...titleWords, "这家", "这道", "招牌", "必吃", "推荐", "美食", "餐厅", "的"].reduce((rest, word) => rest.replaceAll(word, ""), line).trim() === "";
   const wrong = (line: string) => !line || onlyDish(line) || (plan.coverFocus !== "dish" && includesAny(line, dishes));
   if (wrong(title)) {
     const swapped = !wrong(subtitle) && countCoverUnits(subtitle) <= COVER_MAIN_LIMIT;
@@ -178,11 +178,25 @@ export function locationBlock(brand: BrandConfig, format: LocationTimeFormatId) 
   return renderLocationTimeSection(format, address, hours).replace(/^Baan Ying/, name).replace("这家分店", "这家店");
 }
 
+const PHOTO_TALK = /照片|图里|图中|图片|随附|拍了/;
+
+/** The model sometimes describes the attached photos, labels a dish (🍗 海南鸡饭 鸡肉很嫩), or writes 店是福鸡饭. */
+function repairStory(brand: BrandConfig, text: string, note: string) {
+  const { name } = brand.postRules;
+  const spans = sentenceSpans(text);
+  const kept = PHOTO_TALK.test(note)
+    ? text
+    : spans.reduceRight((story, { start, end }) => (PHOTO_TALK.test(story.slice(start, end)) ? story.slice(0, start) + story.slice(end) : story), text);
+  return (kept.trim() || text)
+    .replace(new RegExp(`(${brandDishNames(brand).join("|")})[ \\t]+(?=\\p{Script=Han})`, "gu"), "$1，")
+    .replace(new RegExp(`(^|[。！？\\s])(?:这家)?(?:店|餐厅)?(?:就)?是${name}`, "gu"), `$1这家店叫${name}`);
+}
+
 function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: string) {
   const { nameWords, placeWords, floor, hours } = brand.postRules;
   const facts = (text: string) => dropInventedDetails(dropInventedChance(text, note), note);
   let story = stripAllHashtagsFromCaption(raw).replace(/[📍⏰]\uFE0F?\s*/gu, "");
-  story = dropRepeatedClauses(facts(wording(rewriteCompliantText(story, "caption"))));
+  story = repairStory(brand, dropRepeatedClauses(facts(wording(rewriteCompliantText(story, "caption")))), note);
   const sentences = sentenceSpans(story);
   // The line on how they came may still be added below.
   const room = plan.discoveryMention && !story.includes(plan.discoveryMention) ? MAX_SENTENCES - 1 : MAX_SENTENCES;
@@ -194,8 +208,8 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 
   const named = includesAny(story, nameWords);
   let caption = story;
-  // Form F is the one that carries the restaurant's name.
-  if (plan.placement === "standalone") caption = `${story}\n\n${locationBlock(brand, named ? plan.format : "F")}`;
+  // Form F carries the restaurant's name, so it is for a story that does not.
+  if (plan.placement === "standalone") caption = `${story}\n\n${locationBlock(brand, !named ? "F" : plan.format === "F" ? "A" : plan.format)}`;
   else if (!named || !includesAny(story, placeWords)) caption = `${story}\n\n${locationBlock(brand, named ? "A" : "F")}`;
 
   if (floor && plan.style.floor === "f") caption = caption.replaceAll(floor, shortFloor(floor));

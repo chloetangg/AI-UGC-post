@@ -269,6 +269,8 @@ async function main() {
     check(`7. ${brandId}: the next version puts the address in the other place`, planPost(brand, { source: "", note: "", previous: { caption: atEnd, cover: "" } }).placement === "inline" && planPost(brand, { source: "", note: "", previous: { caption: inStory, cover: "" } }).placement === "standalone");
     check(`7. ${brandId}: no second address when the story has it`, !enforcePostRules(brand, { ...plans[0], placement: "inline" }, { ...posts[0].post, caption: `${inStory}菜很好吃。` }).caption.includes("📍"));
     check(`7. ${brandId}: after a cover with a dish, the next one is not about a dish`, Array.from({ length: 60 }, () => planPost(brand, { source: "", note: "", previous: { caption: "", cover: `${dish}很香` } })).every((plan) => plan.coverFocus !== "dish"));
+    const messy = enforcePostRules(brand, { ...plans[0], layout: "one-block", placement: "inline", discoveryMention: "" }, { ...posts[0].post, coverTitle: "曼谷泰餐推荐", coverSubtitle: "坐着很放松", caption: `菜很好吃。🍗 ${dish} 做得很香。店是${name}，在${placeWords[0]}。随附的两张照片一张很暗。` }, answers.q3);
+    check(`7. ${brandId}: no photo talk, dish labels, 店是 or empty cover line`, !/照片| 做得|店是/.test(messy.caption) && messy.caption.includes(`${dish}，做得很香`) && messy.caption.includes(`这家店叫${name}`) && messy.coverTitle !== "曼谷泰餐推荐", messy);
     const prompt = buildBrandPrompt({ brand, answers: { ...answers, q1: [brand.q1[0].en], q2: [brand.q2[0].en] }, plan: plans[0], photoCount: 1 });
     check(`7. ${brandId}: the model gets the place words and the length rule`, prompt.includes(`泰餐 / 曼谷 / ${area}`) && prompt.includes("60 to 120 Chinese characters") && !prompt.includes("Baan Ying"));
   }
