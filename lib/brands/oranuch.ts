@@ -18,7 +18,7 @@ export const ORANUCH: BrandConfig = {
     nameWords: ["Oranuch"],
     placeWords: ["Asok", "素坤逸", "Sukhumvit"],
     name: "Oranuch",
-    address: "曼谷素坤逸23巷，近BTS Asok",
+    address: "曼谷素坤逸23巷",
     hours: "11:30–22:00",
   },
   ui: {
