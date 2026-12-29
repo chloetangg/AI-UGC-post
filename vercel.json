@@ -1,4 +1,10 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "brand/**": false
+    }
+  },
   "regions": [
     "sin1"
   ],
