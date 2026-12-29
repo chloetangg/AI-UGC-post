@@ -14,12 +14,37 @@ export const ORANUCH: BrandConfig = {
   logo: { src: "/brands/oranuch.png", width: 138, height: 176 },
   postRules: {
     area: "Asok",
-    titleWords: ["泰餐", "曼谷", "Asok", "素坤逸", "Sukhumvit"],
+    titleWords: ["泰餐", "曼谷", "Asok", "阿索克", "素坤逸", "Sukhumvit"],
     nameWords: ["Oranuch"],
-    placeWords: ["Asok", "素坤逸", "Sukhumvit"],
+    placeWords: ["Asok", "阿索克", "素坤逸", "Sukhumvit"],
     name: "Oranuch",
     address: "曼谷素坤逸23巷",
     hours: "11:30–22:00",
+  },
+  spellings: {
+    name: { words: "\\boranuch\\b", list: ["Oranuch", "oranuch"] },
+    address: [
+      "36/1 Sukhumvit 23",
+      "素坤逸23巷",
+      "曼谷素坤逸23巷",
+      "素坤逸23巷附近",
+      "Sukhumvit 23",
+      "Sukhumvit Soi 23",
+      "素坤逸23巷（近asok bts）",
+      "素坤逸23巷（近Asok bts）",
+      "素坤逸23巷（BTS asok）",
+      "36/1 Sukhumvit 23（近Asok bts）",
+    ],
+    addressWords:
+      "(?:曼谷)?(?:36/1 ?)?(?:Soi )?(?:Sukhumvit(?: Road| Rd\\.?)?(?: Soi)? ?23|素坤逸路?23巷)(?:附近)?(?:\\s*[（(][^）)]*[）)])?",
+    station: {
+      words: "BTS\\s*(?:Asok|阿索克)站?|(?:Asok|阿索克)\\s*BTS站?|(?:Asok|阿索克)站",
+      list: [
+        "BTS Asok", "Asok BTS", "bts asok", "asok bts", "Bts asok", "Bts Asok",
+        "asok站", "Asok站", "BTS阿索克", "阿索克站",
+      ],
+    },
+    hours: ["11:30–22:00", "11:30am–10pm", "早上11:30到晚上10点", "开到晚上10点"],
   },
   ui: {
     "zh": {
