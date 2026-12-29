@@ -6,7 +6,7 @@ import { resolveAnalyticsSession } from "@/lib/analytics/server";
 import { GENERATE_ACTION_TYPES, type GenerateActionType } from "@/lib/analytics/types";
 import { parseBrandAnswers } from "@/lib/brands/answers";
 import { recordBrandEvent } from "@/lib/brands/events";
-import { enforcePostRules, planPost, type BrandPost } from "@/lib/brands/post-rules";
+import { enforcePostRules, planPost, spareTitles, type BrandPost } from "@/lib/brands/post-rules";
 import {
   BRAND_POST_SCHEMA,
   buildBrandPrompt,
@@ -89,7 +89,7 @@ function dataUrl(photo: IncomingPhoto) {
   return `data:${photo.contentType};base64,${photo.bytes.toString("base64")}`;
 }
 
-async function writeWithModelArk(prompt: string, photos: IncomingPhoto[]) {
+async function writeWithModelArk(prompt: string, photos: IncomingPhoto[], spares: readonly string[]) {
   const content: ModelArkContentPart[] = [{ type: "input_text", text: prompt }];
   for (const photo of photos) content.push({ type: "input_image", image_url: dataUrl(photo) });
   const request = (hint = "") =>
@@ -103,15 +103,20 @@ async function writeWithModelArk(prompt: string, photos: IncomingPhoto[]) {
         },
       ],
     });
+  // The first reply must be complete. The second may miss a title: a spare one takes its place.
+  let retried = false;
+  const read = (text: string) => parseBrandPost(parseModelArkJsonText(text), photos.length, retried ? spares : []);
   const result = await withModelArkJsonRetry({
     first: await request(),
-    requestRetry: () =>
-      request("Your last reply was not valid JSON with 3 titles, a caption and cover words. Reply again with only the JSON object described above."),
-    parseJson: (text) => parseBrandPost(parseModelArkJsonText(text), photos.length),
+    requestRetry: () => {
+      retried = true;
+      return request("Your last reply was not valid JSON with 3 titles, a caption and cover words. Reply again with only the JSON object described above.");
+    },
+    parseJson: read,
     log: (line) => console.info(line),
   });
   return {
-    post: parseBrandPost(parseModelArkJsonText(result.text), photos.length),
+    post: read(result.text),
     usages: result.usages,
     model: result.usages.at(-1)?.model || process.env.MODELARK_MODEL?.trim() || "",
   };
@@ -198,7 +203,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   let written: { post: BrandPost; usages: OpenAICallUsage[]; model: string };
   try {
     written =
-      resolveAiProvider() === "openai" ? await writeWithOpenAI(prompt, photos) : await writeWithModelArk(prompt, photos);
+      resolveAiProvider() === "openai" ? await writeWithOpenAI(prompt, photos) : await writeWithModelArk(prompt, photos, spareTitles(brand));
   } catch (error) {
     await submissionSaved;
     const rateLimited =
