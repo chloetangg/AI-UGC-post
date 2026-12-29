@@ -29,10 +29,6 @@ export type BrandUiText = {
   name: string;
   coverTag: string;
   postLanguage: string;
-  howTitle: string;
-  redeem1: string;
-  redeem2: string;
-  redeem3: string;
   fail: string;
   limit: string;
   removePhoto: string;
@@ -76,13 +72,6 @@ export type BrandConfig = {
   headerSub: string;
   /** After the brand name on the rating page, as "Baan Ying · Siam Center". */
   storeName: string;
-  /** The offer, in English. The guest reads it in ui.redeem3. */
-  reward: {
-    summary: string;
-    minSpendThb: number;
-    discountPercent?: number;
-    discountThb?: number;
-  };
   defaultUiLanguage: UiLanguage;
   defaultPostLanguage: PostLanguage;
   theme: BrandTheme;

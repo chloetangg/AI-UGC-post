@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 const noopSubscribe = () => () => undefined;
 
-/** Same page as components/publish/PublishAssistant.tsx, plus the steps to get the reward. */
+/** Same page as components/publish/PublishAssistant.tsx. */
 export function ShareStep({
   brand,
   text,
@@ -123,15 +123,6 @@ export function ShareStep({
             disabled={busy}
             onClick={() => choose("dianping")}
           />
-        </section>
-
-        <section className="rounded-3xl border border-border bg-card p-4 shadow-sm">
-          <h2 className="mb-3 text-base font-semibold">{text.howTitle}</h2>
-          <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-foreground">
-            <li>{text.redeem1}</li>
-            <li>{text.redeem2}</li>
-            <li>{text.redeem3}</li>
-          </ol>
         </section>
 
         {!mobile ? (
