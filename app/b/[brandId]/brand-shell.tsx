@@ -30,22 +30,23 @@ export function BrandShell({
     <div className="flex min-h-full flex-1 flex-col">
       <div className="mx-auto flex min-h-full w-full max-w-[430px] flex-1 flex-col px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
         {landing ? <div className="mb-2 flex justify-end">{aside}</div> : null}
-        <div className={landing ? "hidden" : "mb-4 flex items-center gap-3"}>
+        <div className={landing ? "hidden" : cn("mb-4 flex items-center", onBack ? "gap-2 max-[365px]:gap-1.5" : "gap-3")}>
           {onBack ? (
             <button
               type="button"
               onClick={onBack}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card/80 text-foreground shadow-sm ring-1 ring-border/70"
+              className="flex size-10 max-[380px]:size-8 shrink-0 items-center justify-center rounded-full bg-card/80 text-foreground shadow-sm ring-1 ring-border/70"
               aria-label={backLabel}
             >
               <ArrowLeft className="size-4" />
             </button>
           ) : null}
-          <div className="flex min-w-0 flex-1 items-center gap-3 py-1">
+          <div className={cn("flex min-w-0 flex-1 items-center py-1", onBack ? "gap-2 max-[365px]:gap-1.5" : "gap-3")}>
             <div
               className={cn(
                 "flex h-11 shrink-0 items-center justify-center",
                 wide && "w-11 overflow-hidden rounded-full bg-card p-[2px] shadow-sm ring-1 ring-border",
+                wide && onBack && "max-[380px]:size-9",
               )}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -60,13 +61,21 @@ export function BrandShell({
             <div className="min-w-0 text-left">
               <p
                 className={cn(
-                  "text-[11px] font-medium uppercase leading-tight text-muted-foreground",
+                  "text-balance text-[11px] font-medium uppercase leading-tight text-muted-foreground",
                   onBack ? "tracking-[0.04em]" : "tracking-[0.14em]",
                 )}
               >
                 {displayName}
               </p>
-              <p className="text-sm font-semibold leading-tight text-foreground max-[400px]:text-[13px]">{detail}</p>
+              {/* Beside the back button there is less room; the smaller size keeps the address on one line. */}
+              <p
+                className={cn(
+                  "font-semibold leading-tight text-foreground",
+                  onBack ? "text-xs tracking-[-0.01em] max-[365px]:text-[11px]" : "text-sm max-[400px]:text-[13px]",
+                )}
+              >
+                {detail}
+              </p>
             </div>
           </div>
           {landing ? null : aside}
