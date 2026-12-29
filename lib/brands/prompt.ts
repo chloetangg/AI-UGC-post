@@ -75,7 +75,7 @@ export function buildBrandPrompt(input: {
   const location =
     plan.placement === "inline"
       ? `Say where it is inside the story, in one natural clause in the middle or near the end: ${address}${plan.inlineHours ? `, open ${hours}` : ". Do not write the opening hours"}. No 📍 and no ⏰.`
-      : "The website adds the address and opening hours under your text, so the story must not say it as well: no street, mall, floor, BTS station, \"near ...\", opening hours, 📍 or ⏰. If they liked how easy it is to get there, 吃饭很方便 is enough.";
+      : "The website adds the address and opening hours under your text, so the story must not say it as well: no street, mall, floor, opening hours, 📍 or ⏰. If they liked how easy it is to get there, say that in one short clause, once.";
   const again = previous?.caption
     ? `
 THE GUEST ASKED FOR ANOTHER VERSION. Open differently and use other sentences, titles and cover words than this one:
@@ -102,6 +102,7 @@ WHAT TO WRITE FROM, in this order: their own words, then the dishes with the rea
 
 LENGTH - HARD RULE
 - Usually 4 or 5 short sentences, about 60 to 120 Chinese characters in total. At least 3 sentences, never more than ${MAX_SENTENCES}.
+- Every sentence has a clear subject and natural word order. 不吃白切鸡也可以选海南炸鸡饭 is right; 海南炸鸡饭不吃白切鸡也可以选它 is wrong. Work a given reason into your own sentence instead of pasting it after the dish name.
 - One idea per sentence. No introduction, no summary at the end, no explaining. Stop when the point is made.
 - Write about at most 2 or 3 dishes, one short reason each.
 - SAY EVERYTHING ONCE. Each dish, main ingredient, the service, the room and the location come up in one place only. If their own words already praise something, put the dish name and its reason right there and do not come back to it later. Wrong: 蟹肉超好吃 in the first sentence, then 蟹肉滑蛋蟹肉放得很多 further down. Right: 蟹肉滑蛋的蟹肉很新鲜，放得也多, once.
@@ -123,7 +124,8 @@ TITLES - exactly 3
 - Each is about a different point and says what is good, in concrete words. A vague line such as 真的很好吃 is not enough.
 - Each contains one of 泰餐 / 曼谷 / ${area}, and the 3 titles use 3 different ones. Weave it in so it sounds spoken; no ｜ or colon.
 - A place never sits directly in front of a dish name: ${area}这家鸡饭很香, not ${area}鸡饭很香.
-- At most 20 Chinese characters. One or two of the titles have one emoji; at least one has none.
+- One clear point each: what it is and what is good about it, in a sentence that makes sense alone, such as 曼谷这家肉骨茶的汤很香 or 这家泰餐的店员很贴心. Never 泰餐换口味, 泰餐吃腻了 or any "instead of Thai food" angle.
+- At most 17 Chinese characters. The website puts 🇹🇭 in front of one title, so do not write a flag. One or two of the titles have one emoji; at least one has none.
 
 COVER
 - mainTitle: 4 to 10 Chinese characters. It is about ${COVER_FOCUS[plan.coverFocus]}

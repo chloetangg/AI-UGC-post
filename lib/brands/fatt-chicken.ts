@@ -8,7 +8,7 @@ import type { BrandConfig } from "@/lib/brands/types";
 export const FATT_CHICKEN: BrandConfig = {
   id: "fatt-chicken",
   displayName: "Fatt Chicken x Slim Pig",
-  headerSub: "Siam Paragon 4F, Bangkok",
+  headerSub: "Siam Paragon, Bangkok",
   storeName: "Siam Paragon",
   defaultUiLanguage: "en",
   /** Red, as the client asked. The logo itself is black. */
@@ -120,7 +120,7 @@ export const FATT_CHICKEN: BrandConfig = {
       "reasonsZh": [
         "炸鸡外皮香脆",
         "配鸡油饭很满足",
-        "不吃白切鸡也可以选它",
+        "不吃白切鸡也可以选海南炸鸡饭",
         "鸡肉嫩又多汁"
       ]
     },

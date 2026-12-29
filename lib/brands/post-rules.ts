@@ -53,6 +53,8 @@ export type PostPlan = {
   discoveryMention: string;
   /** How this post writes each English name, e.g. { bts: "Bts", asok: "asok" }. */
   casing: Record<string, string>;
+  /** The restaurant's name in this caption: 福鸡饭 or Fatt Chicken. */
+  captionName: string;
 };
 
 export const MAX_SENTENCES = 8;
@@ -84,6 +86,13 @@ function pickCasing(brand: BrandConfig, random: () => number) {
   return casing;
 }
 
+/** 福鸡饭, fatt chicken, Fatt chicken and Fatt Chicken come up equally often: the English one gets its letter case above. */
+function pickCaptionName(brand: BrandConfig, random: () => number) {
+  const { name, nameWords } = brand.postRules;
+  const english = nameWords.find((word) => /^[a-z ]+$/i.test(word)) ?? name;
+  return pick([name, english, english, english], random);
+}
+
 /** Only whole English words change, so the same name looks the same everywhere in one post. */
 function applyCasing(text: string, casing: Record<string, string>) {
   return text.replace(/[a-z]+/gi, (word) => casing[word.toLowerCase()] ?? word);
@@ -96,13 +105,13 @@ export function planPost(
   random: () => number = Math.random,
 ): PostPlan {
   const { caption, cover } = input.previous;
-  const { name } = brand.postRules;
+  const { nameWords } = brand.postRules;
   const previousPlacement = !caption.trim() ? "" : caption.includes("📍") ? "standalone" : "inline";
   const previousDish = brandDishNames(brand).some((dish) => cover.includes(dish));
   return {
     layout: pickCaptionLayout(caption, random),
     placement: pickNextLocationPlacement(previousPlacement),
-    format: pickNextLocationTimeFormat(detectLocationTimeFormat(caption.replace(new RegExp(`\\n${name}\\n📍`, "i"), "\nBaan Ying\n📍"))),
+    format: pickNextLocationTimeFormat(detectLocationTimeFormat(caption.replace(new RegExp(`\\n(?:${nameWords.join("|")})\\n📍`, "i"), "\nBaan Ying\n📍"))),
     inlineHours: random() < 0.5,
     style: pickLocationStyle(random),
     coverFocus: pick(previousDish ? COVER_FOCUSES.filter((focus) => focus !== "dish") : COVER_FOCUSES, random),
@@ -111,6 +120,7 @@ export function planPost(
       random,
     ),
     casing: pickCasing(brand, random),
+    captionName: pickCaptionName(brand, random),
   };
 }
 
@@ -136,6 +146,19 @@ function wording(text: string) {
 }
 
 /** One title always names the area, all have a place word, and no title carries a complaint. */
+/** 泰餐换口味可以喝正宗肉骨茶: tells the reader to eat something else and has no point of its own. */
+const TITLE_MUDDLED = /换个?口味|换换口味|吃腻|泰餐之外|除了泰餐/;
+const FLAG = "🇹🇭";
+
+/** One title of every three opens with 🇹🇭, and one stays without any emoji. */
+function addFlag(titles: string[], fits: (text: string) => boolean) {
+  const plain = titles.filter((title) => countEmojis(title) === 0).length;
+  const free = titles.map((_, index) => index).filter((index) => plain > 1 || countEmojis(titles[index]) > 0);
+  const short = free.filter((index) => fits(FLAG + titles[index]));
+  const chosen = pick(short.length > 0 ? short : free, Math.random);
+  return titles.map((title, index) => (index !== chosen ? title : FLAG + (short.length > 0 ? title : "这家泰餐吃得很满足😋")));
+}
+
 /** Eating more than usual, and praise nobody would believe. */
 const TITLE_INVENTED = /[两二三几]碗|再来一碗|连吃|舔盘|光盘/;
 
@@ -144,8 +167,8 @@ function finishTitles(brand: BrandConfig, titles: BrandPost["titles"], note: str
   const spare = [`在${area}吃的这顿泰餐`, "在曼谷吃的一顿泰餐", "这家泰餐吃得很满足"];
   const fits = (text: string) => titleUnits(text) <= MAX_TITLE_UNITS;
   let next = titles.map((raw, index) => {
-    let title = wording(rewriteCompliantText(raw, "title"));
-    if (isComplaintLine(title) || (TITLE_INVENTED.test(title) && !TITLE_INVENTED.test(note))) return spare[index];
+    let title = wording(rewriteCompliantText(raw, "title")).replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "").trim();
+    if (isComplaintLine(title) || TITLE_MUDDLED.test(title) || (TITLE_INVENTED.test(title) && !TITLE_INVENTED.test(note))) return spare[index];
     if (!fits(title)) title = title.split(/[，,。！!？?｜|：:]/).find((part) => titleUnits(part) >= 5 && fits(part))?.trim() ?? title;
     if (!includesAny(title, titleWords)) title = ensurePlaceKeyword(title);
     return separatePlaceFromDish(brand, title, fits);
@@ -154,7 +177,7 @@ function finishTitles(brand: BrandConfig, titles: BrandPost["titles"], note: str
   // At least one title with an emoji and one without.
   if (next.every((title) => countEmojis(title) === 0)) next[0] = `${next[0]}${pickTitleEmoji(next[0])}`;
   if (next.every((title) => countEmojis(title) > 0)) next[2] = next[2].replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim();
-  return fixFruitEmojisInTitles(next as BrandPost["titles"]);
+  return addFlag(fixFruitEmojisInTitles(next as BrandPost["titles"]), fits) as BrandPost["titles"];
 }
 
 /** The cover says something about the visit. A main line that is only a dish name changes places with the second line. */
@@ -255,12 +278,30 @@ function dropRepeatedPlace(brand: BrandConfig, story: string, block: string) {
   return next || story;
 }
 
+/** 很正宗的肉骨茶🍲 肉骨茶汤有药材香气 → 很正宗的肉骨茶🍲 汤有药材香气. */
+function dropRepeatedDish(brand: BrandConfig, story: string) {
+  const dishes = brandDishNames(brand);
+  let before = "";
+  return sentenceSpans(story)
+    .map(({ start, end }) => {
+      const sentence = story.slice(start, end);
+      const [, lead, body] = sentence.match(/^([\s\p{Extended_Pictographic}\uFE0F\u200D]*)([\s\S]*)$/u) ?? ["", "", sentence];
+      const dish = dishes.find((name) => body.startsWith(name));
+      const rest = dish ? body.slice(dish.length).replace(/^的/, "") : body;
+      const told = Boolean(dish) && before.includes(dish!) && (rest.match(/\p{Script=Han}/gu)?.length ?? 0) >= 4 && !/^(?:和|配|也|都|是|，)/.test(rest);
+      before = sentence;
+      return told ? lead + rest : sentence;
+    })
+    .join("");
+}
+
 function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: string) {
   const { nameWords, placeWords, floor, hours } = brand.postRules;
   const facts = (text: string) => dropInventedDetails(dropInventedChance(text, note), note);
   let story = stripAllHashtagsFromCaption(raw).replace(/[📍⏰]\uFE0F?\s*/gu, "");
   story = repairStory(brand, dropRepeatedClauses(facts(dropStroll(wording(rewriteCompliantText(story, "caption")), note))), note);
   story = dropRepeatedPlace(brand, story, plan.placement === "standalone" ? brand.postRules.address : "");
+  story = dropRepeatedDish(brand, story);
   const sentences = sentenceSpans(story);
   // The line on how they came may still be added below.
   const room = plan.discoveryMention && !story.includes(plan.discoveryMention) ? MAX_SENTENCES - 1 : MAX_SENTENCES;
@@ -278,6 +319,7 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 
   if (floor && plan.style.floor === "f") caption = caption.replaceAll(floor, shortFloor(floor));
   if (plan.style.hours === "12h") caption = caption.replaceAll(hours, twelveHourText(hours));
+  caption = caption.replace(new RegExp(nameWords.join("|"), "gi"), plan.captionName);
   return finishDiscoveryMention(caption, plan.discoveryMention);
 }
 
