@@ -8,38 +8,23 @@ import type { BrandConfig } from "@/lib/brands/types";
 export const ORANUCH: BrandConfig = {
   id: "oranuch",
   displayName: "Oranuch Thai Dining",
-  headerSub: "BTS Asok, Bangkok",
-  storeName: "BTS Asok",
+  headerSub: "Sukhumvit 23, Bangkok",
+  storeName: "Sukhumvit 23",
   defaultUiLanguage: "en",
-  defaultPostLanguage: "zh",
-  /** Colours taken from the client logo. */
-  theme: {
-    "bg": "#fbf8fb",
-    "card": "#ffffff",
-    "ink": "#231f20",
-    "mute": "#6b5b6b",
-    "line": "#e6dae6",
-    "deep": "#8d278b",
-    "accentSoft": "#f4e6f4"
-  },
   logo: { src: "/brands/oranuch.png", width: 138, height: 176 },
   postRules: {
     area: "Asok",
-    titleWords: ["泰餐", "曼谷", "Asok", "阿索克", "素坤逸", "Bangkok", "Sukhumvit", "Thai", "กรุงเทพ", "อโศก", "สุขุมวิท", "อาหารไทย"],
+    titleWords: ["泰餐", "曼谷", "Asok", "素坤逸", "Sukhumvit"],
     nameWords: ["Oranuch"],
-    placeWords: ["Asok", "阿索克", "素坤逸", "Sukhumvit", "อโศก", "สุขุมวิท"],
-    locationLine: {
-      zh: "📍 Oranuch｜曼谷 BTS Asok 附近\n⏰ 11:30–22:00",
-      en: "📍 Oranuch Thai Dining, near BTS Asok, Bangkok\n⏰ 11:30–22:00",
-      th: "📍 Oranuch Thai Dining ใกล้ BTS อโศก กรุงเทพฯ\n⏰ 11:30–22:00"
-    },
+    placeWords: ["Asok", "素坤逸", "Sukhumvit"],
+    name: "Oranuch",
+    address: "曼谷素坤逸23巷，近BTS Asok",
+    hours: "11:30–22:00",
   },
   ui: {
     "zh": {
       "dianpingFallback": "如果没有打开，请点这里进入店铺页。",
       "name": "Oranuch",
-      "coverTag": "封面",
-      "postLanguage": "笔记语言",
       "fail": "写的时候出了点问题，请再试一次。",
       "limit": "尝试太频繁了，请稍等一下再试。",
       "removePhoto": "删除照片"
@@ -47,8 +32,6 @@ export const ORANUCH: BrandConfig = {
     "en": {
       "dianpingFallback": "If it did not open, tap here to open the shop page.",
       "name": "Oranuch",
-      "coverTag": "Cover",
-      "postLanguage": "Post language",
       "fail": "Something went wrong while writing. Please try again.",
       "limit": "Too many tries at once. Please wait a moment and try again.",
       "removePhoto": "Remove photo"
@@ -56,8 +39,6 @@ export const ORANUCH: BrandConfig = {
     "th": {
       "dianpingFallback": "หากไม่เปิด ให้แตะที่นี่เพื่อเปิดหน้าร้าน",
       "name": "Oranuch",
-      "coverTag": "ปก",
-      "postLanguage": "ภาษาของโพสต์",
       "fail": "เกิดข้อผิดพลาดระหว่างเขียน กรุณาลองอีกครั้ง",
       "limit": "ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่",
       "removePhoto": "ลบรูป"
@@ -170,10 +151,10 @@ export const ORANUCH: BrandConfig = {
       ]
     },
     {
-      "en": "Running-Yolk Crab Omelette with Spicy and Sour Sauce",
-      "th": "ไข่ข้นปูไข่แดงเยิ้ม ราดซอสเปรี้ยวเผ็ด",
-      "zh": "蟹肉滑蛋配酸辣酱",
-      "promptZh": "蟹肉滑蛋配酸辣酱",
+      "en": "Crab Meat Omelette",
+      "th": "ไข่ข้นเนื้อปู",
+      "zh": "蟹肉滑蛋",
+      "promptZh": "蟹肉滑蛋",
       "coverZh": "蟹肉滑蛋",
       "reasonsZh": [
         "滑蛋煮的刚好，很嫩",
@@ -205,58 +186,6 @@ export const ORANUCH: BrandConfig = {
         "吃完泰餐的完美收尾",
         "芒果很新鲜，香甜"
       ]
-    },
-    {
-      "en": "Others",
-      "th": "อื่นๆ",
-      "zh": "其他"
-    }
-  ],
-  q4: [
-    {
-      "en": "Google Maps",
-      "th": "Google Maps",
-      "zh": "谷歌地图"
-    },
-    {
-      "en": "RedNote",
-      "th": "RedNote (เสี่ยวหงซู)",
-      "zh": "小红书"
-    },
-    {
-      "en": "Dianping",
-      "th": "Dianping",
-      "zh": "大众点评"
-    },
-    {
-      "en": "Instagram",
-      "th": "Instagram",
-      "zh": "Instagram"
-    },
-    {
-      "en": "Facebook",
-      "th": "Facebook",
-      "zh": "Facebook"
-    },
-    {
-      "en": "TikTok",
-      "th": "TikTok",
-      "zh": "TikTok"
-    },
-    {
-      "en": "Douyin",
-      "th": "Douyin",
-      "zh": "抖音"
-    },
-    {
-      "en": "Friend recommendation",
-      "th": "เพื่อนแนะนำ",
-      "zh": "朋友推荐"
-    },
-    {
-      "en": "Walk in",
-      "th": "เดินผ่านมาเจอ",
-      "zh": "路过进店"
     },
     {
       "en": "Others",
@@ -380,7 +309,7 @@ export const ORANUCH: BrandConfig = {
   promptFacts: [
     "Name: Oranuch Thai Dining (no Chinese name; write Oranuch). A refined Thai restaurant near BTS Asok that feels like a tropical garden (一家在 BTS Asok 附近、像热带花园一样的精致泰餐厅).",
     "Location: 36/1 Soi Sukhumvit 23, Bangkok, near BTS Asok and MRT Sukhumvit; an easy stop after shopping at Terminal 21.",
-    "Opening hours: 11:30–22:00. Include the opening hours in the post.",
+    "Opening hours: 11:30–22:00.",
     "Brand story: hidden in the centre of Asok, it serves refined Thai food that keeps traditional Thai flavours, in a comfortable, elegant garden setting surrounded by greenery.",
     "More facts: a small white villa surrounded by garden greenery (白色小别墅，被花园绿植环绕); signature dishes are roast chicken, crab curry, papaya salad, tom yum river prawn and mango sticky rice.",
     "Celebrity: 明星（孙俪）同款, a place the celebrity Sun Li (孙俪) has also been to. You may mention it in a few words; say nothing more about it.",
