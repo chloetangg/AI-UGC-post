@@ -6,7 +6,7 @@ import { resolveAnalyticsSession } from "@/lib/analytics/server";
 import { GENERATE_ACTION_TYPES, type GenerateActionType } from "@/lib/analytics/types";
 import { parseBrandAnswers } from "@/lib/brands/answers";
 import { recordBrandEvent } from "@/lib/brands/events";
-import { enforcePostRules, pickBrandDiscoveryMention, type BrandPost } from "@/lib/brands/post-rules";
+import { enforcePostRules, planPost, type BrandPost } from "@/lib/brands/post-rules";
 import {
   BRAND_POST_SCHEMA,
   buildBrandPrompt,
@@ -39,7 +39,8 @@ export const maxDuration = 60;
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 4_000_000;
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-type IncomingPhoto = { contentType: string; bytes: Buffer };
+/** `index` is the place in the guest's own list, in case a photo before it could not be read. */
+type IncomingPhoto = { contentType: string; bytes: Buffer; index: number };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function logSaveError(brandId: string) {
@@ -61,7 +62,7 @@ function previousPost(value: unknown): PreviousPost {
 async function readPhotos(form: FormData): Promise<IncomingPhoto[]> {
   const files = form.getAll("photos").filter((item): item is File => item instanceof File).slice(0, MAX_PHOTOS);
   const photos: IncomingPhoto[] = [];
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     if (!PHOTO_TYPES.has(file.type) || file.size > MAX_PHOTO_BYTES) continue;
     let bytes: Buffer = Buffer.from(await file.arrayBuffer());
     let contentType = file.type;
@@ -79,7 +80,7 @@ async function readPhotos(form: FormData): Promise<IncomingPhoto[]> {
         // Keep the original bytes if the photo cannot be re-encoded.
       }
     }
-    photos.push({ contentType, bytes });
+    photos.push({ contentType, bytes, index });
   }
   return photos;
 }
@@ -106,11 +107,11 @@ async function writeWithModelArk(prompt: string, photos: IncomingPhoto[]) {
     first: await request(),
     requestRetry: () =>
       request("Your last reply was not valid JSON with 3 titles, a caption and cover words. Reply again with only the JSON object described above."),
-    parseJson: (text) => parseBrandPost(parseModelArkJsonText(text)),
+    parseJson: (text) => parseBrandPost(parseModelArkJsonText(text), photos.length),
     log: (line) => console.info(line),
   });
   return {
-    post: parseBrandPost(parseModelArkJsonText(result.text)),
+    post: parseBrandPost(parseModelArkJsonText(result.text), photos.length),
     usages: result.usages,
     model: result.usages.at(-1)?.model || process.env.MODELARK_MODEL?.trim() || "",
   };
@@ -140,7 +141,7 @@ async function writeWithOpenAI(prompt: string, photos: IncomingPhoto[]) {
   });
   const text = completion.choices[0]?.message?.content ?? "";
   return {
-    post: parseBrandPost(JSON.parse(text)),
+    post: parseBrandPost(JSON.parse(text), photos.length),
     usages: [usageFromCompletion(completion, model, "brand-generate")],
     model: completion.model || model,
   };
@@ -185,18 +186,13 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
 
   const previous = previousPost(payload.previous);
   const dishReasons = pickDishReasons(brand, answers.q2);
-  const discoveryMention = pickBrandDiscoveryMention({
-    source: answers.q4,
-    note: answers.q3,
-    previousCaption: previous.caption,
-    language: answers.postLanguage,
-  });
+  const plan = planPost(brand, { source: answers.q4, note: answers.q3, previous });
   const prompt = buildBrandPrompt({
     brand,
     answers,
+    plan,
     photoCount: photos.length,
     reasons: dishReasons,
-    discoveryMention,
     previous,
   });
   let written: { post: BrandPost; usages: OpenAICallUsage[]; model: string };
@@ -218,7 +214,8 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   const cost = aggregateGenerationCost(written.usages);
   logGenerationCost(cost);
   const post = {
-    ...enforcePostRules(brand, answers.postLanguage, written.post, { discoveryMention, note: answers.q3 }),
+    ...enforcePostRules(brand, plan, written.post, answers.q3),
+    coverPhotoIndexes: written.post.coverPhotoIndexes.map((at) => photos[at].index),
     hashtags: pickBrandHashtags(brand),
   };
   const durationMs = Date.now() - startedAt;

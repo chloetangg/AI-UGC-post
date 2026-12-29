@@ -85,7 +85,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
   const [rating, setRating] = useState<number | null>(null);
   /** 3–5 stars given. Like the Baan Ying pages, a refresh starts again at the stars. */
   const [passed, setPassed] = useState(false);
-  const [form, setForm] = useState<ReviewFormState>(() => emptyForm(brand));
+  const [form, setForm] = useState<ReviewFormState>(() => emptyForm());
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [touched, setTouched] = useState(false);
   const [micRestored, setMicRestored] = useState(false);
@@ -209,7 +209,9 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
     setComposing(true);
     try {
       const slots = coverPhotoSlots(next.selectedCoverTemplateId);
-      const [image, ...images] = photos.slice(0, Math.max(1, slots)).map((photo) => photo.file);
+      const [image, ...images] = next.selectedPhotoIndexes
+        .flatMap((index) => photos[index]?.file ?? [])
+        .slice(0, Math.max(1, slots));
       const url = await composeCoverImage({
         image,
         images,
@@ -229,12 +231,14 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
     }
   }
 
-  /** The first photo is the cover photo (brand README, Q7). The others follow in the order they were added. */
+  /** The model picked the cover photo. The other photos follow in the order they were added. */
   function coverWithTemplate(base: CoverState, templateId: string): CoverState {
     return {
       ...base,
       selectedCoverTemplateId: templateId,
-      remainingPhotoIds: parseRemainingPhotoIndexes([], 0, photos.length, templateId).map((index) => photos[index].id),
+      remainingPhotoIds: parseRemainingPhotoIndexes([], base.selectedPhotoIndex, photos.length, templateId).map(
+        (index) => photos[index].id,
+      ),
     };
   }
 
@@ -287,12 +291,12 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
       const base: CoverState = {
         coverTitle: next.coverTitle,
         coverSubtitle: next.coverSubtitle,
-        coverPoints: form.postLanguage === "zh" ? memoCoverPoints(next.caption, { dishes, diningNote: form.q3 }, words) : [],
-        selectedPhotoIndex: 0,
-        selectedPhotoIndexes: photos.map((_, index) => index),
+        coverPoints: memoCoverPoints(next.caption, { dishes, diningNote: form.q3 }, words),
+        selectedPhotoIndex: next.coverPhotoIndexes[0],
+        selectedPhotoIndexes: next.coverPhotoIndexes,
         generatedCoverImageUrl: null,
         selectedCoverTemplateId: "",
-        coverSourcePhotoId: photos[0].id,
+        coverSourcePhotoId: photos[next.coverPhotoIndexes[0]].id,
         remainingPhotoIds: [],
         error: null,
       };

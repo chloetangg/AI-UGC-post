@@ -75,11 +75,6 @@ export function PhotoField({
               >
                 <X className="size-3.5" />
               </button>
-              {index === 0 ? (
-                <span className="absolute bottom-1.5 left-1.5 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
-                  {text.coverTag}
-                </span>
-              ) : null}
             </div>
           ))}
           {photos.length < MAX_PHOTOS ? (

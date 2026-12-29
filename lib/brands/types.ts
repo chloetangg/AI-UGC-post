@@ -8,9 +8,6 @@
 export const UI_LANGUAGES = ["zh", "en", "th"] as const;
 export type UiLanguage = (typeof UI_LANGUAGES)[number];
 
-export const POST_LANGUAGES = ["zh", "en", "th"] as const;
-export type PostLanguage = (typeof POST_LANGUAGES)[number];
-
 /** One answer option: the stored value is `en`, the page shows the label in the chosen language. */
 export type BrandOption = {
   en: string;
@@ -27,8 +24,6 @@ export type BrandOption = {
 export type BrandUiText = {
   /** Goes where the Baan Ying texts in lib/i18n.ts say "Baan Ying". */
   name: string;
-  coverTag: string;
-  postLanguage: string;
   fail: string;
   limit: string;
   removePhoto: string;
@@ -47,10 +42,16 @@ export type BrandPostRules = {
   area: string;
   /** Every title and the cover contain one of these. */
   titleWords: string[];
-  /** The body contains one of nameWords and one of placeWords; otherwise locationLine is added at the end. */
+  /** The caption contains one of nameWords and one of placeWords; otherwise a 📍 block is added at the end. */
   nameWords: string[];
   placeWords: string[];
-  locationLine: Record<PostLanguage, string>;
+  /** Name in the 📍 block. */
+  name: string;
+  /** Chinese address in the 📍 block, with the floor written as in `floor`. */
+  address: string;
+  /** e.g. "4楼"; some posts write 4F instead. */
+  floor?: string;
+  hours: string;
 };
 
 export type BrandTheme = {
@@ -73,8 +74,8 @@ export type BrandConfig = {
   /** After the brand name on the rating page, as "Baan Ying · Siam Center". */
   storeName: string;
   defaultUiLanguage: UiLanguage;
-  defaultPostLanguage: PostLanguage;
-  theme: BrandTheme;
+  /** Leave out for the Baan Ying colours. */
+  theme?: BrandTheme;
   /** Client logo in public/brands/, trimmed. Shown in the page header. */
   logo: { src: string; width: number; height: number };
   postRules: BrandPostRules;
@@ -83,8 +84,6 @@ export type BrandConfig = {
   q1: BrandOption[];
   /** Q2 Most recommended dish (multi). The option with en "Others" means "see their own words". */
   q2: BrandOption[];
-  /** Q4 How do you know about us (single). */
-  q4: BrandOption[];
   /** Q5 quick-pick ISO country codes. */
   q5QuickPicks: string[];
   /** Q5 other countries in the dropdown (ISO codes). */

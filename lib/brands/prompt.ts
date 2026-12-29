@@ -1,14 +1,9 @@
 import type { BrandAnswers } from "@/lib/brands/answers";
-import type { BrandPost } from "@/lib/brands/post-rules";
-import type { BrandConfig, PostLanguage } from "@/lib/brands/types";
+import { MAX_SENTENCES, type BrandPost, type PostPlan } from "@/lib/brands/post-rules";
+import type { BrandConfig } from "@/lib/brands/types";
+import { formatCaptionLayout } from "@/lib/caption-layout";
 import { formatDiscoveryMention } from "@/lib/discovery-mention";
 import { ModelArkError } from "@/lib/modelark/responses";
-
-const POST_LANGUAGE_NAME: Record<PostLanguage, string> = {
-  zh: "Simplified Chinese (written for Xiaohongshu / RedNote)",
-  en: "English",
-  th: "Thai",
-};
 
 export const BRAND_POST_SCHEMA = {
   name: "brand_post",
@@ -16,12 +11,13 @@ export const BRAND_POST_SCHEMA = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["titles", "captionParagraphs", "mainTitle", "subTitle"],
+    required: ["titles", "captionParagraphs", "mainTitle", "subTitle", "coverPhotoOrder"],
     properties: {
       titles: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } },
-      captionParagraphs: { type: "array", minItems: 1, maxItems: 8, items: { type: "string" } },
+      captionParagraphs: { type: "array", minItems: 1, maxItems: 5, items: { type: "string" } },
       mainTitle: { type: "string" },
       subTitle: { type: "string" },
+      coverPhotoOrder: { type: "array", minItems: 1, maxItems: 5, items: { type: "integer", minimum: 0, maximum: 4 } },
     },
   },
 } as const;
@@ -50,88 +46,120 @@ export function pickDishReasons(brand: BrandConfig, dishes: string[], random: ()
 /** What the guest already has when they tap "regenerate". Empty on the first post. */
 export type PreviousPost = { titles: string[]; caption: string; cover: string };
 
-/** Brand facts and DO NOT rules from the brand config, post rules from the Baan Ying README. The server adds hashtags. */
+const COVER_FOCUS: Record<PostPlan["coverFocus"], string> = {
+  feeling: "how this meal felt to the guest, taken from their own words. No dish name in mainTitle.",
+  liked: "one thing from \"Liked most\" that is not a dish, such as the room, the staff, the menu, or how easy it is to get there. If they only liked food, say how the food made them feel. No dish name in mainTitle.",
+  dish: "what is good about one dish they recommend: the dish together with the reason, such as 这碗鸡饭真的很香. Never the dish name alone.",
+};
+
+/** The Baan Ying writing rules (rule sheet of 29 Dec 2026) with this brand's facts. The server adds hashtags and the 📍 block. */
 export function buildBrandPrompt(input: {
   brand: BrandConfig;
   answers: BrandAnswers;
+  plan: PostPlan;
   photoCount: number;
   reasons?: DishReason[];
-  discoveryMention?: string;
   previous?: PreviousPost;
 }) {
-  const { brand, answers, photoCount, reasons = [], discoveryMention = "", previous } = input;
-  const { area, titleWords, nameWords, placeWords } = brand.postRules;
-  const chinese = answers.postLanguage === "zh";
+  const { brand, answers, plan, photoCount, reasons = [], previous } = input;
+  const { area, name, address, hours } = brand.postRules;
   const dishes = answers.q2
     .map((value) => {
       if (value === "Others") return answers.q2Other;
       const option = brand.q2.find((item) => item.en === value);
-      const names = [option?.promptZh, option?.coverZh && `short name for the cover: ${option.coverZh}`].filter(Boolean);
       const reason = reasons.find((item) => item.dish === value)?.reason;
-      return `${value}${names.length ? ` (${names.join("; ")})` : ""}${reason ? ` - why they recommend it: ${reason}` : ""}`;
+      return `${option?.promptZh ?? value}${option?.coverZh ? ` (short: ${option.coverZh})` : ""}${reason ? ` - why: ${reason}` : ""}`;
     })
     .join("; ");
-
-  const placeRule = chinese
-    ? `- Place words: 泰餐 / 曼谷 / ${area}. Each of the 3 titles contains one, and the 3 titles use 3 different ones, so one title always names ${area}. mainTitle or subTitle contains one too. Weave it into the guest's own point so it sounds spoken; do not bolt it on with ｜, a colon or a comma.`
-    : `- Each of the 3 titles, and mainTitle or subTitle, names the place (${titleWords.filter((word) => /[a-z]/i.test(word)).join(", ")}).`;
-  // The cover maker has no Thai letters.
-  const coverRule = chinese
-    ? "mainTitle is 4 to 10 characters and subTitle 6 to 15 characters."
-    : "Write mainTitle (max 20 letters) and subTitle (max 30 letters) in English.";
+  const liked = answers.q1.map((value) => brand.q1.find((option) => option.en === value)?.zh ?? value).join("; ");
+  const location =
+    plan.placement === "inline"
+      ? `Say where it is inside the story, in one natural clause in the middle or near the end: ${address}${plan.inlineHours ? `, open ${hours}` : ". Do not write the opening hours"}. No 📍 and no ⏰.`
+      : "The website adds the address and opening hours under your text. Do not write an address, a floor, opening hours, 📍 or ⏰ yourself.";
   const again = previous?.caption
     ? `
-THE GUEST ASKED FOR ANOTHER VERSION. Open differently, use other sentences, titles and cover words than this one:
+THE GUEST ASKED FOR ANOTHER VERSION. Open differently and use other sentences, titles and cover words than this one:
 - Titles: ${previous.titles.join(" / ")}
 - Cover: ${previous.cover}
 - Caption: """${previous.caption}"""
 `
     : "";
 
-  return `You write a short RedNote (Xiaohongshu) review post for a guest who just ate at a restaurant. Write it as the guest, in first person, in ${POST_LANGUAGE_NAME[answers.postLanguage]}.
-
-RESTAURANT FACTS (use only these; never add others)
-${brand.promptFacts.map((line) => `- ${line}`).join("\n")}
-
-DO NOT
-${brand.promptDoNot.map((line) => `- ${line}`).join("\n")}
+  return `You write a short 小红薯 post for one guest who just ate at a restaurant, in first person, in Simplified Chinese. It is a quick note typed on a phone, not an essay, a review, or an advertisement.
 
 THE GUEST'S ANSWERS
-- From: ${countryNameEn(answers.q5)}
-- Spent today (whole bill, not per person): ${answers.q6}
-- Liked most: ${answers.q1.join("; ")}
-- Recommended dishes: ${dishes}
 - In their own words: """${answers.q3}"""
-${photoCount ? `- Their photos are attached (${photoCount}). Describe only what you can actually see in them, and only to support what the guest said.` : "- No photos are available to you."}
+- Recommended dishes: ${dishes}
+- Liked most: ${liked}
+- From: ${countryNameEn(answers.q5)}
+${photoCount ? `- Their photos are attached (${photoCount}): Photo 1 = index 0, Photo 2 = index 1, and so on.` : "- No photos."}
 
-${discoveryMention ? formatDiscoveryMention(discoveryMention) : "Do not say how the guest heard about the restaurant, unless they wrote it in their own words."}
+WHAT TO WRITE FROM, in this order: their own words, then the dishes with the reason given, then what they liked most, then what the photos clearly show, then the restaurant facts.
+- Their own words are the main line. If they say why they came, build the post on that. If a "why" disagrees with their own words, leave it out.
+- Add nothing they did not say: who they came with, how many people, shopping or being tired first, finding the place by chance, staff refilling water, second helpings, a repeat visit, plans to come back. "Friendly staff" only means the staff were friendly.
+- The answers are not a checklist. Leave out what does not fit.
+
+LENGTH - HARD RULE
+- Usually 4 or 5 short sentences, about 60 to 120 Chinese characters in total. At least 3 sentences, never more than ${MAX_SENTENCES}.
+- One idea per sentence. No introduction, no summary at the end, no explaining. Stop when the point is made.
+- Write about at most 2 or 3 dishes, one short reason each.
+${formatCaptionLayout(plan.layout)}${plan.layout === "dish-list" ? "\nEach dish sentence opens with one emoji that fits the dish, then the dish name." : ""}
+
+VOICE
+- Plain spoken Chinese, as the guest would tell a friend. Tone of the brand: ${brand.promptTone}
+- No stock lines: 强烈推荐, 总的来说, 赶紧码住, 值得一试, 不得不说, 味蕾, 仿佛, 不仅……而且, 无论是……还是.
+- Say 很有家的感觉, not 家庭感. Say 吃饭很方便, not 吃饭很顺手. Do not use 闷 for a taste.
+- 2 to 4 emoji in the caption, each matching what its sentence says, at the end of a sentence with no punctuation after it.
+- If the guest complains, say it once and mildly in the caption (有点贵 becomes 价格相对较高). Never turn it into praise, and keep it out of the titles and the cover.
+${plan.discoveryMention ? formatDiscoveryMention(plan.discoveryMention) : "- Do not say how the guest heard about the restaurant, unless they wrote it in their own words."}
+
+PLACE
+- Name the restaurant once: ${name}.
+- ${location}
+
+TITLES - exactly 3
+- Each is about a different point and says what is good, in concrete words. A vague line such as 真的很好吃 is not enough.
+- Each contains one of 泰餐 / 曼谷 / ${area}, and the 3 titles use 3 different ones. Weave it in so it sounds spoken; no ｜ or colon.
+- A place never sits directly in front of a dish name: ${area}这家鸡饭很香, not ${area}鸡饭很香.
+- At most 20 Chinese characters. One or two of the titles have one emoji; at least one has none.
+
+COVER
+- mainTitle: 4 to 10 Chinese characters. It is about ${COVER_FOCUS[plan.coverFocus]}
+- subTitle: 6 to 15 Chinese characters, a different fact. It may name a dish.
+- One of the two lines contains 泰餐, 曼谷 or ${area}. No emoji. Both are finished phrases people would say aloud. Not one of the titles again.
+- coverPhotoOrder: all photo indexes, best cover photo first. The best one is sharp and bright, with the food large and the whole dish in the frame. Do not default to upload order.
+
+NEVER WRITE
+- 最好吃, 第一, 顶级, 全网爆火, 绝对不踩雷, or any claim like them; 赶紧买, 不买后悔, 错过就没了; health effects such as 减肥, 排毒, 增强免疫力; 抖音, 微博, 加微信, 私信我. 必吃 only on the cover.
+- 小红书: write 小红薯.
+- Hashtags.
+${brand.promptDoNot.map((line) => `- ${line}`).join("\n")}
+
+RESTAURANT FACTS - background to keep you correct. Use at most one small fact beyond the name and place, and only if the guest's answers lead to it.
+${brand.promptFacts.map((line) => `- ${line}`).join("\n")}
 ${again}
-STYLE
-- Tone of voice: ${brand.promptTone}
-- It reads like a real person who just finished the meal and wrote it down. Not an advertisement, not a formal review, not the answers glued together.
-- The guest's own words come first: build the post around what they wrote and how they felt. If a "why they recommend it" point disagrees with their own words, follow their own words and leave the point out.
-- At least 3 sentences, normally 3 to 6, in short paragraphs. Do not write out every answer. If they picked many dishes, write about 2 or 3 of them.
-- Use 2 to 5 emoji, each one matching what its sentence is about (the dish, the place, the feeling). No random emoji.
-
-EVERY POST MUST
-${placeRule}
-- Each title says a different point of the guest's, max 20 Chinese characters or 40 Latin characters.
-- ${coverRule} They read as finished phrases about the guest's main point and say two different things.
-- captionParagraphs names the restaurant (${nameWords.join(" or ")}) and where it is (${placeWords.slice(0, 2).join(" or ")}), and says how the food tastes.
-
-Reply with only this JSON. Put each paragraph in its own string; do not put a line break inside a string:
-{"titles":["title 1","title 2","title 3"],"captionParagraphs":["paragraph 1","paragraph 2"],"mainTitle":"cover main line","subTitle":"cover second line"}`;
+Before you reply, read the caption again and cut every sentence that adds nothing.
+Reply with only this JSON. Put each paragraph in its own string, with no line break inside a string:
+{"titles":["title 1","title 2","title 3"],"captionParagraphs":["paragraph 1","paragraph 2"],"mainTitle":"cover main line","subTitle":"cover second line","coverPhotoOrder":[0]}`;
 }
 
 /** Reads the model's JSON. A reply without 3 titles, a caption or cover words is asked for once more, like bad JSON. */
-export function parseBrandPost(value: unknown): BrandPost {
+export function parseBrandPost(value: unknown, photoCount: number): BrandPost {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const lines = (list: unknown) => (Array.isArray(list) ? list.map((item) => String(item ?? "").trim()).filter(Boolean) : []);
   const [first, second, third] = lines(raw.titles);
   const caption = lines(raw.captionParagraphs).join("\n\n");
   const coverTitle = String(raw.mainTitle ?? "").trim();
   if (!third || !caption || !coverTitle) throw new ModelArkError(502, "The post is incomplete", "json_parse", "incomplete");
-  return { titles: [first, second, third], caption, coverTitle, coverSubtitle: String(raw.subTitle ?? "").trim() };
+  const all = Array.from({ length: photoCount }, (_, index) => index);
+  const chosen = (Array.isArray(raw.coverPhotoOrder) ? raw.coverPhotoOrder : []).filter((index) => all.includes(index));
+  return {
+    titles: [first, second, third],
+    caption,
+    coverTitle,
+    coverSubtitle: String(raw.subTitle ?? "").trim(),
+    coverPhotoIndexes: [...new Set([...chosen, ...all])],
+  };
 }
 
 function shuffled<T>(items: readonly T[], random: () => number) {

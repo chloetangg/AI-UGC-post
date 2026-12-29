@@ -23,7 +23,7 @@ export function BrandShell({
   children: ReactNode;
 }) {
   const { logo, displayName } = brand;
-  /** A wide logo already spells out the name and leaves no room for text beside it on a phone. */
+  /** A wide logo already spells out the name, so only the place goes with it, underneath: there is no room beside it on a phone. */
   const wide = logo.width > logo.height * 1.6;
 
   return (
@@ -41,16 +41,18 @@ export function BrandShell({
               <ArrowLeft className="size-4" />
             </button>
           ) : null}
-          <div className="flex min-w-0 flex-1 items-center gap-3 py-1">
+          <div className={cn("flex min-w-0 flex-1 py-1", wide ? "flex-col gap-1" : "items-center gap-3")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={logo.src}
               width={logo.width}
               height={logo.height}
               alt={displayName}
-              className="h-11 w-auto shrink-0"
+              className="h-11 w-auto shrink-0 self-start"
             />
-            {wide ? null : (
+            {wide ? (
+              <p className="truncate text-xs font-semibold text-foreground">{detail}</p>
+            ) : (
               <div className="min-w-0 text-left">
                 <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                   {displayName}

@@ -6,6 +6,7 @@ import type { BrandConfig } from "@/lib/brands/types";
  */
 export function brandThemeCss(brand: BrandConfig) {
   const t = brand.theme;
+  if (!t) return "";
   const tokens: Record<string, string> = {
     background: t.bg,
     foreground: t.ink,

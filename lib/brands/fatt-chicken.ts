@@ -8,38 +8,34 @@ import type { BrandConfig } from "@/lib/brands/types";
 export const FATT_CHICKEN: BrandConfig = {
   id: "fatt-chicken",
   displayName: "Fatt Chicken x Slim Pig",
-  headerSub: "福鸡饭 · Siam Paragon 4F, Eatelier",
+  headerSub: "Siam Paragon 4F, Bangkok",
   storeName: "Siam Paragon",
   defaultUiLanguage: "en",
-  defaultPostLanguage: "zh",
-  /** Colours taken from the client logo. */
+  /** Red, as the client asked. The logo itself is black. */
   theme: {
-    "bg": "#fafafa",
+    "bg": "#fdf6f5",
     "card": "#ffffff",
-    "ink": "#000000",
-    "mute": "#5c5c5c",
-    "line": "#e2e2e2",
-    "deep": "#000000",
-    "accentSoft": "#ececec"
+    "ink": "#2a1515",
+    "mute": "#7d5b59",
+    "line": "#f0dad7",
+    "deep": "#c4161c",
+    "accentSoft": "#fbe5e3"
   },
   logo: { src: "/brands/fatt-chicken.png", width: 447, height: 176 },
   postRules: {
     area: "暹罗百丽宫",
-    titleWords: ["泰餐", "曼谷", "暹罗", "百丽宫", "Siam", "Bangkok", "กรุงเทพ", "สยาม"],
+    titleWords: ["泰餐", "曼谷", "暹罗", "百丽宫", "Siam Paragon"],
     nameWords: ["福鸡饭", "Fatt Chicken"],
-    placeWords: ["百丽宫", "Siam Paragon", "สยามพารากอน"],
-    locationLine: {
-      zh: "📍 福鸡饭 Fatt Chicken｜暹罗百丽宫 4 楼\n⏰ 10:00–22:00",
-      en: "📍 Fatt Chicken x Slim Pig, Siam Paragon 4F, Bangkok\n⏰ 10:00–22:00",
-      th: "📍 Fatt Chicken x Slim Pig สยามพารากอน ชั้น 4 กรุงเทพฯ\n⏰ 10:00–22:00"
-    },
+    placeWords: ["暹罗百丽宫", "百丽宫", "Siam Paragon"],
+    name: "福鸡饭",
+    address: "暹罗百丽宫 4楼",
+    floor: "4楼",
+    hours: "10:00–22:00",
   },
   ui: {
     "zh": {
       "dianpingFallback": "如果没有打开，请点这里进入店铺页。",
       "name": "福鸡饭",
-      "coverTag": "封面",
-      "postLanguage": "笔记语言",
       "fail": "写的时候出了点问题，请再试一次。",
       "limit": "尝试太频繁了，请稍等一下再试。",
       "removePhoto": "删除照片"
@@ -47,8 +43,6 @@ export const FATT_CHICKEN: BrandConfig = {
     "en": {
       "dianpingFallback": "If it did not open, tap here to open the shop page.",
       "name": "Fatt Chicken x Slim Pig",
-      "coverTag": "Cover",
-      "postLanguage": "Post language",
       "fail": "Something went wrong while writing. Please try again.",
       "limit": "Too many tries at once. Please wait a moment and try again.",
       "removePhoto": "Remove photo"
@@ -56,8 +50,6 @@ export const FATT_CHICKEN: BrandConfig = {
     "th": {
       "dianpingFallback": "หากไม่เปิด ให้แตะที่นี่เพื่อเปิดหน้าร้าน",
       "name": "Fatt Chicken x Slim Pig",
-      "coverTag": "ปก",
-      "postLanguage": "ภาษาของโพสต์",
       "fail": "เกิดข้อผิดพลาดระหว่างเขียน กรุณาลองอีกครั้ง",
       "limit": "ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่",
       "removePhoto": "ลบรูป"
@@ -107,7 +99,7 @@ export const FATT_CHICKEN: BrandConfig = {
   ],
   q2: [
     {
-      "en": "Hainanese Poached Chicken Rice",
+      "en": "Hainanese Chicken Rice",
       "th": "ข้าวมันไก่สิงคโปร์",
       "zh": "海南鸡饭",
       "promptZh": "海南鸡饭",
@@ -236,58 +228,6 @@ export const FATT_CHICKEN: BrandConfig = {
       "zh": "其他"
     }
   ],
-  q4: [
-    {
-      "en": "Google Maps",
-      "th": "Google Maps",
-      "zh": "谷歌地图"
-    },
-    {
-      "en": "RedNote",
-      "th": "RedNote (เสี่ยวหงซู)",
-      "zh": "小红书"
-    },
-    {
-      "en": "Dianping",
-      "th": "Dianping",
-      "zh": "大众点评"
-    },
-    {
-      "en": "Instagram",
-      "th": "Instagram",
-      "zh": "Instagram"
-    },
-    {
-      "en": "Facebook",
-      "th": "Facebook",
-      "zh": "Facebook"
-    },
-    {
-      "en": "TikTok",
-      "th": "TikTok",
-      "zh": "TikTok"
-    },
-    {
-      "en": "Douyin",
-      "th": "Douyin",
-      "zh": "抖音"
-    },
-    {
-      "en": "Friend recommendation",
-      "th": "เพื่อนแนะนำ",
-      "zh": "朋友推荐"
-    },
-    {
-      "en": "Walk in",
-      "th": "เดินผ่านมาเจอ",
-      "zh": "路过进店"
-    },
-    {
-      "en": "Others",
-      "th": "อื่นๆ",
-      "zh": "其他"
-    }
-  ],
   q5QuickPicks: [
     "TH",
     "SG",
@@ -406,13 +346,13 @@ export const FATT_CHICKEN: BrandConfig = {
   promptFacts: [
     "Name: Fatt Chicken x Slim Pig (Chinese name 福鸡饭; Slim Pig is 瘦香猪). An Asian restaurant on the 4th floor of Siam Paragon known for Singaporean Hainanese chicken rice and Hong Kong-style roast meats (一家位于暹罗百丽宫4楼、主打新加坡海南鸡饭和港式烧腊的亚洲餐厅).",
     "Location: Siam Paragon (暹罗百丽宫), 4th floor, Zone Eatelier in the Nextopia area, Bangkok. BTS Siam station connects directly to Siam Paragon.",
-    "Opening hours: 10:00–22:00. Include the opening hours in the post.",
+    "Opening hours: 10:00–22:00.",
     "Brand story: founded by the Singaporean celebrity chef Enoch Teo (新加坡籍明星主厨 Chef Enoch Teo), who brought the food culture and home flavours he grew up with to Bangkok and developed his own Thai-Singaporean style of chicken rice.",
     "Google rating: 4.9.",
     "More facts: Chinese menu, easy to order; signature Hainanese chicken rice (poached or fried), Hong Kong honey char siu, crispy roast pork, Bak Kut Teh and Singapore chilli crab; lunch sets; good value for money; very good service.",
     "Selling points: signature Singaporean flavours (Hainanese chicken rice with tender, juicy chicken, fragrant rice and special dipping sauces); a wide variety of Asian dishes; great value for money with generous portions and affordable lunch sets with customizable options; convenient location on the 4th floor of Siam Paragon for meals with family, friends and colleagues.",
     "Story angles you may use (pick the one that fits the guest best; use an angle that names a dish only if the guest picked or described it): is the Hainanese chicken rice at Siam Paragon worth a special trip; what to order for two (Hainanese chicken rice, char siu and crispy roast pork, XO turnip cake); lunch on the 4th floor after shopping at Siam Paragon, with a Chinese menu; craving familiar flavours after days of Thai food; is this 4.9-star chicken rice restaurant really worth it.",
-    "Search keywords to work in naturally (Chinese posts). Main: 曼谷鸡饭, 福鸡饭, 暹罗百丽宫美食, 曼谷必吃. Secondary, use at most one: 曼谷必打卡海南鸡饭, 新加坡泰餐融合菜, 暹罗百丽宫美食攻略."
+    "Search keywords to work in naturally (Chinese posts). Main: 曼谷鸡饭, 福鸡饭, 暹罗百丽宫美食. Secondary, use at most one: 曼谷必打卡海南鸡饭, 新加坡泰餐融合菜, 暹罗百丽宫美食攻略."
   ],
   promptDoNot: [
     "Do not add anything about the chef beyond the brand story above: no awards, Michelin stars, TV shows or competitions.",

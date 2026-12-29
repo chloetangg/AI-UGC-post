@@ -108,6 +108,7 @@ async function main() {
     captionParagraphs: ["来福鸡饭吃了一顿。", "海南白切鸡饭鸡肉很嫩，鸡饭很香。", "就在暹罗百丽宫四楼，下次还来。"],
     mainTitle: "百丽宫海南鸡饭",
     subTitle: "鸡肉很嫩米饭很香",
+    coverPhotoOrder: [7, 0],
   };
   globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const target = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
@@ -129,21 +130,20 @@ async function main() {
   const { POST: generateRoute } = await load("app/api/b/[brandId]/generate/route.ts");
   const { POST: eventsRoute } = await load("app/api/b/[brandId]/events/route.ts");
   const { listBrandIds, getBrandConfig } = await import("../lib/brands/registry");
-  const { enforcePostRules, pickBrandDiscoveryMention } = await import("../lib/brands/post-rules");
+  const { brandDishNames, enforcePostRules, MAX_SENTENCES, planPost } = await import("../lib/brands/post-rules");
   const { buildBrandPrompt, pickBrandHashtags } = await import("../lib/brands/prompt");
   const { isCoverTemplateId, coverTemplatesForPhotos } = await import("../lib/cover/post-layout");
   const params = { params: Promise.resolve({ brandId: BRAND }) };
 
   const answers = {
     uiLanguage: "zh" as const,
-    postLanguage: "zh" as const,
-    q4: "RedNote",
+    q4: "Rednote" as const,
     q4Other: "",
     q5: "SG",
     q6: "฿1,000–1,200",
     q6Amount: null,
     q1: ["Tender Hainanese chicken"],
-    q2: ["Hainanese Poached Chicken Rice"],
+    q2: ["Hainanese Chicken Rice"],
     q2Other: "",
     q3: "鸡肉很嫩，鸡饭很香，蘸酱也很好吃",
     q8: "Ann",
@@ -181,8 +181,9 @@ async function main() {
   const first = await generate({ submissionId: id(10), actionId: id(20), reviewId: id(1) });
   const post = first.body.post ?? {};
   check("2. the reply has 3 titles, a caption, cover words and 5 hashtags", first.status === 200 && (post.titles as string[]).length === 3 && !!post.caption && !!post.coverTitle && (post.hashtags as string[]).length === 5, first);
+  check("2. cover photo order only has photos the guest sent", JSON.stringify(post.coverPhotoIndexes) === "[0]", post);
   const submission = rows("submissions")[0] ?? {};
-  check("2. answers saved once in submissions", rows("submissions").length === 1 && submission.servedBy === "Ann" && submission.origin === "SG" && submission.discoverySource === "RedNote" && typeof submission.mealExpenseThb === "number", submission);
+  check("2. answers saved once in submissions", rows("submissions").length === 1 && submission.servedBy === "Ann" && submission.origin === "SG" && submission.discoverySource === "Rednote" && typeof submission.mealExpenseThb === "number", submission);
   const generation = rows("generations")[0] ?? {};
   const reasons = (generation.recommendTo ?? []) as string[];
   const allowed = getBrandConfig(BRAND)!.q2.find((option) => option.en === answers.q2[0])?.reasonsZh ?? [];
@@ -226,38 +227,61 @@ async function main() {
   process.env.MONGODB_DB_NAME = DB;
   check("6. a Baan Ying database name, or none, is refused", wrong === 503 && none === 503 && [...mongo.dbs.keys()].join() === DB, { wrong, none });
 
-  // 7. Post rules, for every brand.
+  // 7. Post rules, for every brand, over many random plans.
+  const { sentenceSpans } = await import("../lib/caption-story");
+  const { countCoverUnits } = await import("../lib/cover/cover-rules");
+  const { countEmojis } = await import("../lib/caption-emoji");
+  const { stripGeneratedLocationTime } = await import("../lib/locations");
   const has = (text: string, words: string[]) => words.some((word) => text.toLowerCase().includes(word.toLowerCase()));
+  const nothingBefore = { caption: "", cover: "" };
   for (const brandId of listBrandIds()) {
     const brand = getBrandConfig(brandId)!;
-    const { area, titleWords, nameWords, placeWords, locationLine } = brand.postRules;
+    const { area, titleWords, nameWords, placeWords, name, hours } = brand.postRules;
+    const dish = brand.q2[0].promptZh!;
+    const second = brand.q2[1].promptZh!;
     const tagSets = Array.from({ length: 200 }, () => pickBrandHashtags(brand));
     check(`7. ${brandId}: always 5 different hashtags with the brand hashtag, not always first`, tagSets.every((tags) => tags.length === 5 && new Set(tags).size === 5 && tags.includes(brand.hashtags.fixed[0])) && tagSets.some((tags) => tags[0] !== brand.hashtags.fixed[0]));
-    const bare = enforcePostRules(brand, "zh", {
-      titles: ["鸡肉真的很嫩", "店员很热情", "下次还来"],
-      caption: "菜很好吃，米饭很香。\n\n店员很热情。",
-      coverTitle: "鸡肉真的很嫩",
-      coverSubtitle: "米饭也很香",
-    });
-    check(`7. ${brandId}: place words in all titles and the cover, one title names ${area}`, bare.titles.every((title) => has(title, titleWords)) && bare.titles.some((title) => has(title, placeWords)) && has(bare.coverTitle + bare.coverSubtitle, titleWords) && !JSON.stringify(bare.titles).includes("｜"), bare);
-    check(`7. ${brandId}: emoji and location line added`, /\p{Extended_Pictographic}/u.test(bare.caption.split("📍")[0]) && bare.caption.endsWith(locationLine.zh), bare);
-    const complete = `在${placeWords[0]}吃${nameWords[0]}。菜很好吃。`;
-    check(`7. ${brandId}: no second location line when the caption has name and place`, !enforcePostRules(brand, "zh", { ...bare, caption: complete }).caption.includes("📍"));
-    for (const postLanguage of ["en", "th"] as const) {
-      const other = enforcePostRules(brand, postLanguage, { titles: ["A", "B", "C"], caption: "Good food.", coverTitle: "Good", coverSubtitle: "Food" });
-      check(`7. ${brandId} ${postLanguage}: no Chinese added`, other.titles.join() === "A,B,C" && other.caption === `Good food.\n\n${locationLine[postLanguage]}`, other);
-    }
-    check(`7. ${brandId}: the model is told the three place words`, buildBrandPrompt({ brand, answers: { ...answers, q2: [brand.q2[0].en] }, photoCount: 1 }).includes(`泰餐 / 曼谷 / ${area}`));
+
+    const plans = Array.from({ length: 300 }, () => planPost(brand, { source: "Rednote", note: answers.q3, previous: nothingBefore }));
+    const long = `${dish}很香。${second}也很好吃。店员很热情。环境很舒服。点菜很方便。上菜很快。味道很正宗。位置很好找。价格也合适。整体很满意。`;
+    const posts = plans.map((plan) => ({
+      plan,
+      post: enforcePostRules(brand, plan, {
+        titles: [`${area}${dish}很香`, "店员很热情", "有点贵"],
+        caption: long,
+        coverTitle: dish,
+        coverSubtitle: "店员很热情很周到",
+        coverPhotoIndexes: [0],
+      }, answers.q3),
+    }));
+    const broken = (test: (item: (typeof posts)[number]) => boolean) => posts.find((item) => !test(item));
+    const rule = (label: string, test: (item: (typeof posts)[number]) => boolean) => check(`7. ${brandId}: ${label}`, !broken(test), broken(test));
+    rule("a place word in every title and on the cover, one title names the area", ({ post }) => post.titles.every((title) => has(title, titleWords)) && post.titles.some((title) => has(title, placeWords)) && has(post.coverTitle + post.coverSubtitle, titleWords));
+    rule("no title runs a place into a dish name, or complains", ({ post }) => !post.titles.some((title) => title.includes(`${area}${dish}`) || title.includes("贵")));
+    rule("a title with an emoji and one without", ({ post }) => post.titles.some((title) => countEmojis(title) > 0) && post.titles.some((title) => countEmojis(title) === 0));
+    rule("the cover's main line is not a dish name, and both lines fit", ({ post }) => !has(post.coverTitle, brandDishNames(brand)) && countCoverUnits(post.coverTitle) <= 10 && countCoverUnits(post.coverSubtitle) <= 15);
+    rule(`at most ${MAX_SENTENCES} sentences, no emoji before punctuation`, ({ post }) => sentenceSpans(stripGeneratedLocationTime(post.caption.replace(`${name}\n📍`, "📍").replace("这家店就在", "这家分店就在").replace("🍠", "红薯"))).length <= MAX_SENTENCES && !/\p{Extended_Pictographic}\uFE0F?[。，！]/u.test(post.caption));
+    rule("name and place are in every caption, with 📍 when it goes at the end", ({ post, plan }) => has(post.caption, nameWords) && has(post.caption, placeWords) && (plan.placement === "inline" || post.caption.includes("📍")) && !post.caption.includes("Baan Ying"));
+    rule("小🍠 instead of 小红书", ({ post }) => !JSON.stringify(post).includes("小红书"));
+    check(`7. ${brandId}: both places for the address and both ways to write the hours come up`, new Set(plans.map((plan) => plan.placement)).size === 2 && posts.some(({ post }) => post.caption.includes(hours)) && posts.some(({ post }) => /\d(?:am|pm)/.test(post.caption)));
+    const atEnd = posts.find(({ plan }) => plan.placement === "standalone")!.post.caption;
+    const inStory = `${name}在${placeWords[0]}，很好找。`;
+    check(`7. ${brandId}: the next version puts the address in the other place`, planPost(brand, { source: "", note: "", previous: { caption: atEnd, cover: "" } }).placement === "inline" && planPost(brand, { source: "", note: "", previous: { caption: inStory, cover: "" } }).placement === "standalone");
+    check(`7. ${brandId}: no second address when the story has it`, !enforcePostRules(brand, { ...plans[0], placement: "inline" }, { ...posts[0].post, caption: `${inStory}菜很好吃。` }).caption.includes("📍"));
+    check(`7. ${brandId}: after a cover with a dish, the next one is not about a dish`, Array.from({ length: 60 }, () => planPost(brand, { source: "", note: "", previous: { caption: "", cover: `${dish}很香` } })).every((plan) => plan.coverFocus !== "dish"));
+    const prompt = buildBrandPrompt({ brand, answers: { ...answers, q1: [brand.q1[0].en], q2: [brand.q2[0].en] }, plan: plans[0], photoCount: 1 });
+    check(`7. ${brandId}: the model gets the place words and the length rule`, prompt.includes(`泰餐 / 曼谷 / ${area}`) && prompt.includes("60 to 120 Chinese characters") && !prompt.includes("Baan Ying"));
   }
 
   // 8. How the guest came: the Baan Ying rule and words.
   const brand = getBrandConfig(BRAND)!;
-  const mention = (source: string, random: number, previousCaption = "", language: "zh" | "en" = "zh") =>
-    pickBrandDiscoveryMention({ source, note: answers.q3, previousCaption, language }, () => random);
-  check("8. words per source", mention("RedNote", 0) === "小红薯推荐" && mention("Google Maps", 0) === "网上评价很高分" && mention("Dianping", 0) === "网上评价很高分" && mention("Friend recommendation", 0) === "朋友推荐" && mention("Walk in", 0) === "路过进店");
-  check("8. nothing for the other sources, English posts, or above one in three", ["Instagram", "Facebook", "TikTok", "Douyin", "Others"].every((source) => mention(source, 0) === "") && mention("RedNote", 0, "", "en") === "" && mention("RedNote", 0.34) === "");
-  check("8. never two in a row", mention("RedNote", 0, "看到小🍠推荐来的。") === "");
-  const mentioned = enforcePostRules(brand, "zh", { titles: ["曼谷A", "泰餐B", "暹罗百丽宫C"], caption: "福鸡饭在暹罗百丽宫。鸡肉很嫩。", coverTitle: "曼谷鸡饭", coverSubtitle: "很好吃的一顿" }, { discoveryMention: "小红薯推荐" });
+  const mention = (source: string, random: number, caption = "") =>
+    planPost(brand, { source, note: answers.q3, previous: { caption, cover: "" } }, () => random).discoveryMention;
+  check("8. words per source", mention("Rednote", 0) === "小红薯推荐" && mention("Google Maps", 0) === "网上评价很高分" && mention("Dianping", 0) === "网上评价很高分" && mention("Friend recommendation", 0) === "朋友推荐" && mention("Walk-in", 0) === "路过进店");
+  check("8. nothing for Others, or above one in three", mention("Others", 0) === "" && mention("Rednote", 0.34) === "");
+  check("8. never two in a row", mention("Rednote", 0, "看到小🍠推荐来的。") === "");
+  const plan = planPost(brand, { source: "Rednote", note: answers.q3, previous: nothingBefore }, () => 0);
+  const mentioned = enforcePostRules(brand, plan, { titles: ["曼谷A", "泰餐B", "暹罗百丽宫C"], caption: "福鸡饭在暹罗百丽宫。鸡肉很嫩。", coverTitle: "曼谷这顿很舒服", coverSubtitle: "很好吃的一顿", coverPhotoIndexes: [0] });
   check("8. 小🍠推荐 reaches the caption", mentioned.caption.includes("小🍠推荐"), mentioned.caption);
 
   // 9. The Baan Ying covers.

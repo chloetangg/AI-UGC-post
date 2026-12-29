@@ -5,26 +5,19 @@ import { ExperienceNoteField } from "@/components/experience/ExperienceNoteField
 import { ChoiceChip } from "@/components/preferences/ChoiceChip";
 import { useLanguage } from "@/components/providers/language-provider";
 import { Input } from "@/components/ui/input";
-import { MenuSelect } from "@/components/ui/menu-select";
 import { countWords, OTHER_MAX_LENGTH, OVER_RANGE, Q3_MAX_LENGTH, type BrandAnswers } from "@/lib/brands/answers";
-import { withBrandName, type BrandConfig, type BrandOption, type PostLanguage, type UiLanguage } from "@/lib/brands/types";
+import { withBrandName, type BrandConfig, type BrandOption, type UiLanguage } from "@/lib/brands/types";
 import { interpolate } from "@/lib/i18n";
 import { amountFromCents, centsFromCurrencyInput, formatMealExpense } from "@/lib/meal-expense";
+import { DISCOVERY_SOURCES } from "@/types/content";
 import { CountryField } from "./country-field";
 import { PhotoField, type Photo } from "./photo-field";
 
 export type ReviewFormState = Omit<BrandAnswers, "uiLanguage">;
 type Question = "q1" | "q2" | "q3" | "q4" | "q5" | "q6" | "q7";
 
-const POST_LANGUAGE_OPTIONS = [
-  { value: "zh", label: "中文" },
-  { value: "en", label: "English" },
-  { value: "th", label: "ไทย" },
-];
-
-export function emptyForm(brand: BrandConfig): ReviewFormState {
+export function emptyForm(): ReviewFormState {
   return {
-    postLanguage: brand.defaultPostLanguage,
     q1: [],
     q2: [],
     q2Other: "",
@@ -56,7 +49,7 @@ function toggle(list: string[], value: string) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
-/** The page of app/c/[campaignId]/experience, with the brand's questions and the README's post language. */
+/** The page of app/c/[campaignId]/experience, with the brand's options. */
 export function ReviewForm({
   ref,
   brand,
@@ -137,9 +130,16 @@ export function ReviewForm({
       </Section>
 
       <Section id="q4" title={t.experience.qSourceTitle}>
-        {chips(brand.q4, (value) => form.q4 === value, (value) =>
-          onChange({ q4: form.q4 === value ? "" : value, q4Other: "" }),
-        )}
+        <div className="flex flex-wrap gap-2">
+          {DISCOVERY_SOURCES.map((option) => (
+            <ChoiceChip
+              key={option}
+              label={t.options.discoverySources[option]}
+              selected={form.q4 === option}
+              onClick={() => onChange({ q4: form.q4 === option ? "" : option, q4Other: "" })}
+            />
+          ))}
+        </div>
         {form.q4 === "Others" ? (
           <Input
             value={form.q4Other}
@@ -202,16 +202,6 @@ export function ReviewForm({
           placeholder={t.experience.qStaffPlaceholder}
           maxLength={brand.q8MaxLength}
           onChange={(event) => onChange({ q8: event.target.value })}
-        />
-      </Section>
-
-      <Section id="postLanguage" title={text.postLanguage}>
-        <MenuSelect
-          value={form.postLanguage}
-          placeholder={text.postLanguage}
-          aria-label={text.postLanguage}
-          options={POST_LANGUAGE_OPTIONS}
-          onChange={(value) => onChange({ postLanguage: value as PostLanguage })}
         />
       </Section>
 

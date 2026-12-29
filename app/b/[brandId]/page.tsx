@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export async function generateViewport({ params }: Props): Promise<Viewport> {
   const brand = brandForRequest((await params).brandId);
-  return brand ? { themeColor: brand.theme.bg } : {};
+  return brand?.theme ? { themeColor: brand.theme.bg } : {};
 }
 
 /** Guest page that the table QR code opens: /b/<brandId>. Only on the deployment whose BRAND_ID matches. */

@@ -80,7 +80,6 @@ export async function saveGeneration(input: {
     recommendedDishOther: answers.q2Other,
     recommendTo: input.dishReasons.map((item) => item.reason),
     diningExperienceNote: answers.q3,
-    postLanguage: answers.postLanguage,
     aiUsage: {
       model: cost.model || "unknown",
       inputTokens: cost.inputTokens,

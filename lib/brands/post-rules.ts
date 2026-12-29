@@ -1,63 +1,216 @@
-import type { BrandConfig, PostLanguage } from "@/lib/brands/types";
-import { ensureCaptionEmojis } from "@/lib/caption-emoji";
-import { fitCoverLength } from "@/lib/cover/cover-length";
+import type { BrandConfig } from "@/lib/brands/types";
+import {
+  closeEmojiEndings,
+  countEmojis,
+  ensureCaptionEmojis,
+  fixFruitEmojisInTitles,
+  spaceAfterEmoji,
+  tidyEmojiPunctuation,
+} from "@/lib/caption-emoji";
+import { applyCaptionLayout, pickCaptionLayout, repairOpening, type CaptionLayoutId } from "@/lib/caption-layout";
+import { sentenceSpans } from "@/lib/caption-story";
+import { rewriteCompliantText } from "@/lib/compliance";
+import { COVER_MAIN_LIMIT, COVER_SUB_LIMIT, fitCoverLength } from "@/lib/cover/cover-length";
+import { countCoverUnits } from "@/lib/cover/cover-rules";
 import { ensureDiscoveryMention, finishDiscoveryMention, pickDiscoveryMention } from "@/lib/discovery-mention";
+import { isComplaintLine } from "@/lib/evidence-priority";
 import { stripAllHashtagsFromCaption } from "@/lib/hashtags";
+import { dropInventedChance, dropInventedDetails } from "@/lib/invented-details";
+import { pickLocationStyle, shortFloor, twelveHourText, type LocationStyle } from "@/lib/location-style";
+import {
+  detectLocationTimeFormat,
+  pickNextLocationPlacement,
+  pickNextLocationTimeFormat,
+  renderLocationTimeSection,
+  type LocationPlacement,
+  type LocationTimeFormatId,
+} from "@/lib/locations";
+import { dropRepeatedClauses, repairAwkwardPhrases } from "@/lib/natural-phrases";
 import { ensureCoverPlaceKeyword, ensurePlaceKeyword } from "@/lib/place-keyword";
+import { pickTitleEmoji } from "@/lib/title-formats";
 
 export type BrandPost = {
   titles: [string, string, string];
   caption: string;
   coverTitle: string;
   coverSubtitle: string;
+  /** Every photo, the best cover photo first. */
+  coverPhotoIndexes: number[];
 };
 
-/** The brand sheets spell two of the sources differently from lib/discovery-mention.ts. */
-const BAAN_YING_SOURCE: Record<string, string> = { RedNote: "Rednote", "Walk in": "Walk-in" };
+/** What the cover's main line is about. Only "dish" may name a dish. */
+export const COVER_FOCUSES = ["feeling", "liked", "dish"] as const;
+export type CoverFocus = (typeof COVER_FOCUSES)[number];
 
-/** The Baan Ying rule: about one Chinese post in three says how the guest came, never two in a row. */
-export function pickBrandDiscoveryMention(
-  input: { source: string; note: string; previousCaption: string; language: PostLanguage },
-  random?: () => number,
-) {
-  if (input.language !== "zh") return "";
-  return pickDiscoveryMention({ ...input, source: BAAN_YING_SOURCE[input.source] ?? input.source }, random);
+/** Drawn once per post, before the model writes, so two posts from one restaurant do not look alike. */
+export type PostPlan = {
+  layout: CaptionLayoutId;
+  placement: LocationPlacement;
+  format: LocationTimeFormatId;
+  inlineHours: boolean;
+  style: LocationStyle;
+  coverFocus: CoverFocus;
+  discoveryMention: string;
+};
+
+export const MAX_SENTENCES = 8;
+const MAX_TITLE_UNITS = 20;
+const PLAIN_COVER = "这顿吃得很满足";
+
+function pick<T>(items: readonly T[], random: () => number) {
+  return items[Math.floor(random() * items.length)] ?? items[0];
 }
 
-function includesAny(text: string, words: string[]) {
+/** Chinese dish names of the brand, long ones first. */
+export function brandDishNames(brand: BrandConfig) {
+  const names = brand.q2
+    .filter((option) => option.en !== "Others")
+    .flatMap((option) => [option.zh, option.promptZh ?? "", ...(option.coverZh ?? "").split("/")]);
+  return [...new Set(names.filter(Boolean))].sort((a, b) => b.length - a.length);
+}
+
+/** The Baan Ying draws: layout, 📍 at the end or in the story (the other one next time), and how the guest came. */
+export function planPost(
+  brand: BrandConfig,
+  input: { source: string; note: string; previous: { caption: string; cover: string } },
+  random: () => number = Math.random,
+): PostPlan {
+  const { caption, cover } = input.previous;
+  const { name } = brand.postRules;
+  const previousPlacement = !caption.trim() ? "" : caption.includes("📍") ? "standalone" : "inline";
+  const previousDish = brandDishNames(brand).some((dish) => cover.includes(dish));
+  return {
+    layout: pickCaptionLayout(caption, random),
+    placement: pickNextLocationPlacement(previousPlacement),
+    format: pickNextLocationTimeFormat(detectLocationTimeFormat(caption.replace(`\n${name}\n📍`, "\nBaan Ying\n📍"))),
+    inlineHours: random() < 0.5,
+    style: pickLocationStyle(random),
+    coverFocus: pick(previousDish ? COVER_FOCUSES.filter((focus) => focus !== "dish") : COVER_FOCUSES, random),
+    discoveryMention: pickDiscoveryMention(
+      { source: input.source, note: input.note, previousCaption: caption },
+      random,
+    ),
+  };
+}
+
+function includesAny(text: string, words: readonly string[]) {
   const lower = text.toLowerCase();
   return words.some((word) => lower.includes(word.toLowerCase()));
 }
 
-/**
- * Last check after the model, with the Baan Ying functions: every title and the cover name 泰餐, 曼谷 or the area, one
- * title names the area, the caption has its emoji, and the restaurant's name and place are in it. They work on Chinese;
- * an English or Thai post only gets the location line.
- */
-export function enforcePostRules(
-  brand: BrandConfig,
-  language: PostLanguage,
-  post: BrandPost,
-  input: { discoveryMention?: string; note?: string } = {},
-): BrandPost {
-  const { titleWords, nameWords, placeWords, area, locationLine } = brand.postRules;
-  let { titles, coverTitle, coverSubtitle } = post;
-  let caption = stripAllHashtagsFromCaption(post.caption);
+/** 小红书 counts a Latin letter, digit or space as half a character. */
+function titleUnits(text: string) {
+  return [...text].reduce((sum, char) => sum + (char.charCodeAt(0) < 128 ? 0.5 : 1), 0);
+}
 
-  if (language === "zh") {
-    titles = titles.map((title) => (includesAny(title, titleWords) ? title : ensurePlaceKeyword(title))) as typeof titles;
-    if (!titles.some((title) => includesAny(title, placeWords))) titles = [titles[0], titles[1], `在${area}吃的这顿泰餐`];
-    const cover = { title: coverTitle, subtitle: coverSubtitle };
-    const placed = includesAny(`${coverTitle} ${coverSubtitle}`, titleWords);
-    ({ title: coverTitle, subtitle: coverSubtitle } = placed ? fitCoverLength(cover) : ensureCoverPlaceKeyword(cover));
-    const mention = input.discoveryMention ?? "";
-    caption = finishDiscoveryMention(
-      ensureCaptionEmojis(ensureDiscoveryMention(caption, mention), undefined, input.note),
-      mention,
-    );
+/** 百丽宫鸡饭很香 → 百丽宫这家鸡饭很香: a place is not part of a dish name. */
+function separatePlaceFromDish(brand: BrandConfig, line: string, fits: (text: string) => boolean) {
+  const places = brand.postRules.placeWords.join("|");
+  const next = line.replace(new RegExp(`(${places})\\s*(?=(?:${brandDishNames(brand).join("|")}))`, "i"), "$1这家");
+  return fits(next) ? next : line;
+}
+
+function wording(text: string) {
+  return repairAwkwardPhrases(text).replaceAll("小红书", "小红薯");
+}
+
+/** One title always names the area, all have a place word, and no title carries a complaint. */
+function finishTitles(brand: BrandConfig, titles: BrandPost["titles"]): BrandPost["titles"] {
+  const { area, titleWords, placeWords } = brand.postRules;
+  const spare = [`在${area}吃的这顿泰餐`, "在曼谷吃的一顿泰餐", "这家泰餐吃得很满足"];
+  const fits = (text: string) => titleUnits(text) <= MAX_TITLE_UNITS;
+  let next = titles.map((raw, index) => {
+    let title = wording(rewriteCompliantText(raw, "title"));
+    if (isComplaintLine(title)) return spare[index];
+    if (!fits(title)) title = title.split(/[，,。！!？?｜|：:]/).find((part) => titleUnits(part) >= 5 && fits(part))?.trim() ?? title;
+    if (!includesAny(title, titleWords)) title = ensurePlaceKeyword(title);
+    return separatePlaceFromDish(brand, title, fits);
+  });
+  if (!next.some((title) => includesAny(title, placeWords))) next = [next[0], next[1], spare[0]];
+  // At least one title with an emoji and one without.
+  if (next.every((title) => countEmojis(title) === 0)) next[0] = `${next[0]}${pickTitleEmoji(next[0])}`;
+  if (next.every((title) => countEmojis(title) > 0)) next[2] = next[2].replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim();
+  return fixFruitEmojisInTitles(next as BrandPost["titles"]);
+}
+
+/** The cover says something about the visit. A main line that is only a dish name changes places with the second line. */
+function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; subtitle: string }) {
+  const { titleWords } = brand.postRules;
+  const dishes = brandDishNames(brand);
+  const clean = (text: string, field: "coverTitle" | "coverSubtitle") => {
+    const line = wording(rewriteCompliantText(text, field)).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim();
+    return isComplaintLine(line) ? "" : line;
+  };
+  let title = clean(raw.title, "coverTitle");
+  let subtitle = clean(raw.subtitle, "coverSubtitle");
+  const onlyDish = (line: string) =>
+    includesAny(line, dishes) &&
+    [...dishes, ...titleWords, "这家", "这道", "招牌", "必吃", "推荐", "的"].reduce((rest, word) => rest.replaceAll(word, ""), line).trim() === "";
+  const wrong = (line: string) => !line || onlyDish(line) || (plan.coverFocus !== "dish" && includesAny(line, dishes));
+  if (wrong(title)) {
+    const swapped = !wrong(subtitle) && countCoverUnits(subtitle) <= COVER_MAIN_LIMIT;
+    if (swapped) [title, subtitle] = [subtitle, title];
+    else if (!title || onlyDish(title)) [title, subtitle] = [PLAIN_COVER, subtitle || title];
   }
-  if (!includesAny(caption, nameWords) || !includesAny(caption, placeWords)) {
-    caption = `${caption}\n\n${locationLine[language]}`;
-  }
-  return { titles, caption, coverTitle, coverSubtitle };
+  const cover = fitCoverLength({ title, subtitle: subtitle || "这顿吃下来很舒服" });
+  const placed = includesAny(`${cover.title} ${cover.subtitle}`, titleWords) ? cover : ensureCoverPlaceKeyword(cover);
+  return {
+    title: separatePlaceFromDish(brand, placed.title, (text) => countCoverUnits(text) <= COVER_MAIN_LIMIT),
+    subtitle: separatePlaceFromDish(brand, placed.subtitle, (text) => countCoverUnits(text) <= COVER_SUB_LIMIT),
+  };
+}
+
+/** Two or more sentences that each open with a dish go on lines of their own. Otherwise null. */
+function dishLines(brand: BrandConfig, story: string) {
+  const opensWithDish = new RegExp(`^[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]*(?:${brandDishNames(brand).join("|")})`, "u");
+  const units = sentenceSpans(story).map((span) => story.slice(span.start, span.end).trim());
+  const isDish = units.map((unit) => opensWithDish.test(unit));
+  const start = isDish.indexOf(true);
+  const end = isDish.findIndex((dish, index) => index > start && !dish);
+  const stop = end < 0 ? units.length : end;
+  if (start < 0 || stop - start < 2) return null;
+  return [units.slice(0, start).join(""), units.slice(start, stop).join("\n"), units.slice(stop).join("")].filter(Boolean).join("\n\n");
+}
+
+/** The place and hours at the end of the post, in one of the 6 Baan Ying forms. */
+export function locationBlock(brand: BrandConfig, format: LocationTimeFormatId) {
+  const { name, address, hours } = brand.postRules;
+  return renderLocationTimeSection(format, address, hours).replace(/^Baan Ying/, name).replace("这家分店", "这家店");
+}
+
+function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: string) {
+  const { nameWords, placeWords, floor, hours } = brand.postRules;
+  const facts = (text: string) => dropInventedDetails(dropInventedChance(text, note), note);
+  let story = stripAllHashtagsFromCaption(raw).replace(/[📍⏰]\uFE0F?\s*/gu, "");
+  story = dropRepeatedClauses(facts(wording(rewriteCompliantText(story, "caption"))));
+  const sentences = sentenceSpans(story);
+  // The line on how they came may still be added below.
+  const room = plan.discoveryMention && !story.includes(plan.discoveryMention) ? MAX_SENTENCES - 1 : MAX_SENTENCES;
+  if (sentences.length > room) story = story.slice(0, sentences[room - 1].end);
+  story = ensureCaptionEmojis(ensureDiscoveryMention(story.trim(), plan.discoveryMention), undefined, note);
+  story = repairOpening(story);
+  story = (plan.layout === "dish-list" ? dishLines(brand, story) : null) ?? applyCaptionLayout(story, plan.layout);
+  story = spaceAfterEmoji(tidyEmojiPunctuation(closeEmojiEndings(story), true));
+
+  const named = includesAny(story, nameWords);
+  let caption = story;
+  // Form F is the one that carries the restaurant's name.
+  if (plan.placement === "standalone") caption = `${story}\n\n${locationBlock(brand, named ? plan.format : "F")}`;
+  else if (!named || !includesAny(story, placeWords)) caption = `${story}\n\n${locationBlock(brand, named ? "A" : "F")}`;
+
+  if (floor && plan.style.floor === "f") caption = caption.replaceAll(floor, shortFloor(floor));
+  if (plan.style.hours === "12h") caption = caption.replaceAll(hours, twelveHourText(hours));
+  return finishDiscoveryMention(caption, plan.discoveryMention);
+}
+
+/** Last check after the model, with the Baan Ying functions. */
+export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: BrandPost, note = ""): BrandPost {
+  const cover = finishCover(brand, plan, { title: post.coverTitle, subtitle: post.coverSubtitle });
+  return {
+    titles: finishTitles(brand, post.titles),
+    caption: finishCaption(brand, plan, post.caption, note),
+    coverTitle: cover.title,
+    coverSubtitle: cover.subtitle,
+    coverPhotoIndexes: post.coverPhotoIndexes,
+  };
 }

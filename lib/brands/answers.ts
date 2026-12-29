@@ -1,15 +1,9 @@
-import {
-  POST_LANGUAGES,
-  UI_LANGUAGES,
-  type BrandConfig,
-  type PostLanguage,
-  type UiLanguage,
-} from "@/lib/brands/types";
+import { UI_LANGUAGES, type BrandConfig, type UiLanguage } from "@/lib/brands/types";
+import { DISCOVERY_SOURCES } from "@/types/content";
 
 /** What the guest answered. Values are the English option values. */
 export type BrandAnswers = {
   uiLanguage: UiLanguage;
-  postLanguage: PostLanguage;
   /** Q4 How do you know about us. */
   q4: string;
   /** Q4 text when "Others" is picked. */
@@ -71,10 +65,8 @@ export function parseBrandAnswers(
   if (!raw || typeof raw !== "object") return { ok: false, error: "Missing answers" };
   const input = raw as Record<string, unknown>;
   const uiLanguage = oneOf(input.uiLanguage, UI_LANGUAGES) ?? brand.defaultUiLanguage;
-  const postLanguage = oneOf(input.postLanguage, POST_LANGUAGES);
-  if (!postLanguage) return { ok: false, error: "Unknown post language" };
 
-  const q4 = oneOf(input.q4, brand.q4.map((option) => option.en));
+  const q4 = oneOf(input.q4, DISCOVERY_SOURCES);
   if (!q4) return { ok: false, error: "Q4 is required" };
   const q4Other = q4 === "Others" ? text(input.q4Other, OTHER_MAX_LENGTH) : "";
   if (q4 === "Others" && !q4Other) return { ok: false, error: "Q4 Others needs text" };
@@ -103,7 +95,7 @@ export function parseBrandAnswers(
   return {
     ok: true,
     answers: {
-      uiLanguage, postLanguage, q4, q4Other, q5, q6, q6Amount, q1: q1 as string[], q2: q2 as string[], q2Other, q3, q8,
+      uiLanguage, q4, q4Other, q5, q6, q6Amount, q1: q1 as string[], q2: q2 as string[], q2Other, q3, q8,
     },
   };
 }
