@@ -54,7 +54,13 @@ export function BrandShell({
                 width={logo.width}
                 height={logo.height}
                 alt={displayName}
-                className={wide ? "h-auto w-full" : "h-11 w-auto"}
+                className={
+                  logo.round
+                    ? "size-9 rounded-full object-cover shadow-sm ring-1 ring-border"
+                    : wide
+                      ? "h-auto w-full"
+                      : "h-11 w-auto"
+                }
               />
             </div>
             <div className="min-w-0 text-left">

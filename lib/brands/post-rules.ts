@@ -55,6 +55,12 @@ export type PostPlan = {
   casing: Record<string, string>;
   /** The restaurant's name in this caption: 福鸡饭 or Fatt Chicken. */
   captionName: string;
+  /** One of the brand's nameIntros, or "". */
+  nameIntro: string;
+  /** How this post writes the address, the opening hours and the station ("" when the brand has no station spellings). */
+  addressText: string;
+  hoursText: string;
+  stationText: string;
 };
 
 export const MAX_SENTENCES = 8;
@@ -63,6 +69,35 @@ const PLAIN_COVER = "这顿吃得很满足";
 
 function pick<T>(items: readonly T[], random: () => number) {
   return items[Math.floor(random() * items.length)] ?? items[0];
+}
+
+/** Another one than in the last version, when there is one. */
+function pickOther(items: readonly string[], previous: string, random: () => number) {
+  const fresh = items.filter((item) => !previous.includes(item));
+  return pick(fresh.length ? fresh : items, random);
+}
+
+/** The brand's own spellings, one of each for the whole post. */
+function pickSpellings(brand: BrandConfig, previous: string, random: () => number) {
+  const { spellings, postRules } = brand;
+  if (!spellings) {
+    return {
+      casing: pickCasing(brand, random),
+      captionName: pickCaptionName(brand, random),
+      addressText: postRules.address,
+      hoursText: postRules.hours,
+      stationText: "",
+    };
+  }
+  const stationText = pickOther(spellings.station.list, previous, random);
+  const address = pickOther(spellings.address, previous, random);
+  return {
+    casing: {},
+    captionName: pickOther(spellings.name.list, previous, random),
+    addressText: new RegExp(`^(?:${spellings.station.words})$`, "iu").test(address) ? stationText : address,
+    hoursText: pickOther(spellings.hours, previous, random),
+    stationText,
+  };
 }
 
 /** Chinese dish names of the brand, long ones first. */
@@ -119,8 +154,8 @@ export function planPost(
       { source: input.source, note: input.note, previousCaption: caption },
       random,
     ),
-    casing: pickCasing(brand, random),
-    captionName: pickCaptionName(brand, random),
+    nameIntro: brand.nameIntros ? pick(brand.nameIntros, random) : "",
+    ...pickSpellings(brand, caption, random),
   };
 }
 
@@ -162,9 +197,14 @@ function addFlag(titles: string[], fits: (text: string) => boolean) {
 /** Eating more than usual, and praise nobody would believe. */
 const TITLE_INVENTED = /[两二三几]碗|再来一碗|连吃|舔盘|光盘/;
 
+/** One per title slot, for a title that cannot be used or that the model did not write. */
+export function spareTitles(brand: BrandConfig): BrandPost["titles"] {
+  return [`在${brand.postRules.area}吃的这顿泰餐`, "在曼谷吃的一顿泰餐", "这家泰餐吃得很满足"];
+}
+
 function finishTitles(brand: BrandConfig, titles: BrandPost["titles"], note: string): BrandPost["titles"] {
-  const { area, titleWords, placeWords } = brand.postRules;
-  const spare = [`在${area}吃的这顿泰餐`, "在曼谷吃的一顿泰餐", "这家泰餐吃得很满足"];
+  const { titleWords, placeWords } = brand.postRules;
+  const spare = spareTitles(brand);
   const fits = (text: string) => titleUnits(text) <= MAX_TITLE_UNITS;
   let next = titles.map((raw, index) => {
     let title = wording(rewriteCompliantText(raw, "title")).replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "").trim();
@@ -200,6 +240,8 @@ function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; s
     else if (!title || onlyDish(title)) [title, subtitle] = [PLAIN_COVER, subtitle || title];
   }
   const cover = fitCoverLength({ title, subtitle: subtitle || "这顿吃下来很舒服" });
+  // A main line that was too long comes back as 曼谷泰餐推荐.
+  if (onlyDish(cover.title)) cover.title = PLAIN_COVER;
   const placed = includesAny(`${cover.title} ${cover.subtitle}`, titleWords) ? cover : ensureCoverPlaceKeyword(cover);
   return {
     title: separatePlaceFromDish(brand, placed.title, (text) => countCoverUnits(text) <= COVER_MAIN_LIMIT),
@@ -220,9 +262,18 @@ function dishLines(brand: BrandConfig, story: string) {
 }
 
 /** The place and hours at the end of the post, in one of the 6 Baan Ying forms. */
-export function locationBlock(brand: BrandConfig, format: LocationTimeFormatId) {
-  const { name, address, hours } = brand.postRules;
-  return renderLocationTimeSection(format, address, hours).replace(/^Baan Ying/, name).replace("这家分店", "这家店");
+export function locationBlock(
+  brand: BrandConfig,
+  format: LocationTimeFormatId,
+  { addressText, hoursText }: Pick<PostPlan, "addressText" | "hoursText"> = {
+    addressText: brand.postRules.address,
+    hoursText: brand.postRules.hours,
+  },
+) {
+  return renderLocationTimeSection(format, addressText, hoursText)
+    .replace(/^Baan Ying/, brand.postRules.name)
+    .replace("这家分店", "这家店")
+    .replace("营业时间是 ⏰ 开到", "⏰ 开到");
 }
 
 const PHOTO_TALK = /照片|图里|图中|图片|随附|拍了/;
@@ -248,8 +299,8 @@ function dropStroll(text: string, note: string) {
  * The place is told once. A later mention of a place word already written, or already in the 📍 block, is taken out:
  * 靠近BTS Asok吃饭很方便 → 吃饭很方便. A clause that only gives the place goes completely.
  */
-function dropRepeatedPlace(brand: BrandConfig, story: string, block: string) {
-  const { address, nameWords, placeWords } = brand.postRules;
+function dropRepeatedPlace(brand: BrandConfig, story: string, address: string, block: string) {
+  const { nameWords, placeWords } = brand.postRules;
   const HELD = "\uE001";
   const tokens = [...new Set([...placeWords, "BTS"])].sort((a, b) => b.length - a.length);
   const told = (text: string) => tokens.filter((word) => text.toLowerCase().includes(word.toLowerCase()));
@@ -295,12 +346,39 @@ function dropRepeatedDish(brand: BrandConfig, story: string) {
     .join("");
 }
 
+/** An address the model wrote in its own way becomes the drawn one, and one that is a sentence of its own gets 店在. */
+function writeDrawnAddress(brand: BrandConfig, plan: PostPlan, story: string) {
+  if (!brand.spellings) return story;
+  const { addressText } = plan;
+  const text = story.includes(addressText) ? story : story.replace(new RegExp(brand.spellings.addressWords, "iu"), () => addressText);
+  return sentenceSpans(text).reduceRight((rest, { start }) => {
+    const after = rest.slice(start);
+    const bare = after.startsWith(addressText) && /^\s*(?:[，,。！!\p{Extended_Pictographic}]|$)/u.test(after.slice(addressText.length));
+    return bare ? `${rest.slice(0, start)}店在${after}` : rest;
+  }, text);
+}
+
+/** The name and the station as drawn for this post. The drawn address keeps its own spelling. */
+function applySpellings(brand: BrandConfig, plan: PostPlan, text: string) {
+  const { spellings } = brand;
+  if (!spellings) return text;
+  return text
+    .split(plan.addressText)
+    .map((part) =>
+      part
+        .replace(new RegExp(spellings.station.words, "giu"), plan.stationText)
+        .replace(new RegExp(spellings.name.words, "giu"), plan.captionName),
+    )
+    .join(plan.addressText);
+}
+
 function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: string) {
   const { nameWords, placeWords, floor, hours } = brand.postRules;
   const facts = (text: string) => dropInventedDetails(dropInventedChance(text, note), note);
   let story = stripAllHashtagsFromCaption(raw).replace(/[📍⏰]\uFE0F?\s*/gu, "");
   story = repairStory(brand, dropRepeatedClauses(facts(dropStroll(wording(rewriteCompliantText(story, "caption")), note))), note);
-  story = dropRepeatedPlace(brand, story, plan.placement === "standalone" ? brand.postRules.address : "");
+  if (plan.placement === "inline") story = writeDrawnAddress(brand, plan, story);
+  story = dropRepeatedPlace(brand, story, plan.addressText, plan.placement === "standalone" ? plan.addressText : "");
   story = dropRepeatedDish(brand, story);
   const sentences = sentenceSpans(story);
   // The line on how they came may still be added below.
@@ -314,11 +392,11 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
   const named = includesAny(story, nameWords);
   let caption = story;
   // Form F carries the restaurant's name, so it is for a story that does not.
-  if (plan.placement === "standalone") caption = `${story}\n\n${locationBlock(brand, !named ? "F" : plan.format === "F" ? "A" : plan.format)}`;
-  else if (!named || !includesAny(story, placeWords)) caption = `${story}\n\n${locationBlock(brand, named ? "A" : "F")}`;
+  if (plan.placement === "standalone") caption = `${story}\n\n${locationBlock(brand, !named ? "F" : plan.format === "F" ? "A" : plan.format, plan)}`;
+  else if (!named || !includesAny(story, [...placeWords, plan.addressText])) caption = `${story}\n\n${locationBlock(brand, named ? "A" : "F", plan)}`;
 
   if (floor && plan.style.floor === "f") caption = caption.replaceAll(floor, shortFloor(floor));
-  if (plan.style.hours === "12h") caption = caption.replaceAll(hours, twelveHourText(hours));
+  if (plan.style.hours === "12h" && !brand.spellings) caption = caption.replaceAll(hours, twelveHourText(hours));
   caption = caption.replace(new RegExp(nameWords.join("|"), "gi"), plan.captionName);
   return finishDiscoveryMention(caption, plan.discoveryMention);
 }
@@ -326,11 +404,17 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 /** Last check after the model, with the Baan Ying functions. */
 export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: BrandPost, note = ""): BrandPost {
   const cover = finishCover(brand, plan, { title: post.coverTitle, subtitle: post.coverSubtitle });
+  const spell = (text: string, fits: (next: string) => boolean = () => true) => {
+    const next = applySpellings(brand, plan, applyCasing(text, plan.casing));
+    return fits(next) ? next : text;
+  };
   return {
-    titles: finishTitles(brand, post.titles, note).map((title) => applyCasing(title, plan.casing)) as BrandPost["titles"],
-    caption: applyCasing(finishCaption(brand, plan, post.caption, note), plan.casing),
-    coverTitle: applyCasing(cover.title, plan.casing),
-    coverSubtitle: applyCasing(cover.subtitle, plan.casing),
+    titles: finishTitles(brand, post.titles, note).map((title) =>
+      spell(title, (next) => !brand.spellings || titleUnits(next) <= MAX_TITLE_UNITS),
+    ) as BrandPost["titles"],
+    caption: spell(finishCaption(brand, plan, post.caption, note)),
+    coverTitle: spell(cover.title, (next) => !brand.spellings || countCoverUnits(next) <= COVER_MAIN_LIMIT),
+    coverSubtitle: spell(cover.subtitle, (next) => !brand.spellings || countCoverUnits(next) <= COVER_SUB_LIMIT),
     coverPhotoIndexes: post.coverPhotoIndexes,
   };
 }
