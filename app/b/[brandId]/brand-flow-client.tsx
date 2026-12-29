@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import type { AnalyticsEventType, GenerateActionType } from "@/lib/analytics/types";
 import { clientAnalyticsSessionId } from "@/lib/analytics/track-client";
 import type { BrandPost } from "@/lib/brands/post-rules";
-import type { BrandConfig } from "@/lib/brands/types";
+import { withBrandName, type BrandConfig } from "@/lib/brands/types";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
 import { compressPhotosForGenerate } from "@/lib/compress-photo";
 import { memoCoverPoints } from "@/lib/cover/cover-caption-fit";
@@ -375,7 +375,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
 
         {shown === "review" ? (
           <>
-            <PageTitle title={text.h1} subtitle={text.sub} />
+            <PageTitle title={withBrandName(t.campaign.title, text.name)} subtitle={t.campaign.subtitle} />
             <ReviewForm
               ref={formRef}
               brand={brand}
@@ -388,7 +388,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
               onRestoreMic={restoreMic}
               micRestored={micRestored}
             />
-            <StickyAction onClick={submitForm}>{text.generate}</StickyAction>
+            <StickyAction onClick={submitForm}>{t.upload.generate}</StickyAction>
           </>
         ) : null}
 

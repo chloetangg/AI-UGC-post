@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { useT } from "@/components/providers/language-provider";
 import { interpolate } from "@/lib/i18n";
-import type { BrandUiText } from "@/lib/brands/types";
+import { withBrandName, type BrandUiText } from "@/lib/brands/types";
 
 /** `previewUrl` is the name lib/cover/post-layout.ts reads. */
 export type Photo = { id: string; file: File; previewUrl: string };
@@ -30,7 +30,7 @@ export function PhotoField({
   return (
     <div className="space-y-4">
       <div className="flex items-end justify-between">
-        <p className="text-sm text-muted-foreground">{text.addPhotosSub}</p>
+        <p className="text-sm text-muted-foreground">{t.upload.formats}</p>
         <p className="text-sm font-semibold text-foreground">
           {interpolate(t.upload.count, { count: photos.length, max: MAX_PHOTOS })}
         </p>
@@ -41,7 +41,7 @@ export function PhotoField({
         accept="image/jpeg,image/png,image/webp"
         multiple
         className="sr-only"
-        aria-label={text.addPhotos}
+        aria-label={t.upload.addPhotos}
         onChange={(event) => {
           const { added, rejected } = onAdd(Array.from(event.target.files ?? []));
           if (!rejected) setMessage("");
@@ -58,8 +58,8 @@ export function PhotoField({
           <span className="flex size-14 items-center justify-center rounded-full bg-accent text-primary">
             <ImagePlus className="size-6" />
           </span>
-          <span className="text-base font-semibold">+ {text.addPhotos}</span>
-          <span className="text-center text-sm text-muted-foreground">{text.q7Hint}</span>
+          <span className="text-base font-semibold">+ {t.upload.addPhotos}</span>
+          <span className="text-center text-sm text-muted-foreground">{withBrandName(t.upload.emptyHint, text.name)}</span>
         </button>
       ) : (
         <div className="grid grid-cols-3 gap-2.5">
@@ -86,7 +86,7 @@ export function PhotoField({
             <button
               type="button"
               onClick={pick}
-              aria-label={text.addPhotos}
+              aria-label={t.upload.addPhotos}
               className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-primary/35 bg-card text-primary"
             >
               <ImagePlus className="size-5" />

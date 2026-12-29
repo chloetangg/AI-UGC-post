@@ -25,26 +25,10 @@ export type BrandOption = {
 };
 
 export type BrandUiText = {
-  h1: string;
-  sub: string;
-  many: string;
-  q4: string;
-  q5: string;
-  q6: string;
-  q1: string;
-  q2: string;
-  q3: string;
-  q3Hint: string;
-  q3Placeholder: string;
-  q7: string;
-  q7Hint: string;
-  addPhotos: string;
-  addPhotosSub: string;
+  /** Goes where the Baan Ying texts in lib/i18n.ts say "Baan Ying". */
+  name: string;
   coverTag: string;
-  q8: string;
-  q8Placeholder: string;
   postLanguage: string;
-  generate: string;
   howTitle: string;
   redeem1: string;
   redeem2: string;
@@ -55,6 +39,11 @@ export type BrandUiText = {
   /** Link under the Dianping dialog, in case the app did not open. */
   dianpingFallback: string;
 };
+
+/** A Baan Ying text from lib/i18n.ts with this brand's name in it. Chinese names take no spaces around them. */
+export function withBrandName(text: string, name: string) {
+  return /^[\x00-\x7f]+$/.test(name) ? text.replace("Baan Ying", name) : text.replace(/ ?Baan Ying ?/, name);
+}
 
 /** Used in lib/brands/post-rules.ts and in the prompt. */
 export type BrandPostRules = {

@@ -7,7 +7,7 @@ import { useLanguage } from "@/components/providers/language-provider";
 import { Input } from "@/components/ui/input";
 import { MenuSelect } from "@/components/ui/menu-select";
 import { countWords, OTHER_MAX_LENGTH, OVER_RANGE, Q3_MAX_LENGTH, type BrandAnswers } from "@/lib/brands/answers";
-import type { BrandConfig, BrandOption, PostLanguage, UiLanguage } from "@/lib/brands/types";
+import { withBrandName, type BrandConfig, type BrandOption, type PostLanguage, type UiLanguage } from "@/lib/brands/types";
 import { interpolate } from "@/lib/i18n";
 import { amountFromCents, centsFromCurrencyInput, formatMealExpense } from "@/lib/meal-expense";
 import { CountryField } from "./country-field";
@@ -99,12 +99,12 @@ export function ReviewForm({
 
   return (
     <div ref={ref} className="space-y-7 pb-28">
-      <Section id="q1" title={text.q1} hint={text.many}>
+      <Section id="q1" title={t.experience.q4Title} hint={t.experience.q4Description}>
         {chips(brand.q1, (value) => form.q1.includes(value), (value) => onChange({ q1: toggle(form.q1, value) }))}
         {error("q1", t.experience.chooseManyError)}
       </Section>
 
-      <Section id="q2" title={text.q2} hint={text.many}>
+      <Section id="q2" title={t.experience.q5Title} hint={t.experience.q5Description}>
         {chips(brand.q2, (value) => form.q2.includes(value), (value) =>
           onChange({ q2: toggle(form.q2, value), ...(value === "Others" ? { q2Other: "" } : {}) }),
         )}
@@ -121,10 +121,10 @@ export function ReviewForm({
         {error("q2", form.q2.length ? t.experience.othersError : t.experience.chooseManyError)}
       </Section>
 
-      <Section id="q3" title={text.q3} hint={text.q3Hint}>
+      <Section id="q3" title={t.experience.q7Title}>
         <ExperienceNoteField
           value={form.q3}
-          placeholder={text.q3Placeholder}
+          placeholder={t.experience.q7Placeholder}
           invalid={missing.includes("q3")}
           onChange={(value) => onChange({ q3: value.slice(0, Q3_MAX_LENGTH) })}
           onRestoreMic={onRestoreMic}
@@ -136,7 +136,7 @@ export function ReviewForm({
         {error("q3", t.experience.q7Error)}
       </Section>
 
-      <Section id="q4" title={text.q4}>
+      <Section id="q4" title={t.experience.qSourceTitle}>
         {chips(brand.q4, (value) => form.q4 === value, (value) =>
           onChange({ q4: form.q4 === value ? "" : value, q4Other: "" }),
         )}
@@ -153,7 +153,7 @@ export function ReviewForm({
         {error("q4", form.q4 ? t.experience.othersError : t.experience.chooseOneError)}
       </Section>
 
-      <Section id="q6" title={text.q6}>
+      <Section id="q6" title={t.experience.qExpenseTitle}>
         <div className="flex flex-wrap items-start gap-2">
           {brand.q6.map((range) => (
             <ChoiceChip
@@ -181,25 +181,25 @@ export function ReviewForm({
         {error("q6", form.q6 ? t.experience.qExpenseOverPlaceholder : t.experience.qExpenseError)}
       </Section>
 
-      <Section id="q5" title={text.q5}>
+      <Section id="q5" title={t.experience.qOriginTitle}>
         <CountryField
           brand={brand}
           lang={lang}
           value={form.q5 || null}
           invalid={missing.includes("q5")}
-          label={text.q5}
+          label={t.customer.locationPlaceholder}
           noMatches={t.customer.locationNoMatches}
           onChange={(q5) => onChange({ q5 })}
         />
         {error("q5", t.customer.errors.location)}
       </Section>
 
-      <Section id="q8" title={text.q8} optional={t.common.optional}>
+      <Section id="q8" title={t.experience.qStaffTitle} optional={t.common.optional}>
         <Input
           value={form.q8}
-          aria-label={text.q8}
+          aria-label={t.experience.qStaffTitle}
           autoComplete="off"
-          placeholder={text.q8Placeholder}
+          placeholder={t.experience.qStaffPlaceholder}
           maxLength={brand.q8MaxLength}
           onChange={(event) => onChange({ q8: event.target.value })}
         />
@@ -215,7 +215,7 @@ export function ReviewForm({
         />
       </Section>
 
-      <Section id="q7" title={text.q7} hint={text.q7Hint}>
+      <Section id="q7" title={t.upload.title} hint={withBrandName(t.upload.subtitle, text.name)}>
         <PhotoField photos={photos} text={text} onAdd={onAddPhotos} onRemove={onRemovePhoto} />
         {error("q7", t.upload.requiredError)}
       </Section>
@@ -243,7 +243,7 @@ function Section({
           {title}
           {optional ? <span className="font-normal text-muted-foreground"> {optional}</span> : null}
         </h2>
-        {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+        {hint ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{hint}</p> : null}
       </div>
       {children}
     </section>
