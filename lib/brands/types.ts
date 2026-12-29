@@ -27,7 +27,6 @@ export type BrandOption = {
 export type BrandUiText = {
   h1: string;
   sub: string;
-  rewardLine: string;
   many: string;
   q4: string;
   q5: string;
@@ -88,9 +87,7 @@ export type BrandConfig = {
   headerSub: string;
   /** After the brand name on the rating page, as "Baan Ying · Siam Center". */
   storeName: string;
-  /** Big text on the reward card, e.g. "10%" or "฿100". */
-  rewardBadge: string;
-  /** The offer, in English. The guest reads it in ui.rewardLine. */
+  /** The offer, in English. The guest reads it in ui.redeem3. */
   reward: {
     summary: string;
     minSpendThb: number;

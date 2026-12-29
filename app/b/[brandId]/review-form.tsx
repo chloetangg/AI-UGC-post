@@ -99,11 +99,6 @@ export function ReviewForm({
 
   return (
     <div ref={ref} className="space-y-7 pb-28">
-      <div className="flex items-center gap-4 rounded-3xl bg-accent/70 p-4 text-accent-foreground">
-        <strong className="shrink-0 font-display text-[2rem] font-normal leading-none">{brand.rewardBadge}</strong>
-        <span className="text-sm leading-relaxed">{text.rewardLine}</span>
-      </div>
-
       <Section id="q1" title={text.q1} hint={text.many}>
         {chips(brand.q1, (value) => form.q1.includes(value), (value) => onChange({ q1: toggle(form.q1, value) }))}
         {error("q1", t.experience.chooseManyError)}

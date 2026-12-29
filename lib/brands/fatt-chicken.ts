@@ -10,7 +10,6 @@ export const FATT_CHICKEN: BrandConfig = {
   displayName: "Fatt Chicken x Slim Pig",
   headerSub: "福鸡饭 · Siam Paragon 4F, Eatelier",
   storeName: "Siam Paragon",
-  rewardBadge: "10%",
   reward: {
     "summary": "10% off when you post on RedNote, min. spend ฿1,000 per bill",
     "minSpendThb": 1000,
@@ -43,9 +42,8 @@ export const FATT_CHICKEN: BrandConfig = {
   ui: {
     "zh": {
       "dianpingFallback": "如果没有打开，请点这里进入店铺页。",
-      "h1": "分享这一餐，享 10% 折扣",
+      "h1": "这次福鸡饭用餐体验怎么样？",
       "sub": "回答几个小问题，再上传照片，我们帮你写好小红书笔记。",
-      "rewardLine": "小红书发布评价，即享 10% 折扣（单笔消费满 ฿1,000）",
       "many": "可多选",
       "q4": "你是怎么知道我们的？",
       "q5": "你来自哪里？",
@@ -74,9 +72,8 @@ export const FATT_CHICKEN: BrandConfig = {
     },
     "en": {
       "dianpingFallback": "If it did not open, tap here to open the shop page.",
-      "h1": "Share your meal, get 10% off",
+      "h1": "How was your Fatt Chicken x Slim Pig experience?",
       "sub": "Answer a few quick questions and add your photos. We'll write your RedNote post for you.",
-      "rewardLine": "off your bill when you post on RedNote · min. spend ฿1,000 per bill",
       "many": "Pick as many as you like",
       "q4": "How do you know about us?",
       "q5": "Where are you from?",
@@ -105,9 +102,8 @@ export const FATT_CHICKEN: BrandConfig = {
     },
     "th": {
       "dianpingFallback": "หากไม่เปิด ให้แตะที่นี่เพื่อเปิดหน้าร้าน",
-      "h1": "แชร์มื้อนี้ รับส่วนลด 10%",
+      "h1": "ประสบการณ์ที่ Fatt Chicken x Slim Pig เป็นอย่างไร?",
       "sub": "ตอบคำถามสั้นๆ และเพิ่มรูปของคุณ แล้วเราจะเขียนโพสต์ RedNote ให้คุณ",
-      "rewardLine": "รีวิวบน RedNote รับส่วนลด 10% (ยอดขั้นต่ำ ฿1,000 ต่อบิล)",
       "many": "เลือกได้หลายข้อ",
       "q4": "คุณรู้จักร้านเราจากที่ไหน",
       "q5": "คุณมาจากที่ไหน",
