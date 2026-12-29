@@ -28,7 +28,9 @@ export type BrandUiText = {
   limit: string;
   removePhoto: string;
   /** Link under the Dianping dialog, in case the app did not open. */
-  dianpingFallback: string;
+  dianpingFallback?: string;
+  /** For a brand without Dianping: replaces "Choose Rednote or Dianping." on the share page. */
+  shareSubtitle?: string;
 };
 
 /** A Baan Ying text from lib/i18n.ts with this brand's name in it. Chinese names take no spaces around them. */
@@ -54,6 +56,18 @@ export type BrandPostRules = {
   hours: string;
 };
 
+/** Ways the brand wants its name, address, station and hours written. One of each is drawn per post. */
+export type BrandSpellings = {
+  /** `words` is a regex source for every spelling, in any case. */
+  name: { words: string; list: string[] };
+  /** Used as written, in the 📍 block or in the story. One that is only the station takes the drawn station spelling. */
+  address: string[];
+  /** Regex source for an address the model wrote in its own way; it becomes the drawn one. */
+  addressWords: string;
+  station: { words: string; list: string[] };
+  hours: string[];
+};
+
 export type BrandTheme = {
   /** Light-mode colours. The pages are light only, like the Baan Ying pages. */
   bg: string;
@@ -77,10 +91,23 @@ export type BrandConfig = {
   /** Leave out for the Baan Ying colours. */
   theme?: BrandTheme;
   /** Client logo in public/brands/, trimmed. Shown in the page header. */
-  logo: { src: string; width: number; height: number };
+  logo: {
+    src: string;
+    width: number;
+    height: number;
+    /** A square logo with its own background colour, shown in the Baan Ying header circle. */
+    round?: boolean;
+  };
   postRules: BrandPostRules;
+  /**
+   * Ways to bring up the restaurant's name, as instructions to the model. One is drawn per post, so posts do not all
+   * open the same way. Leave out for 这次来<name>吃.
+   */
+  nameIntros?: string[];
+  /** Leave out to use postRules, with a random letter case for English names. */
+  spellings?: BrandSpellings;
   ui: Record<UiLanguage, BrandUiText>;
-  /** Q1 What do you like the most (multi). */
+  /** Q1 What do you like the most (multi). "Others" has no text box: the guest's own words are in Q3. */
   q1: BrandOption[];
   /** Q2 Most recommended dish (multi). The option with en "Others" means "see their own words". */
   q2: BrandOption[];
@@ -94,8 +121,8 @@ export type BrandConfig = {
   q3MinWords: number;
   /** Q8 maximum characters. */
   q8MaxLength: number;
-  /** Dianping shop id, from the shop link in the brand sheet. */
-  dianpingShopId: string;
+  /** Dianping shop id, from the shop link in the brand sheet. Leave out to offer Rednote only. */
+  dianpingShopId?: string;
   hashtags: {
     fixed: string[];
     pool: string[];

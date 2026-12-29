@@ -42,6 +42,7 @@ export function ShareStep({
   track: (eventType: AnalyticsEventType, metadata: Record<string, string>) => Promise<unknown>;
 }) {
   const t = useT();
+  const { dianpingShopId } = brand;
   const mobile = useSyncExternalStore(noopSubscribe, isMobileDevice, () => false);
   const [platform, setPlatform] = useState<PublishPlatform | null>(null);
   const [open, setOpen] = useState(false);
@@ -79,12 +80,13 @@ export function ShareStep({
   }
 
   function publishDianping() {
+    if (!dianpingShopId) return;
     setShowShopLink(true);
-    const metadata = { platform: "dianping", deviceType: currentDeviceType(), shopId: brand.dianpingShopId };
+    const metadata = { platform: "dianping", deviceType: currentDeviceType(), shopId: dianpingShopId };
     void track("publish_dianping_click", metadata);
     void track("dianping_open_attempt", metadata);
-    if (mobile) openDianpingApp(brand.dianpingShopId);
-    else window.open(dianpingShopUrl(brand.dianpingShopId), "_blank", "noopener,noreferrer");
+    if (mobile) openDianpingApp(dianpingShopId);
+    else window.open(dianpingShopUrl(dianpingShopId), "_blank", "noopener,noreferrer");
   }
 
   async function saveImages() {
@@ -102,11 +104,11 @@ export function ShareStep({
             {t.publish.choosePlatform}
           </h1>
           <p role="status" className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">
-            {message || t.publish.subtitle}
+            {message || (dianpingShopId ? t.publish.subtitle : text.shareSubtitle)}
           </p>
         </div>
 
-        <section className="grid grid-cols-2 gap-3">
+        <section className={cn("grid gap-3", dianpingShopId && "grid-cols-2")}>
           <PlatformCard
             name="小红书"
             englishName="Rednote"
@@ -115,14 +117,16 @@ export function ShareStep({
             disabled={busy}
             onClick={() => choose("xiaohongshu")}
           />
-          <PlatformCard
-            name="大众点评"
-            englishName="Dianping"
-            logoSrc="/publish/dianping.png"
-            selected={platform === "dianping"}
-            disabled={busy}
-            onClick={() => choose("dianping")}
-          />
+          {dianpingShopId ? (
+            <PlatformCard
+              name="大众点评"
+              englishName="Dianping"
+              logoSrc="/publish/dianping.png"
+              selected={platform === "dianping"}
+              disabled={busy}
+              onClick={() => choose("dianping")}
+            />
+          ) : null}
         </section>
 
         {!mobile ? (
@@ -167,7 +171,7 @@ export function ShareStep({
           onPublish={() => void publishRednote()}
         />
       ) : null}
-      {open && platform === "dianping" ? (
+      {open && dianpingShopId && platform === "dianping" ? (
         <CopyModal
           title={t.publish.dianpingGuide.title}
           description={t.publish.dianpingGuide.copyFirst}
@@ -182,7 +186,7 @@ export function ShareStep({
         >
           {showShopLink ? (
             <a
-              href={dianpingShopUrl(brand.dianpingShopId)}
+              href={dianpingShopUrl(dianpingShopId)}
               target="_blank"
               rel="noreferrer"
               className="mt-3 block text-center text-sm font-semibold text-primary underline-offset-2 hover:underline"

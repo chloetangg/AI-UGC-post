@@ -29,8 +29,28 @@ export const FATT_CHICKEN: BrandConfig = {
     placeWords: ["暹罗百丽宫", "百丽宫", "Siam Paragon"],
     name: "福鸡饭",
     address: "暹罗百丽宫 4楼",
-    floor: "4楼",
     hours: "10:00–22:00",
+  },
+  spellings: {
+    name: { words: "福鸡饭|\\bfatt ?chicken\\b", list: ["福鸡饭", "fatt chicken", "Fatt chicken", "Fatt Chicken"] },
+    address: [
+      "暹罗百丽宫 4楼",
+      "暹罗百丽宫 4F",
+      "暹罗百丽宫四楼",
+      "百丽宫4楼",
+      "Siam Paragon 4楼",
+      "Siam Paragon 4F",
+      "siam paragon 4F",
+      "Siam paragon 4楼",
+      "暹罗百丽宫（近Siam bts）",
+      "Siam Paragon 4F（BTS Siam）",
+    ],
+    addressWords: "(?:曼谷)?(?:暹罗百丽宫|百丽宫|Siam ?Paragon)(?:商场|购物中心)?的?\\s*(?:四楼|4 ?楼|4 ?F)(?:\\s*[（(][^）)]*[）)])?",
+    station: {
+      words: "BTS\\s*(?:暹罗(?!百丽宫)|Siam(?!\\s*Paragon))站?|(?:暹罗|Siam)\\s*BTS站?|(?:暹罗|Siam)站",
+      list: ["BTS暹罗", "暹罗BTS", "bts暹罗", "暹罗bts", "Bts暹罗", "BTS Siam", "bts siam", "Bts siam", "Siam站", "暹罗站"],
+    },
+    hours: ["10:00–22:00", "10am–10pm", "早上10点到晚上10点", "开到晚上10点"],
   },
   ui: {
     "zh": {

@@ -62,7 +62,8 @@ export function buildBrandPrompt(input: {
   previous?: PreviousPost;
 }) {
   const { brand, answers, plan, photoCount, reasons = [], previous } = input;
-  const { area, name, address, hours } = brand.postRules;
+  const { area, name } = brand.postRules;
+  const exactly = brand.spellings ? " (write it exactly like this, once)" : "";
   const dishes = answers.q2
     .map((value) => {
       if (value === "Others") return answers.q2Other;
@@ -71,10 +72,10 @@ export function buildBrandPrompt(input: {
       return `${option?.promptZh ?? value}${option?.coverZh ? ` (short: ${option.coverZh})` : ""}${reason ? ` - why: ${reason}` : ""}`;
     })
     .join("; ");
-  const liked = answers.q1.map((value) => brand.q1.find((option) => option.en === value)?.zh ?? value).join("; ");
+  const liked = answers.q1.filter((value) => value !== "Others").map((value) => brand.q1.find((option) => option.en === value)?.zh ?? value).join("; ");
   const location =
     plan.placement === "inline"
-      ? `Say where it is inside the story, in one natural clause in the middle or near the end: ${address}${plan.inlineHours ? `, open ${hours}` : ". Do not write the opening hours"}. No 📍 and no ⏰.`
+      ? `Say where it is inside the story, in one natural clause in the middle or near the end: ${plan.addressText}${exactly}${plan.inlineHours ? `, and the opening hours: ${plan.hoursText}${exactly}` : ". Do not write the opening hours"}. No 📍 and no ⏰.`
       : "The website adds the address and opening hours under your text, so the story must not say it as well: no street, mall, floor, opening hours, 📍 or ⏰. If they liked how easy it is to get there, say that in one short clause, once.";
   const again = previous?.caption
     ? `
@@ -90,7 +91,7 @@ THE GUEST ASKED FOR ANOTHER VERSION. Open differently and use other sentences, t
 THE GUEST'S ANSWERS
 - In their own words: """${answers.q3}"""
 - Recommended dishes: ${dishes}
-- Liked most: ${liked}
+- Liked most: ${liked || "see their own words"}
 - From: ${countryNameEn(answers.q5)}
 ${photoCount ? `- Their photos are attached (${photoCount}): Photo 1 = index 0, Photo 2 = index 1, and so on.` : "- No photos."}
 
@@ -117,7 +118,7 @@ VOICE
 ${plan.discoveryMention ? formatDiscoveryMention(plan.discoveryMention) : "- Do not say how the guest heard about the restaurant, unless they wrote it in their own words."}
 
 PLACE
-- Name the restaurant once, early, inside a sentence about the visit, such as 这次来${name}吃. Never as a statement on its own such as 店是${name}.
+- ${plan.nameIntro ? `Name the restaurant once. In this post ${plan.nameIntro}. Keep that shape, but use the guest's own points and natural words` : `Name the restaurant once, early, inside a sentence about the visit, such as 这次来${name}吃`}. Never as a statement on its own such as 店是${name}.
 - ${location}
 
 TITLES - exactly 3
@@ -147,11 +148,15 @@ Reply with only this JSON. Put each paragraph in its own string, with no line br
 {"titles":["title 1","title 2","title 3"],"captionParagraphs":["paragraph 1","paragraph 2"],"mainTitle":"cover main line","subTitle":"cover second line","coverPhotoOrder":[0]}`;
 }
 
-/** Reads the model's JSON. A reply without 3 titles, a caption or cover words is asked for once more, like bad JSON. */
-export function parseBrandPost(value: unknown, photoCount: number): BrandPost {
+/**
+ * Reads the model's JSON. A reply without 3 titles, a caption or cover words is asked for once more, like bad JSON.
+ * After that, `spares` (one per title slot) fill in for missing titles, so the guest still gets the post.
+ */
+export function parseBrandPost(value: unknown, photoCount: number, spares: readonly string[] = []): BrandPost {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const lines = (list: unknown) => (Array.isArray(list) ? list.map((item) => String(item ?? "").trim()).filter(Boolean) : []);
-  const [first, second, third] = lines(raw.titles);
+  const written = lines(raw.titles);
+  const [first, second, third] = written.length > 0 ? [0, 1, 2].map((slot) => written[slot] ?? spares[slot]) : [];
   const caption = lines(raw.captionParagraphs).join("\n\n");
   const coverTitle = String(raw.mainTitle ?? "").trim();
   if (!third || !caption || !coverTitle) throw new ModelArkError(502, "The post is incomplete", "json_parse", "incomplete");

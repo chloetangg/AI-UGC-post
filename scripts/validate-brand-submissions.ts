@@ -205,10 +205,13 @@ async function main() {
   ];
   check("3. missing ids, Others without text, ฿2,000+ without an amount: 400, no model call", refused.every((item) => item.status === 400) && modelCalls === before, refused);
 
-  // 4. A reply without 3 titles is asked for once more, then fails.
+  // 4. A reply without 3 titles is asked for once more, then spare titles fill in.
   reply = { ...goodReply, titles: ["只有一个"] };
   const incomplete = await generate({ submissionId: id(12), actionId: id(23) });
-  check("4. fewer than 3 titles: one retry, then 502", incomplete.status === 502 && modelCalls === before + 2, { incomplete, calls: modelCalls - before });
+  check("4. fewer than 3 titles: one retry, then 3 different titles with spare ones", incomplete.status === 200 && modelCalls === before + 2 && new Set(incomplete.body.post?.titles as string[]).size === 3, { incomplete, calls: modelCalls - before });
+  reply = { ...goodReply, titles: [] };
+  const untitled = await generate({ submissionId: id(28), actionId: id(29) });
+  check("4. no title at all: one retry, then 502", untitled.status === 502 && modelCalls === before + 4, { untitled, calls: modelCalls - before });
   reply = goodReply;
 
   // 5. Database down: the guest still gets the post.
@@ -261,17 +264,36 @@ async function main() {
     rule("a title with an emoji and one without", ({ post }) => post.titles.some((title) => countEmojis(title) > 0) && post.titles.some((title) => countEmojis(title) === 0));
     rule("the cover's main line is not a dish name, and both lines fit", ({ post }) => !has(post.coverTitle, brandDishNames(brand)) && countCoverUnits(post.coverTitle) <= 10 && countCoverUnits(post.coverSubtitle) <= 15);
     rule(`at most ${MAX_SENTENCES} sentences, no emoji before punctuation`, ({ post }) => sentenceSpans(stripGeneratedLocationTime(post.caption.replace(new RegExp(`(?:${nameWords.join("|")})\\n📍`, "i"), "📍").replace("这家店就在", "这家分店就在").replace("🍠", "红薯"))).length <= MAX_SENTENCES && !/\p{Extended_Pictographic}\uFE0F?[。，！]/u.test(post.caption));
-    rule("name and place are in every caption, with 📍 when it goes at the end", ({ post, plan }) => has(post.caption, nameWords) && has(post.caption, placeWords) && (plan.placement === "inline" || post.caption.includes("📍")) && !post.caption.includes("Baan Ying"));
+    rule("name and place are in every caption, with 📍 when it goes at the end", ({ post, plan }) => has(post.caption, brand.spellings?.name.list ?? nameWords) && has(post.caption, [...placeWords, plan.addressText]) && (plan.placement === "inline" || post.caption.includes("📍")) && !post.caption.includes("Baan Ying"));
     rule("小🍠 instead of 小红书", ({ post }) => !JSON.stringify(post).includes("小红书"));
-    check(`7. ${brandId}: both places for the address and both ways to write the hours come up`, new Set(plans.map((plan) => plan.placement)).size === 2 && posts.some(({ post }) => post.caption.includes(hours)) && posts.some(({ post }) => /\d(?:am|pm)/.test(post.caption)));
+    check(`7. ${brandId}: both places for the address and both ways to write the hours come up`, new Set(plans.map((plan) => plan.placement)).size === 2 && (brand.spellings ? brand.spellings.hours.every((text) => posts.some(({ post }) => post.caption.includes(text))) : posts.some(({ post }) => post.caption.includes(hours)) && posts.some(({ post }) => /\d(?:am|pm)/.test(post.caption))));
+    if (brand.spellings) {
+      const { name: names, address, station } = brand.spellings;
+      const onlyStation = new RegExp(`^(?:${station.words})$`, "iu");
+      const shownIn = (list: string[], text: (item: (typeof posts)[number]) => string) => list.filter((word) => !posts.some((item) => text(item).includes(word)));
+      const nearby = Array.from({ length: 400 }, () => {
+        const plan = planPost(brand, { source: "", note: "", previous: nothingBefore });
+        const caption = enforcePostRules(brand, { ...plan, layout: "one-block" }, { ...posts[0].post, caption: `这次来${name}吃。菜很好吃，离${station.list[0]}很近。店员很贴心。` }, answers.q3).caption;
+        return { plan, caption };
+      });
+      const missing = [
+        ...shownIn(names.list, ({ post }) => post.caption),
+        ...shownIn(address.filter((text) => !onlyStation.test(text)), ({ post }) => post.caption),
+        ...station.list.filter((word) => !nearby.some(({ caption }) => caption.includes(word))),
+      ];
+      check(`7. ${brandId}: every given spelling of the name, address and station comes up`, missing.length === 0, missing);
+      const twice = nearby.filter(({ plan }) => !onlyStation.test(plan.addressText)).find(({ caption }) => (caption.match(/BTS|(?:暹罗|Siam|Asok|阿索克)站/gi) ?? []).length > 1);
+      check(`7. ${brandId}: the station is told once`, !twice, twice);
+      rule("name, address and hours are the drawn ones", ({ post, plan }) => post.caption.includes(plan.captionName) && post.caption.includes(plan.addressText) && (!post.caption.includes("⏰") || post.caption.includes(plan.hoursText)));
+    }
     const atEnd = posts.find(({ plan }) => plan.placement === "standalone")!.post.caption;
     const inStory = `${name}在${placeWords[0]}，很好找。`;
     check(`7. ${brandId}: the next version puts the address in the other place`, planPost(brand, { source: "", note: "", previous: { caption: atEnd, cover: "" } }).placement === "inline" && planPost(brand, { source: "", note: "", previous: { caption: inStory, cover: "" } }).placement === "standalone");
     check(`7. ${brandId}: no second address when the story has it`, !enforcePostRules(brand, { ...plans[0], placement: "inline" }, { ...posts[0].post, caption: `${inStory}菜很好吃。` }).caption.includes("📍"));
     check(`7. ${brandId}: after a cover with a dish, the next one is not about a dish`, Array.from({ length: 60 }, () => planPost(brand, { source: "", note: "", previous: { caption: "", cover: `${dish}很香` } })).every((plan) => plan.coverFocus !== "dish"));
-    const messy = enforcePostRules(brand, { ...plans[0], casing: {}, captionName: name, layout: "one-block", placement: "inline", discoveryMention: "" }, { ...posts[0].post, coverTitle: "曼谷泰餐推荐", coverSubtitle: "坐着很放松", caption: `菜很好吃。🍗 ${dish} 做得很香。店是${name}，在${placeWords[0]}。随附的两张照片一张很暗。` }, answers.q3);
+    const messy = enforcePostRules(brand, { ...plans[0], casing: {}, captionName: name, addressText: brand.postRules.address, layout: "one-block", placement: "inline", discoveryMention: "" }, { ...posts[0].post, coverTitle: "曼谷泰餐推荐", coverSubtitle: "坐着很放松", caption: `菜很好吃。🍗 ${dish} 做得很香。店是${name}，在${placeWords[0]}。随附的两张照片一张很暗。` }, answers.q3);
     check(`7. ${brandId}: no photo talk, dish labels, 店是 or empty cover line`, !/照片| 做得|店是/.test(messy.caption) && messy.caption.includes(`${dish}，做得很香`) && messy.caption.includes(`这家店叫${name}`) && messy.coverTitle !== "曼谷泰餐推荐", messy);
-    const told = (placement: "standalone" | "inline", caption: string) => enforcePostRules(brand, { ...plans[0], casing: {}, captionName: name, layout: "one-block", placement, discoveryMention: "" }, { ...posts[0].post, caption }, answers.q3).caption;
+    const told = (placement: "standalone" | "inline", caption: string) => enforcePostRules(brand, { ...plans[0], casing: {}, captionName: name, addressText: brand.postRules.address, layout: "one-block", placement, discoveryMention: "" }, { ...posts[0].post, caption }, answers.q3).caption;
     const spot = placeWords.find((word) => brand.postRules.address.includes(word))!;
     const count = (text: string) => text.split(spot).length - 1;
     const once = told("standalone", `这次来${name}吃。菜很好吃，服务很周到，靠近${spot}吃饭很方便。位置就在${spot}。`);
@@ -286,7 +308,7 @@ async function main() {
     const english = [...nameWords, ...placeWords].filter((word) => /^[a-z ]+$/i.test(word));
     const spellings = (word: string, text: string) => text.match(new RegExp(word, "gi")) ?? [];
     rule("an English name is written one way within a post", ({ post }) => english.every((word) => new Set(spellings(word, JSON.stringify(post))).size <= 1));
-    const shown = english.map((word) => new Set(Array.from({ length: 80 }, () => enforcePostRules(brand, planPost(brand, { source: "", note: "", previous: nothingBefore }), { ...posts[0].post, titles: [`在${word}吃的泰餐`, "曼谷A", "泰餐B"] }, answers.q3).titles[0])).size);
+    const shown = (brand.spellings ? nameWords : english).map((word) => new Set(Array.from({ length: 80 }, () => enforcePostRules(brand, planPost(brand, { source: "", note: "", previous: nothingBefore }), { ...posts[0].post, titles: [`在${word}吃的泰餐`, "曼谷A", "泰餐B"] }, answers.q3).titles[0])).size);
     check(`7. ${brandId}: English names are written in different ways between posts`, shown.every((ways) => ways >= 2), shown);
     const strolled = enforcePostRules(brand, plans[0], { ...posts[0].post, titles: [`${area}咖喱香到连吃两碗饭`, "曼谷A", "泰餐B"], caption: `今天逛到${name}坐下吃了。菜很好吃。` }, answers.q3);
     check(`7. ${brandId}: no second helping or shopping the guest never mentioned`, !JSON.stringify(strolled).match(/两碗|逛/), strolled);
