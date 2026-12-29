@@ -15,7 +15,7 @@ export const FATT_CHICKEN: BrandConfig = {
     "minSpendThb": 1000,
     "discountPercent": 10
   },
-  defaultUiLanguage: "zh",
+  defaultUiLanguage: "en",
   defaultPostLanguage: "zh",
   /** Colours taken from the client logo. */
   theme: {
