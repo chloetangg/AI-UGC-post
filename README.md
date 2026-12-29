@@ -1304,6 +1304,7 @@ centralwOrld 的批准池是 18 个，另外三家各 19 个，只能抽到自�
 | `lib/brand/baan-ying-context.ts` | 品牌故事、个性、可用事实、参考帖特征 |
 | `lib/title-keywords.ts` | 标题曼谷搜索关键词的 prompt 规则。文件里的本地补词函数 `ensureTitleKeywords` 目前没有被 `/api/generate` 调用 |
 | `lib/human-style/` | 9 种写法。选择器按顾客证据和 `variantIndex` 选风格；标题习惯和正文习惯在同一个库里 |
+| `lib/title-finish.ts` | 标题最后一步：不超过 20 字，固定一个以 🇹🇭 开头，至少一个有表情、至少一个没有。样本在 `scripts/validate-title-finish.ts` |
 | `lib/title-formats.ts` | 三个标题句式不同。正常情况下至少 1 个、通常 1–2 个标题各带 1 个表情，放句首或句尾，至少 1 个纯文字，同一表情不重复，食物表情对得上那句。顾客禁止表情时不补。🇹🇭 大约每 5 个标题一次，只在句首 |
 | `lib/title-insight.ts` | 照搬原句、重复同一个点、冷模板、只剩「终于 / 不得不说」开头的标题，用顾客原文里的点换个说法；合格标题不动。封面主标题照搬原句时同样处理 |
 | `lib/caption-emoji.ts` | 正文表情按本轮 Human Style 的习惯放。只改表情，不动句子和段落。太少时补到常见下限（3 句以上通常 2 个），只补对得上那句的表情。顾客禁止时全部去掉 |

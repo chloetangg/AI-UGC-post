@@ -61,6 +61,7 @@ import { MODELARK_JSON_RETRY_HINT, MODELARK_OUTPUT_APPENDIX, MODELARK_TITLE_RETR
 import { withModelArkJsonRetry } from "@/lib/modelark/json-retry";
 import { createModelArkResponse, jsonObjectText, ModelArkError, parseModelArkJsonText, type ModelArkContentPart } from "@/lib/modelark/responses";
 import { withModelArkTitleCheck } from "@/lib/modelark/title-check";
+import { finishTitleMarks } from "@/lib/title-finish";
 import { ensureTitleFormats } from "@/lib/title-formats";
 import { enforceCustomerEvidence } from "@/lib/customer-evidence";
 import { separateOverlappingHeadlines } from "@/lib/headline-overlap";
@@ -738,7 +739,7 @@ export async function POST(request: Request) {
     const dinerPoints = { note: payload.diningExperienceNote, recommendTo, enjoyMost: payload.enjoyMost };
     const chosenTitles = headlineTitles.map(factualLine) as typeof headlineTitles;
     const polishedTitles = fixFruitEmojisInTitles(
-      ensureTitleFormats(focusTitles(chosenTitles, dinerPoints, located.caption), previousTitles, {
+      ensureTitleFormats(focusTitles(chosenTitles, dinerPoints, located.caption, previousTitles), previousTitles, {
         ...titleOptions,
         caption: located.caption,
       }),
@@ -768,9 +769,9 @@ export async function POST(request: Request) {
       dinerPoints,
       located.caption,
     );
-    const spelledTitles = ensurePlanInTitles(
+    const placedTitles = ensurePlanInTitles(
       ensureTitlePlaceKeywords(
-        focusTitles(distinctHeadlines.titles, dinerPoints, located.caption).map((title) =>
+        focusTitles(distinctHeadlines.titles, dinerPoints, located.caption, previousTitles).map((title) =>
           applyBrandSpelling(finishWording(scrubForeignBranchFacts(title, payload.branch)), brandSpelling),
         ) as typeof headlineTitles,
         payload.branch,
@@ -780,6 +781,12 @@ export async function POST(request: Request) {
       payload.branch,
       focusLines(dinerPoints, located.caption),
     );
+    const spelledTitles = finishTitleMarks(placedTitles, {
+      note: payload.diningExperienceNote,
+      previousTitles,
+      mall: brandSpelling.mall,
+      branch: payload.branch,
+    });
     const officialCaption = finishDiscoveryMention(
       applyBrandSpelling(finishWording(spaceAfterEmoji(tidyEmojiPunctuation(located.caption, true))), brandSpelling),
       discoveryMention,

@@ -304,6 +304,7 @@ async function runChild() {
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }) as typeof fetch;
+  const { focusLines } = await import("../lib/headline-focus");
   const { POST } = await import("../app/api/generate/route");
   const mallTag = store.mall.replace(/\s+/g, "");
 
@@ -372,7 +373,9 @@ async function runChild() {
       // A post under 3 sentences is filled up to 3 with the diner's own ticks. Only those lines may come from tags, and only in the caption.
       const filler = enjoyedLines(testCase.enjoyMost).filter((line) => caption.includes(line));
       check(`${label}: tags only fill a short caption`, filler.length === 0 || storySentenceCount(caption) <= MIN_CAPTION_SENTENCES, caption);
-      const beyondFiller = filler.reduce((text, line) => text.replace(line, ""), output);
+      // A new version may not repeat the last titles, so a title may state one of the diner's own ticks instead. The first version may not.
+      const ticked = regenerate ? focusLines({ note: testCase.note, enjoyMost: testCase.enjoyMost }, "") : [];
+      const beyondFiller = [...filler, ...ticked].reduce((text, line) => text.replace(line, ""), output);
       const given = [testCase.note, ...testCase.titles, ...testCase.caption, testCase.main, testCase.sub].join(" ");
       const added = [...new Set(beyondFiller.match(new RegExp(testCase.mustNotAdd.source, "g")) ?? [])].filter((word) => !given.includes(word));
       check(`${label}: nothing added from tags or invented`, added.length === 0, { added, output });

@@ -132,19 +132,12 @@ function removeFlags(title: string) {
   return title.replace(/🇹🇭/g, "").replace(/\s{2,}/g, " ").trim();
 }
 
-/** About 1 leading flag per 5 titles. A batch of 3 holds at most one, so about 3 in 5 batches get one. */
-const LEADING_FLAG_BATCH_CHANCE = 0.6;
-
-function shouldPrefixLeadingFlag() {
-  return Math.random() < LEADING_FLAG_BATCH_CHANCE;
-}
-
-function applyLeadingFlagFrequency(
+/** One title of every 3 opens with 🇹🇭. `finishTitleMarks` checks it once more at the very end. */
+function applyLeadingFlag(
   titles: [string, string, string],
   previousTitles: string[],
 ): [string, string, string] {
   const next = titles.map(removeFlags) as [string, string, string];
-  if (!shouldPrefixLeadingFlag()) return next;
   const blocked = previousTitle1HadFlag(previousTitles) ? new Set([0]) : new Set<number>();
   const decorated = next
     .map((title, index) => (analyzeTitleFormat(title).hasNonFlagEmoji ? index : -1))
@@ -210,7 +203,7 @@ export type TitleFormatOptions = {
 };
 
 const FOOD_EMOJI = /[🍛🦀🍤🍚🍜🥭🍋🌶️🐟]/u;
-const TITLE_ENDS_ON_DISH = /(?:饭|汤|蟹肉|虾仁|河虾|鲈鱼|粉红奶|泰奶|咖喱|牛肉|冬阴功|空心菜)$/;
+export const TITLE_ENDS_ON_DISH = /(?:饭|汤|蟹肉|虾仁|河虾|鲈鱼|粉红奶|泰奶|咖喱|牛肉|冬阴功|空心菜)$/;
 
 function stripDecorative(title: string) {
   const flag = title.trimStart().startsWith(FLAG) ? FLAG : "";
@@ -400,7 +393,7 @@ export function ensureTitleFormats(
     if (emoji) next[lead] = withDecorative(next[lead] ?? "", emoji, false);
   }
 
-  return applyLeadingFlagFrequency(next, previousTitles);
+  return applyLeadingFlag(next, previousTitles);
 }
 
 /** `poolInEmojiRules: true` points at the EMOJI block's approved list instead of printing it twice. */
@@ -409,6 +402,6 @@ export function formatTitleFormatRules(options: { poolInEmojiRules?: boolean } =
   return `TITLE FORMAT — the 3 titles must look different. At least one is plain text. At least one of the 3 has a single emoji from${pool}
 Usually one or two titles have one each. Do not leave all 3 without an emoji, and do not put one on all 3. Match the food: 蟹→🦀, 虾/冬阴功→🍤, 芒果→🥭, 柠檬/青柠→🍋, 青柠蒸鲈鱼/鲈鱼→🐟, 炒饭/糯米饭→🍚, 咖喱→🍛. No emoji outside this list, and no emoji that names a different food. Place it by THIS ROUND HUMAN STYLE, at the start or the end, not after the dish name, and not in the same spot as the caption. Do not use the same emoji position on every title that has one. No comma, ｜, or colon that adds a second selling point.
 If the customer said 不要表情 / 不要 emoji / 无表情, add no title emoji. That request overrides the batch minimum.
-🇹🇭 appears about 1 in 5 titles, first character only, on at most one title in a batch. Never 🇹🇭 in the middle or at the end, and never 🇹🇭 + keyword + ｜.
+The website puts 🇹🇭 in front of one title, so do not write a flag yourself.
 If the previous title 1 had a decorative emoji, this title 1 is plain. Do not copy the previous 3-structure.`;
 }

@@ -154,11 +154,11 @@ export function extractExperienceFacts(context: CoverTitleContext = {}): Experie
       kind: "service",
       hookType: "personal-experience",
       markers: ["服务"],
-      coverMains: ["服务真的很好", "被服务圈粉", "这家服务好舒服"],
+      coverMains: ["服务真的很好", "被服务圈粉", "店员服务很好"],
       coverSubs: /礼貌/.test(note)
-        ? ["服务员很有礼貌", "服务也很舒服"]
-        : ["服务也很舒服", "用餐服务很到位", "服务真的很好"],
-      titleHooks: ["曼谷吃饭这家服务很舒服", "服务很热情吃泰餐更轻松", "曼谷泰餐被服务圈粉"],
+        ? ["服务员很有礼貌", "店员服务很好"]
+        : ["店员服务很好", "用餐服务很到位", "店里的服务真的很好"],
+      titleHooks: ["曼谷这家泰餐的服务很好", "这家泰餐的店员服务很好", "在曼谷吃泰餐遇到好服务"],
       captionLine: "店员服务很热情，整个用餐过程都让人觉得很舒服。",
     });
   }
@@ -245,7 +245,7 @@ export function extractExperienceFacts(context: CoverTitleContext = {}): Experie
       markers: ["中文菜单"],
       coverMains: ["有中文菜单", "中文菜单方便"],
       coverSubs: ["点餐不用再猜", "中文菜单太方便"],
-      titleHooks: ["中文菜单点餐太方便", "有中文菜单吃泰餐更轻松"],
+      titleHooks: ["有中文菜单点餐很方便", "这家泰餐有中文菜单很方便"],
       captionLine: "店里有中文菜单，点菜不会有太大压力。",
     });
   }

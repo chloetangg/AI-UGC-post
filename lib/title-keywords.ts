@@ -163,7 +163,7 @@ export function formatTitleKeywordRules(options: { lean?: boolean } = {}) {
   return `TITLE SEARCH KEYWORDS — auxiliary only, never the topic.
 Real customer input and confirmed restaurant facts outrank generic keywords. Keywords must not invent a story.
 Each title is one complete spoken sentence about one real point from this visit. A search keyword may sit inside that one point only when the sentence still sounds like a person talking.
-Every title carries one PLACE WORD (see PLACE WORD). It may sit inside a common search phrase: 曼谷必吃 / 曼谷美食 / 曼谷泰餐 / 曼谷吃什么 / 曼谷美食推荐 / 曼谷泰菜 / 曼谷餐厅 / 曼谷吃饭 / 曼谷美食攻略 / 曼谷探店.
+Every title carries one PLACE WORD (see PLACE WORD). It may sit inside a common search phrase: 曼谷美食 / 曼谷泰餐 / 曼谷吃什么 / 曼谷美食推荐 / 曼谷泰菜 / 曼谷餐厅 / 曼谷吃饭 / 曼谷美食攻略 / 曼谷探店.
 One place word per title is enough. Do not add another search term on top of it.
 Never join two selling points with a comma, ｜, or a colon: 支付宝方便，吃泰餐更省心 / 曼谷美食｜咖喱蟹肉很合口味.
 Never glue 曼谷 onto a broken stub (曼谷超爱次来吃 / 曼谷很值得来吃 / 曼谷推荐来吃).

@@ -2,7 +2,7 @@ import { COVER_MAIN_LIMIT, COVER_SUB_LIMIT } from "@/lib/cover/cover-length";
 import { countCoverUnits } from "@/lib/cover/cover-rules";
 import { collectFullDishNames } from "@/lib/cover/dish-names";
 import { contradictsNote, isComplaintLine } from "@/lib/evidence-priority";
-import { headlinesSharePoint, keepDecoration } from "@/lib/headline-overlap";
+import { headlinesSharePoint, keepDecoration, titleAngleKey } from "@/lib/headline-overlap";
 
 /**
  * Every title and cover line says what is good, not only that something is. 炒空心菜还挺特别的 leaves the reader asking
@@ -73,13 +73,46 @@ function pickFocus(line: string, others: readonly string[], options: readonly st
   return free.find((option) => dishes.some((dish) => option.includes(dish))) ?? free[0];
 }
 
-export function focusTitles<T extends readonly string[]>(titles: T, answers: HeadlineAnswers, caption: string): T {
-  const options = focusLines(answers, caption);
-  const next: string[] = [...titles];
+/** 泰餐换口味可以喝… has no point of its own. 必吃 is for the cover only. */
+const TITLE_UNUSABLE = /换个?口味|换换口味|吃腻|泰餐之外|除了泰餐|必吃/;
+/** Eating more than usual needs the diner's own words. */
+const TITLE_INVENTED = /[两二三几]碗|再来一碗|连吃|舔盘|光盘/;
+
+function unusableTitle(title: string, note = "") {
+  return isComplaintLine(title) || TITLE_UNUSABLE.test(title) || (TITLE_INVENTED.test(title) && !TITLE_INVENTED.test(note));
+}
+
+/** 曼谷美食｜咖喱蟹肉很下饭 → 咖喱蟹肉很下饭 */
+function oneClause(title: string) {
+  if (!/[｜|]|(?<!\d)[:：]/.test(title)) return title;
+  const longest = title.split(/[｜|:：]/).map((part) => part.trim()).sort((a, b) => b.length - a.length)[0];
+  return longest && longest.length >= 5 ? keepDecoration(title, longest) : title;
+}
+
+/** What a title says apart from where the restaurant is, to compare it with the last version's titles. */
+function pointKey(title: string) {
+  return titleAngleKey(title.replace(/曼谷|泰餐厅?|central\s*w?orld|siam\s*center|terminal\s*21|one\s*bangkok|asok区?|在|这家|这道/gi, ""));
+}
+
+export function focusTitles<T extends readonly string[]>(
+  titles: T,
+  answers: HeadlineAnswers,
+  caption: string,
+  previousTitles: readonly string[] = [],
+): T {
+  const used = new Set(previousTitles.map(pointKey).filter((key) => key.length >= 2));
+  const lines = focusLines(answers, caption);
+  const fresh = lines.filter((line) => !used.has(pointKey(line)));
+  const next: string[] = titles.map(oneClause);
   next.forEach((title, index) => {
-    if (!lacksFocus(title, answers.note)) return;
     const others = next.filter((_, at) => at !== index);
-    const point = pickFocus(title, others, options) ?? (isComplaintLine(title) ? plainLine(others) : undefined);
+    const unusable = unusableTitle(title, answers.note);
+    const weak = unusable || lacksFocus(title, answers.note);
+    // Three titles, three points, and none of them the last version's title again.
+    const again = used.has(pointKey(title)) || next.slice(0, index).some((other) => headlinesSharePoint(title, other));
+    if (!weak && !again) return;
+    const point =
+      pickFocus(title, others, fresh) ?? (weak ? pickFocus(title, others, lines) : undefined) ?? (unusable ? plainLine(others) : undefined);
     if (point) next[index] = keepDecoration(title, point);
   });
   return next as unknown as T;

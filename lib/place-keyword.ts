@@ -2,6 +2,7 @@ import { mallText } from "@/lib/branches/mall-text";
 import { COVER_MAIN_LIMIT, COVER_SUB_LIMIT, fitCoverLength } from "@/lib/cover/cover-length";
 import { countCoverUnits } from "@/lib/cover/cover-rules";
 import { collectFullDishNames } from "@/lib/cover/dish-names";
+import { repairHeadline } from "@/lib/natural-phrases";
 
 /**
  * Every post title, and the text on every cover, names the cuisine (泰餐), the city (曼谷), this store's mall,
@@ -111,7 +112,11 @@ const fitsMain = (text: string) => countCoverUnits(text) <= COVER_MAIN_LIMIT;
 const fitsSub = (text: string) => countCoverUnits(text) <= COVER_SUB_LIMIT;
 
 function separateOnCover(cover: { title: string; subtitle: string }) {
-  return { title: separatePlaceFromDish(cover.title, fitsMain), subtitle: separatePlaceFromDish(cover.subtitle, fitsSub) };
+  const tidy = (line: string, fits: (text: string) => boolean) => {
+    const repaired = repairHeadline(line);
+    return separatePlaceFromDish(fits(repaired) ? repaired : line, fits);
+  };
+  return { title: tidy(cover.title, fitsMain), subtitle: tidy(cover.subtitle, fitsSub) };
 }
 
 /** Any leading 🇹🇭 or emoji stays first. A line that already has a place word is returned unchanged. */
@@ -178,7 +183,7 @@ export function pickPlaceWordPlan(branch?: string, random: () => number = Math.r
   };
 }
 
-function hasMall(text: string, branch?: string) {
+export function hasMall(text: string, branch?: string) {
   const mall = mallText(branch);
   return new RegExp(mall.spaced, "i").test(text) || text.includes(mall.chineseStem);
 }
@@ -202,14 +207,34 @@ function withPlace(text: string, place: string) {
     [/(^|的)泰餐/, `$1${place}泰餐`],
   ];
   const swap = swaps.find(([pattern]) => pattern.test(text));
-  return swap ? text.replace(swap[0], swap[1]) : null;
+  return swap ? repairHeadline(text.replace(swap[0], swap[1])) : null;
 }
 
 /** 小红书 counts a Latin letter, digit, or space as half a character and stops a title at 20. */
-function titleLength(text: string) {
+export function titleLength(text: string) {
   return [...text].reduce((sum, char) => sum + (char.charCodeAt(0) < 128 ? 0.5 : 1), 0);
 }
-const MAX_TITLE_LENGTH = 20;
+export const MAX_TITLE_LENGTH = 20;
+
+/** 泰餐 or 曼谷 missing from all 3 titles while two carry the other one: one of those two changes over. */
+function spreadPlaceWords(titles: readonly string[], plan: PlaceWordPlan, branch?: string): readonly string[] {
+  let next = titles;
+  for (const [id, word, other] of [["cuisine", CUISINE, CITY], ["city", CITY, CUISINE]] as const) {
+    if (!plan.titles.includes(id) || next.some((title) => title.includes(word))) continue;
+    if (next.filter((title) => title.includes(other)).length < 2) continue;
+    const change = (title: string) =>
+      id === "city"
+        ? title.replace(/这家泰餐(?:厅|店(?!员|长|里))?的?/, `${CITY}这家`)
+        : title
+            .replace(/曼谷这家(?=很|真|太|超|有|可以|能|让)/, `这家${CUISINE}`)
+            .replace(/曼谷这(?:家(?!店(?!员|长|里)|餐)|道|杯)的?/, `这家${CUISINE}的`);
+    const at = next.findIndex(
+      (title) => !hasMall(title, branch) && !hasArea(title, branch) && change(title) !== title && titleLength(change(title)) <= MAX_TITLE_LENGTH,
+    );
+    if (at >= 0) next = next.map((title, index) => (index === at ? change(title) : title));
+  }
+  return next;
+}
 
 /** Puts `place` into the title that drew the word, else the next free title it fits. Null when it fits none. */
 function placeInTitles(titles: readonly string[], place: string, drawn: number, branch?: string) {
@@ -248,7 +273,9 @@ export function ensurePlanInTitles<T extends readonly string[]>(
   if (area && areaAt >= 0 && !next.some((title) => hasArea(title, branch))) {
     next = placeInTitles(next, area, areaAt, branch) ?? next;
   }
-  return next.map((title) => separatePlaceFromDish(title, (text) => titleLength(text) <= MAX_TITLE_LENGTH)) as unknown as T;
+  return spreadPlaceWords(next, plan, branch).map((title) =>
+    separatePlaceFromDish(repairHeadline(title), (text) => titleLength(text) <= MAX_TITLE_LENGTH),
+  ) as unknown as T;
 }
 
 /** For a cover that drew the mall or the area. A line that would grow past its limit, or has no natural spot, stays as it is. */

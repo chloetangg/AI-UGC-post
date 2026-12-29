@@ -326,7 +326,7 @@ export function inventsUnsupportedCoverClaim(text: string, context: CoverTitleCo
   }
   if (/帅老板|老板好帅|老板很帅|被老板帅/.test(text) && !/帅/.test(evidence)) return true;
   if (/老板很亲切|老板本人很亲切/.test(text) && !/老板/.test(evidence)) return true;
-  if (/被服务圈粉|服务真的很好|服务也很舒服/.test(text) && !/服务|店员服务/.test(evidence)) return true;
+  if (/被服务圈粉|服务真的很好|服务很好|服务也很舒服/.test(text) && !/服务|店员服务/.test(evidence)) return true;
   if (
     /两个人|和朋友|一家[三四五]口|一家人|带家人|一个人来|我们几个/.test(text) &&
     !/两个人|两人来|两人吃|和朋友|家人一起|带家人|一家[三四五]口|一个人来|几个人/.test(
@@ -396,7 +396,7 @@ export function subtitleFromCoverContext(context: CoverTitleContext = {}) {
     /(服务|服务员).{0,8}(很好|真好|周到|舒服|礼貌|圈粉)/.test(note) &&
     !/没有.{0,8}服务|服务不好|没有特别的服务/.test(note)
   ) {
-    if (fitsSubtitleUnits("服务也很舒服")) return "服务也很舒服";
+    if (fitsSubtitleUnits("店员服务很好")) return "店员服务很好";
     if (fitsSubtitleUnits("用餐服务很到位")) return "用餐服务很到位";
   }
   if (/逛完|逛街后|逛街后来|逛完街|逛完商场/.test(note)) {
