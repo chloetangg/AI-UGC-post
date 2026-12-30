@@ -220,6 +220,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
         subtitle: next.coverSubtitle,
         points: next.coverPoints,
         templateId: next.selectedCoverTemplateId,
+        foodCentred: next.foodCentred,
         noPraise: negativeNoteAspects(form.q3).has("food"),
       });
       if (ticket === latestCover.current) setCover({ ...next, generatedCoverImageUrl: url, error: null });
@@ -294,6 +295,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
         coverTitle: next.coverTitle,
         coverSubtitle: next.coverSubtitle,
         coverPoints: memoCoverPoints(next.caption, { dishes, diningNote: form.q3 }, words),
+        foodCentred: next.foodCentred,
         selectedPhotoIndex: next.coverPhotoIndexes[0],
         selectedPhotoIndexes: next.coverPhotoIndexes,
         generatedCoverImageUrl: null,

@@ -11,6 +11,8 @@ export type Words = {
   points: string[];
   /** The guest did not like the food, so no decoration calls it good. */
   noPraise: boolean;
+  /** One dish is in the middle of the photo. */
+  foodCentred: boolean;
 };
 export type Template = {
   titleFont: FontId;

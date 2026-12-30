@@ -260,6 +260,8 @@ export type CoverState = {
   coverSubtitle: string;
   /** Extra customer facts for the memo cover. */
   coverPoints: string[];
+  /** The first cover photo has one dish in its middle. */
+  foodCentred?: boolean;
   selectedPhotoIndex: number;
   selectedPhotoIndexes: number[];
   generatedCoverImageUrl: string | null;

@@ -346,6 +346,7 @@ export async function composeCover(request: ComposeRequest): Promise<ComposeResu
     subtitle: clean(request.subtitle),
     points: (request.points ?? []).map(clean).filter((point) => toGraphemes(point).length > 1),
     noPraise: request.noPraise ?? false,
+    foodCentred: request.foodCentred ?? false,
   };
   if (!words.title) {
     throw new CoverComposeError("title is required", 400);

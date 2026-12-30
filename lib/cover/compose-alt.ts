@@ -47,7 +47,7 @@ function curl(x: number, y: number, turn: number) {
 }
 
 /** Page 3: white title between a spoon and a fork, on one photo. */
-function drawDoodleTitle({ title, subtitle, noPraise }: Words, font: Font) {
+function drawDoodleTitle({ title, subtitle, noPraise, foodCentred }: Words, font: Font) {
   const main = layoutText(title, font, ALT_TITLE_BOX["doodle-title"]);
   const step = main.size * 1.12;
   const first = 256;
@@ -87,8 +87,8 @@ function drawDoodleTitle({ title, subtitle, noPraise }: Words, font: Font) {
       spoon +
       fork +
       (noPraise ? "" : arc + bubble) +
-      curl(838, 640, 28) +
-      curl(108, 1096, -24) +
+      // They stand around the plate, so without one in the middle they would point at nothing.
+      (foodCentred ? curl(838, 640, 28) + curl(108, 1096, -24) : "") +
       centred(sub, font, 1290 - (sub.lines.length - 1) * subStep, subStep, "#fff"),
   );
 }

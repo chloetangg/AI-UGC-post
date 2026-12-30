@@ -8,7 +8,7 @@ import { parseBrandAnswers } from "@/lib/brands/answers";
 import { recordBrandEvent } from "@/lib/brands/events";
 import { enforcePostRules, planPost, spareTitles, type BrandPost } from "@/lib/brands/post-rules";
 import {
-  BRAND_POST_SCHEMA,
+  brandPostSchema,
   buildBrandPrompt,
   parseBrandPost,
   pickBrandHashtags,
@@ -35,6 +35,8 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+
+type PostSchema = ReturnType<typeof brandPostSchema>;
 
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 4_000_000;
@@ -89,13 +91,13 @@ function dataUrl(photo: IncomingPhoto) {
   return `data:${photo.contentType};base64,${photo.bytes.toString("base64")}`;
 }
 
-async function writeWithModelArk(prompt: string, photos: IncomingPhoto[], spares: readonly string[]) {
+async function writeWithModelArk(schema: PostSchema, prompt: string, photos: IncomingPhoto[], spares: readonly string[]) {
   const content: ModelArkContentPart[] = [{ type: "input_text", text: prompt }];
   for (const photo of photos) content.push({ type: "input_image", image_url: dataUrl(photo) });
   const request = (hint = "") =>
     createModelArkResponse({
       label: "brand-generate",
-      schema: BRAND_POST_SCHEMA,
+      schema,
       messages: [
         {
           role: "user",
@@ -122,7 +124,7 @@ async function writeWithModelArk(prompt: string, photos: IncomingPhoto[], spares
   };
 }
 
-async function writeWithOpenAI(prompt: string, photos: IncomingPhoto[]) {
+async function writeWithOpenAI(schema: PostSchema, prompt: string, photos: IncomingPhoto[]) {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new Error("OpenAI is not configured: OPENAI_API_KEY is missing on the server.");
   const model = process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
@@ -130,7 +132,7 @@ async function writeWithOpenAI(prompt: string, photos: IncomingPhoto[]) {
   const completion = await client.chat.completions.create({
     model,
     temperature: 0.9,
-    response_format: { type: "json_schema", json_schema: { ...BRAND_POST_SCHEMA, schema: { ...BRAND_POST_SCHEMA.schema } } },
+    response_format: { type: "json_schema", json_schema: { ...schema, schema: { ...schema.schema } } },
     messages: [
       {
         role: "user",
@@ -203,7 +205,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   let written: { post: BrandPost; usages: OpenAICallUsage[]; model: string };
   try {
     written =
-      resolveAiProvider() === "openai" ? await writeWithOpenAI(prompt, photos) : await writeWithModelArk(prompt, photos, spareTitles(brand, plan.titlePlace));
+      resolveAiProvider() === "openai" ? await writeWithOpenAI(brandPostSchema(brand), prompt, photos) : await writeWithModelArk(brandPostSchema(brand), prompt, photos, spareTitles(brand, plan.titlePlace));
   } catch (error) {
     await submissionSaved;
     const rateLimited =

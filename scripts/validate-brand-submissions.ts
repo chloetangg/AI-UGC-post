@@ -376,6 +376,15 @@ async function main() {
     const drawn = new Set(Array.from({ length: 300 }, () => autoMatchTemplate({ photoCount: 4, set })));
     check(`9. ${brandId}: a post draws its cover from its own set`, drawn.size === 7 && [...drawn].every((id) => covers(4).includes(id)), [...drawn].join());
   }
+  const { brandPostSchema, parseBrandPost } = await import("../lib/brands/prompt");
+  for (const brandId of listBrandIds()) {
+    const item = getBrandConfig(brandId)!;
+    const asked = buildBrandPrompt({ brand: item, answers, plan: planPost(item, { source: "Rednote", note: answers.q3, previous: nothingBefore }), photoCount: 2 }).includes("foodCentred");
+    const required = (brandPostSchema(item).schema.required as readonly string[]).includes("foodCentred");
+    check(`9. ${brandId}: ${item.coverSet === "alt" ? "asks" : "does not ask"} whether the food is in the middle`, asked === (item.coverSet === "alt") && required === asked);
+  }
+  const centred = (foodCentred: unknown, coverPhotoOrder: number[]) => parseBrandPost({ ...goodReply, coverPhotoOrder, foodCentred }, 2).foodCentred;
+  check("9. food in the middle only when the model says so about the photo used", centred(true, [1, 0]) === true && !centred(false, [1, 0]) && !centred(undefined, [1, 0]) && !centred("true", [1, 0]) && !centred(true, [7, 0]));
   check("9. KIN NUA has its own covers", getBrandConfig("kinnua")?.coverSet === "alt");
 
   const failures = checks.filter((item) => !item.ok);

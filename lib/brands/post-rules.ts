@@ -37,6 +37,8 @@ export type BrandPost = {
   coverSubtitle: string;
   /** Every photo, the best cover photo first. */
   coverPhotoIndexes: number[];
+  /** The first cover photo has one dish in its middle. Only asked for the alt covers. */
+  foodCentred?: boolean;
 };
 
 /** What the cover's main line is about. Only "dish" may name a dish. */
@@ -472,5 +474,6 @@ export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: Brand
     coverTitle: plan.coverSearchTitle || spell(cover.title, (next) => !brand.spellings || countCoverUnits(next) <= COVER_MAIN_LIMIT),
     coverSubtitle: spell(cover.subtitle, (next) => !brand.spellings || countCoverUnits(next) <= COVER_SUB_LIMIT),
     coverPhotoIndexes: post.coverPhotoIndexes,
+    foodCentred: post.foodCentred,
   };
 }

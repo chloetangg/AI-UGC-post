@@ -22,6 +22,18 @@ export const BRAND_POST_SCHEMA = {
   },
 } as const;
 
+/** The alt covers also need to know whether the food is in the middle: only then are the curls drawn around it. */
+const SCHEMA_WITH_CENTRED = {
+  ...BRAND_POST_SCHEMA,
+  schema: {
+    ...BRAND_POST_SCHEMA.schema,
+    required: [...BRAND_POST_SCHEMA.schema.required, "foodCentred"],
+    properties: { ...BRAND_POST_SCHEMA.schema.properties, foodCentred: { type: "boolean" } },
+  },
+};
+
+export const brandPostSchema = (brand: BrandConfig) => (brand.coverSet === "alt" ? SCHEMA_WITH_CENTRED : BRAND_POST_SCHEMA);
+
 function countryNameEn(code: string) {
   try {
     return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
@@ -138,7 +150,7 @@ TITLES - exactly 3
 
 COVER
 ${coverLines}
-- coverPhotoOrder: all photo indexes, best cover photo first. The best one is sharp and bright, with the food large and the whole dish in the frame. Do not default to upload order.
+- coverPhotoOrder: all photo indexes, best cover photo first. The best one is sharp and bright, with the food large and the whole dish in the frame. Do not default to upload order.${brand.coverSet === "alt" ? "\n- foodCentred: look at the first photo in coverPhotoOrder. true only when it shows one main plate or bowl of food in the middle of the photo, with table or background visible around it. false for food at one side, several dishes spread over the photo, a close-up that fills the photo, or a photo of the room, people or a menu." : ""}
 
 NEVER WRITE
 - 最好吃, 第一, 顶级, 全网爆火, 绝对不踩雷, or any claim like them; 赶紧买, 不买后悔, 错过就没了; health effects such as 减肥, 排毒, 增强免疫力; 抖音, 微博, 加微信, 私信我. 必吃 only on the cover.
@@ -151,7 +163,7 @@ ${brand.promptFacts.map((line) => `- ${line}`).join("\n")}
 ${again}
 Before you reply, read the caption again. Cut every sentence that adds nothing, and every point, dish, ingredient or place that was already mentioned.
 Reply with only this JSON. Put each paragraph in its own string, with no line break inside a string:
-{"titles":["title 1","title 2","title 3"],"captionParagraphs":["paragraph 1","paragraph 2"],"mainTitle":"cover main line","subTitle":"cover second line","coverPhotoOrder":[0]}`;
+{"titles":["title 1","title 2","title 3"],"captionParagraphs":["paragraph 1","paragraph 2"],"mainTitle":"cover main line","subTitle":"cover second line","coverPhotoOrder":[0]${brand.coverSet === "alt" ? ',"foodCentred":false' : ""}}`;
 }
 
 /**
@@ -174,6 +186,8 @@ export function parseBrandPost(value: unknown, photoCount: number, spares: reado
     coverTitle,
     coverSubtitle: String(raw.subTitle ?? "").trim(),
     coverPhotoIndexes: [...new Set([...chosen, ...all])],
+    // It is about the photo the model put first, so without that photo it says nothing.
+    foodCentred: raw.foodCentred === true && all.includes(chosen[0]) && chosen[0] === (raw.coverPhotoOrder as unknown[])[0],
   };
 }
 

@@ -838,7 +838,7 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 - 2–3 张：封面 1–4 / 没有字，优先 3 / 4
 - 4 张或以上：全部 7 个，优先 5 / 6
 
-品牌可以改用另一套（`coverSet: "alt"`，现在只有 KIN NUA）：Canva 第 3、4、6、7、10、12 页，画法在 `lib/cover/compose-alt.ts`，照片数量和挑选规则与上表一样，最后也有 `photo-only`。Canva 上的示范话（让打工人回血的一顿饭、慢慢吃慢慢聊、No.01 等）和封面 1 两个角的 YUMMY FOOOOD SHARE 不画；顾客说不好吃时，封面 1 不出现 DELICIOUS、Good。
+品牌可以改用另一套（`coverSet: "alt"`，现在只有 KIN NUA）：Canva 第 3、4、6、7、10、12 页，画法在 `lib/cover/compose-alt.ts`，照片数量和挑选规则与上表一样，最后也有 `photo-only`。Canva 上的示范话（让打工人回血的一顿饭、慢慢吃慢慢聊、No.01 等）和封面 1 两个角的 YUMMY FOOOOD SHARE 不画；顾客说不好吃时，封面 1 不出现 DELICIOUS、Good。封面 1 的两个手绘小图案只在 AI 判断食物位于照片中间时画（`foodCentred`，和选封面照片同一次回答；没回答就不画）。
 
 | 页面显示 | Canva 页 | templateId | 用几张照片 |
 | --- | --- | --- | --- |

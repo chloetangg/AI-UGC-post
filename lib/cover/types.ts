@@ -21,6 +21,8 @@ export type ComposeRequest = {
   points?: string[];
   /** Leaves out decorations that call the food good. */
   noPraise?: boolean;
+  /** One dish is in the middle of the photo, so drawings may stand around it. */
+  foodCentred?: boolean;
   templateId: string;
   image: Buffer;
   images?: Buffer[];
