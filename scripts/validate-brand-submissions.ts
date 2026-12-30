@@ -387,6 +387,29 @@ async function main() {
   check("9. food in the middle only when the model says so about the photo used", centred(true, [1, 0]) === true && !centred(false, [1, 0]) && !centred(undefined, [1, 0]) && !centred("true", [1, 0]) && !centred(true, [7, 0]));
   check("9. KIN NUA has its own covers", getBrandConfig("kinnua")?.coverSet === "alt");
 
+  // 10. The bare address and the Baan Ying addresses open the brand's own page. A Baan Ying site keeps its own.
+  const { default: Home } = await load("app/page.tsx");
+  const { default: CampaignLayout } = await load("app/c/[campaignId]/layout.tsx");
+  const target = async (open: () => unknown) => {
+    try {
+      await open();
+      return "";
+    } catch (error) {
+      return String((error as { digest?: string }).digest ?? error).split(";")[2] ?? "";
+    }
+  };
+  const campaign = () => CampaignLayout({ children: null, params: Promise.resolve({ campaignId: "baan-ying-centralworld" }) });
+  const brandEnv = process.env.BRAND_ID;
+  for (const brandId of listBrandIds()) {
+    process.env.BRAND_ID = brandId;
+    const opened = [await target(Home), await target(campaign)];
+    check(`10. ${brandId}: / and /c open /b/${brandId}`, opened.every((path) => path === `/b/${brandId}`), opened.join());
+  }
+  delete process.env.BRAND_ID;
+  const baanYing = [await target(Home), await target(campaign)];
+  check("10. a Baan Ying site opens its own pages", baanYing[0].startsWith("/c/baan-ying-centralworld/rating") && baanYing[1] === "", baanYing.join());
+  process.env.BRAND_ID = brandEnv;
+
   const failures = checks.filter((item) => !item.ok);
   console.log(`${BRAND}: ${checks.length - failures.length}/${checks.length} checks passed`);
   for (const item of failures) console.log(`  FAIL ${item.name}${item.detail ? ` — ${item.detail}` : ""}`);

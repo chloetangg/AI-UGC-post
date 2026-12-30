@@ -46,7 +46,7 @@
 
 | 变量 | 值 |
 | --- | --- |
-| `BRAND_ID` | 品牌 id，如 `fatt-chicken`。全部环境。不设时 `/b/...` 全部 404（Baan Ying 的部署就是这样） |
+| `BRAND_ID` | 品牌 id，如 `fatt-chicken`。全部环境。设了以后首页和 `/c/...` 都跳到 `/b/<品牌>`。不设时 `/b/...` 全部 404（Baan Ying 的部署就是这样） |
 | `MONGODB_URI` | 用 Shared 里的共享变量（Production = `baan-ying-live`，Preview = `baan-ying-preview`）；本机用 `baan-ying-local-dev` |
 | `MONGODB_DB_NAME` | Production = `<brand>`，Preview = `<brand>-preview`，Development / 本机 = `<brand>-dev`。别的值一律不写库 |
 | `AI_PROVIDER` / `MODELARK_API_KEY` / `MODELARK_MODEL` / `OPENAI_API_KEY` | 同 Baan Ying |
