@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import type { AnalyticsEventType, GenerateActionType } from "@/lib/analytics/types";
 import { clientAnalyticsSessionId } from "@/lib/analytics/track-client";
 import type { BrandPost } from "@/lib/brands/post-rules";
-import { withBrandName, type BrandConfig } from "@/lib/brands/types";
+import { withBrandName, type BrandConfig, type UiLanguage } from "@/lib/brands/types";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
 import { compressPhotosForGenerate } from "@/lib/compress-photo";
 import { memoCoverPoints } from "@/lib/cover/cover-caption-fit";
@@ -39,13 +39,25 @@ type Round = { reviewId: string; submissionId: string; savedRating: number | nul
 type Kept = { form: ReviewFormState; files: File[]; round: Round };
 
 const PHOTO_TYPES = /^image\/(jpeg|png|webp)$/;
+/** Same key as components/providers/language-provider.tsx, which starts in English when nothing is stored. */
+const LANGUAGE_KEY = "xhs-ugc-ui-language";
 const NO_LINES: string[] = [];
 
 const noopSubscribe = () => () => {};
 const newRound = (): Round => ({ reviewId: createId(), submissionId: createId(), savedRating: null });
 const toPhoto = (file: File): Photo => ({ id: createId(), file, previewUrl: URL.createObjectURL(file) });
 
+function startInBrandLanguage(language: UiLanguage) {
+  if (typeof window === "undefined") return;
+  try {
+    if (!window.localStorage.getItem(LANGUAGE_KEY)) window.localStorage.setItem(LANGUAGE_KEY, language);
+  } catch {
+    // Storage blocked: the page starts in English and the guest can switch.
+  }
+}
+
 export function BrandFlowClient({ brand }: { brand: BrandConfig }) {
+  useState(() => startInBrandLanguage(brand.defaultUiLanguage));
   return (
     <LanguageProvider>
       <BrandFlow brand={brand} />
