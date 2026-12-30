@@ -130,6 +130,7 @@ async function main() {
   const { POST: generateRoute } = await load("app/api/b/[brandId]/generate/route.ts");
   const { POST: eventsRoute } = await load("app/api/b/[brandId]/events/route.ts");
   const { listBrandIds, getBrandConfig } = await import("../lib/brands/registry");
+  const { COVER_FOOD_WORDS } = await import("../lib/cover/search-title");
   const { brandDishNames, enforcePostRules, MAX_SENTENCES, planPost } = await import("../lib/brands/post-rules");
   const { buildBrandPrompt, pickBrandHashtags } = await import("../lib/brands/prompt");
   const { isCoverTemplateId, coverTemplatesForPhotos } = await import("../lib/cover/post-layout");
@@ -277,6 +278,18 @@ async function main() {
       ];
       check(`7. ${brandId}: every given spelling of the name, address and station comes up`, missing.length === 0, missing);
       rule("name, address and hours are the drawn ones", ({ post, plan }) => post.caption.includes(plan.captionName) && post.caption.includes(plan.addressText) && (!post.caption.includes("⏰") || post.caption.includes(plan.hoursText)));
+    }
+    const { coverSearch } = brand.postRules;
+    if (coverSearch) {
+      const places = [...coverSearch.places.flat(), ...(brand.spellings?.station.list ?? [])].map((place) => place.toLowerCase());
+      const foods = [...COVER_FOOD_WORDS, ...coverSearch.foods];
+      rule("the cover's main line is 曼谷 + place + food word", ({ post }) => places.some((place) => foods.some((food) => post.coverTitle.toLowerCase() === `曼谷${place}${food}`)));
+      rule("the cover's second line is the guest's own point", ({ post }) => post.coverSubtitle === "店员很热情很周到");
+      const drawn = new Set(posts.map(({ post }) => post.coverTitle));
+      check(`7. ${brandId}: many different main lines on the cover, with every food word`, drawn.size >= 20 && foods.every((food) => [...drawn].some((title) => title.endsWith(food))), [...drawn]);
+      const next = (note: string, cover: string) => Array.from({ length: 200 }, () => planPost(brand, { source: "", note, previous: { caption: "", cover } }).coverSearchTitle);
+      check(`7. ${brandId}: a new version has another main line`, !next("", "曼谷通罗美食 / 很下饭").includes("曼谷通罗美食"));
+      check(`7. ${brandId}: no praise of the food on the cover when the guest did not like it`, next("菜有点咸", "").every((title) => !/好吃|必吃|推荐/.test(title)));
     }
     const atEnd = posts.find(({ plan }) => plan.placement === "standalone")!.post.caption;
     const inStory = `${name}在${placeWords[0]}，很好找。`;

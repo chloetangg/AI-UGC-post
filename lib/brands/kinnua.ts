@@ -31,6 +31,7 @@ export const KINNUA: BrandConfig = {
     name: "KIN NUA",
     address: "857 Sukhumvit（kinkin旁边）",
     hours: "11:30–22:30",
+    coverSearch: { places: [["通罗"], ["Thonglor", "thonglor"], ["素坤逸47巷"]], foods: ["好吃的伊善菜"] },
   },
   nameIntros: [
     "open with the visit and say in a second clause what food it is, like 这次来KIN NUA吃，是家伊善菜",

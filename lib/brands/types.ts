@@ -54,6 +54,16 @@ export type BrandPostRules = {
   /** e.g. "4楼"; some posts write 4F instead. */
   floor?: string;
   hours: string;
+  /**
+   * Leave out to let the model write the cover's main line. With it, the line is 曼谷 + place + food word
+   * (lib/cover/search-title.ts). The drawn station spelling is one more place.
+   */
+  coverSearch?: {
+    /** One group is drawn, then one spelling in it. */
+    places: string[][];
+    /** Food words on top of the shared ones. */
+    foods: string[];
+  };
 };
 
 /** Ways the brand wants its name, address, station and hours written. One of each is drawn per post. */

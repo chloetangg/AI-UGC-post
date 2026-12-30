@@ -12,6 +12,7 @@ import { sentenceSpans } from "@/lib/caption-story";
 import { rewriteCompliantText } from "@/lib/compliance";
 import { COVER_MAIN_LIMIT, COVER_SUB_LIMIT, fitCoverLength } from "@/lib/cover/cover-length";
 import { countCoverUnits } from "@/lib/cover/cover-rules";
+import { pickCoverSearchTitle } from "@/lib/cover/search-title";
 import { ensureDiscoveryMention, finishDiscoveryMention, pickDiscoveryMention } from "@/lib/discovery-mention";
 import { isComplaintLine } from "@/lib/evidence-priority";
 import { stripAllHashtagsFromCaption } from "@/lib/hashtags";
@@ -50,6 +51,8 @@ export type PostPlan = {
   inlineHours: boolean;
   style: LocationStyle;
   coverFocus: CoverFocus;
+  /** The finished main line, or "" when the model writes it. */
+  coverSearchTitle: string;
   discoveryMention: string;
   /** How this post writes each English name, e.g. { bts: "Bts", asok: "asok" }. */
   casing: Record<string, string>;
@@ -133,6 +136,23 @@ function applyCasing(text: string, casing: Record<string, string>) {
   return text.replace(/[a-z]+/gi, (word) => casing[word.toLowerCase()] ?? word);
 }
 
+/** 曼谷 + place + food word. An English place name has the letter case it has in this post's address or station. */
+function drawCoverSearchTitle(
+  brand: BrandConfig,
+  spelled: { addressText: string; stationText: string },
+  input: { note: string; previous: string },
+  random: () => number,
+) {
+  const { coverSearch } = brand.postRules;
+  if (!coverSearch) return "";
+  const written: string[] = `${spelled.addressText} ${spelled.stationText}`.match(/[a-z]+/gi) ?? [];
+  const places = [...coverSearch.places.map((group) => pick(group, random)), ...(spelled.stationText ? [spelled.stationText] : [])];
+  const inPost = places.map((place) =>
+    place.replace(/[a-z]+/gi, (word) => written.find((other) => other.toLowerCase() === word.toLowerCase()) ?? word),
+  );
+  return pickCoverSearchTitle({ places: inPost, foods: coverSearch.foods, ...input }, random);
+}
+
 /** The Baan Ying draws: layout, 📍 at the end or in the story (the other one next time), and how the guest came. */
 export function planPost(
   brand: BrandConfig,
@@ -143,6 +163,7 @@ export function planPost(
   const { nameWords } = brand.postRules;
   const previousPlacement = !caption.trim() ? "" : caption.includes("📍") ? "standalone" : "inline";
   const previousDish = brandDishNames(brand).some((dish) => cover.includes(dish));
+  const spellings = pickSpellings(brand, caption, random);
   return {
     layout: pickCaptionLayout(caption, random),
     placement: pickNextLocationPlacement(previousPlacement),
@@ -150,12 +171,13 @@ export function planPost(
     inlineHours: random() < 0.5,
     style: pickLocationStyle(random),
     coverFocus: pick(previousDish ? COVER_FOCUSES.filter((focus) => focus !== "dish") : COVER_FOCUSES, random),
+    coverSearchTitle: drawCoverSearchTitle(brand, spellings, { note: input.note, previous: cover }, random),
     discoveryMention: pickDiscoveryMention(
       { source: input.source, note: input.note, previousCaption: caption },
       random,
     ),
     nameIntro: brand.nameIntros ? pick(brand.nameIntros, random) : "",
-    ...pickSpellings(brand, caption, random),
+    ...spellings,
   };
 }
 
@@ -233,6 +255,15 @@ function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; s
   /** A label such as 海南鸡饭 or 曼谷泰餐推荐, which says nothing about the visit. */
   const onlyDish = (line: string) =>
     [...dishes, ...titleWords, "这家", "这道", "招牌", "必吃", "推荐", "美食", "餐厅", "的"].reduce((rest, word) => rest.replaceAll(word, ""), line).trim() === "";
+  if (plan.coverSearchTitle) {
+    // The second line is the only one about this visit, so it must not be a label.
+    const own = [subtitle, title].find((line) => line && line !== plan.coverSearchTitle && !onlyDish(line)) ?? "这顿吃下来很舒服";
+    const fitted = fitCoverLength({ title: plan.coverSearchTitle, subtitle: own });
+    return {
+      title: plan.coverSearchTitle,
+      subtitle: separatePlaceFromDish(brand, fitted.subtitle, (text) => countCoverUnits(text) <= COVER_SUB_LIMIT),
+    };
+  }
   const wrong = (line: string) => !line || onlyDish(line) || (plan.coverFocus !== "dish" && includesAny(line, dishes));
   if (wrong(title)) {
     const swapped = !wrong(subtitle) && countCoverUnits(subtitle) <= COVER_MAIN_LIMIT;
@@ -413,7 +444,7 @@ export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: Brand
       spell(title, (next) => !brand.spellings || titleUnits(next) <= MAX_TITLE_UNITS),
     ) as BrandPost["titles"],
     caption: spell(finishCaption(brand, plan, post.caption, note)),
-    coverTitle: spell(cover.title, (next) => !brand.spellings || countCoverUnits(next) <= COVER_MAIN_LIMIT),
+    coverTitle: plan.coverSearchTitle || spell(cover.title, (next) => !brand.spellings || countCoverUnits(next) <= COVER_MAIN_LIMIT),
     coverSubtitle: spell(cover.subtitle, (next) => !brand.spellings || countCoverUnits(next) <= COVER_SUB_LIMIT),
     coverPhotoIndexes: post.coverPhotoIndexes,
   };

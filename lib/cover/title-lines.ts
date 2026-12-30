@@ -20,6 +20,12 @@ export type TitleLines = {
 };
 
 const KEEP_TOGETHER = [
+  // The food words of lib/cover/search-title.ts, before the shorter words in them.
+  "好吃的伊善菜",
+  "好吃的海鲜",
+  "好吃的泰餐",
+  "必吃泰餐",
+  "泰餐推荐",
   "centralwOrld",
   "CentralWorld",
   "terminal 21",
@@ -172,6 +178,9 @@ const LOCATION_KEEP = [
   "one bangkok",
 ] as const;
 
+/** Place names on the cover that are not in LOCATION_KEEP: 尚泰世界, BTS通罗, 通罗bts, thonglor站, 素坤逸47巷. */
+const PLACE_NAME = /^(?:尚泰世界|暹罗中心|素坤逸\d+巷|bts\s*(?:通罗|thonglor)|(?:通罗|thonglor)(?:\s*bts|站)?)/i;
+
 function tokenize(graphemes: string[]): string[] {
   const atoms: string[] = [];
   let index = 0;
@@ -183,6 +192,12 @@ function tokenize(graphemes: string[]): string[] {
     if (location) {
       atoms.push(rest.slice(0, location.length));
       index += location.length;
+      continue;
+    }
+    const place = rest.match(PLACE_NAME)?.[0];
+    if (place) {
+      atoms.push(place);
+      index += toGraphemes(place).length;
       continue;
     }
     const kept = KEEP_TOGETHER.find((atom) => rest.startsWith(atom));
@@ -322,7 +337,7 @@ export function titleBreaks(title: string) {
   for (const part of wordSegmenter?.segment(title) ?? []) words.add(part.index);
   const all: Array<{ line1: string; line2: string; score: number; word: boolean }> = [];
   let at = 0;
-  for (const atom of atoms.slice(0, -1)) {
+  for (const [index, atom] of atoms.slice(0, -1).entries()) {
     at += atom.length;
     const line1 = title.slice(0, at).replace(/[\s，,、]+$/u, "");
     const line2 = title.slice(at).replace(/^[\s，,、]+/u, "");
@@ -334,7 +349,7 @@ export function titleBreaks(title: string) {
       (PLACE_FIRST.test(line1) ? 25 : 0) +
       (/[，,]\s*$/u.test(title.slice(0, at)) ? 40 : 0) -
       (HANGING_END.test(line1) ? 60 : 0);
-    all.push({ line1, line2, score, word: words.size === 0 || words.has(at) });
+    all.push({ line1, line2, score, word: words.size === 0 || words.has(at) || [atom, atoms[index + 1]].some((part) => PLACE_NAME.test(part)) });
   }
   const between = all.filter((item) => item.word);
   return between.length > 0 ? between : all;

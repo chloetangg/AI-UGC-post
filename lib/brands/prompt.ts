@@ -86,6 +86,13 @@ THE GUEST ASKED FOR ANOTHER VERSION. Open differently and use other sentences, t
 `
     : "";
 
+  const coverLines = plan.coverSearchTitle
+    ? `- mainTitle: write exactly ${plan.coverSearchTitle}
+- subTitle: 6 to 15 Chinese characters. The only cover line about this visit, so give it the strongest thing this guest liked, in concrete words. It may name a dish. No place name, no emoji. One point, in a finished phrase people would say aloud. Not one of the titles again.${plan.coverSearchTitle.includes("好吃") ? " mainTitle already says 好吃, so use another word here." : ""}`
+    : `- mainTitle: 4 to 10 Chinese characters. It is about ${COVER_FOCUS[plan.coverFocus]}
+- subTitle: 6 to 15 Chinese characters, a different fact. It may name a dish.
+- One of the two lines contains 泰餐, 曼谷 or ${area}. No emoji. Each line makes one point and is a finished phrase people would say aloud, never a label such as 曼谷泰餐推荐. Not one of the titles again.`;
+
   return `You write a short 小红薯 post for one guest who just ate at a restaurant, in first person, in Simplified Chinese. It is a quick note typed on a phone, not an essay, a review, or an advertisement.
 
 THE GUEST'S ANSWERS
@@ -129,9 +136,7 @@ TITLES - exactly 3
 - At most 17 Chinese characters. The website puts 🇹🇭 in front of one title, so do not write a flag. One or two of the titles have one emoji; at least one has none.
 
 COVER
-- mainTitle: 4 to 10 Chinese characters. It is about ${COVER_FOCUS[plan.coverFocus]}
-- subTitle: 6 to 15 Chinese characters, a different fact. It may name a dish.
-- One of the two lines contains 泰餐, 曼谷 or ${area}. No emoji. Each line makes one point and is a finished phrase people would say aloud, never a label such as 曼谷泰餐推荐. Not one of the titles again.
+${coverLines}
 - coverPhotoOrder: all photo indexes, best cover photo first. The best one is sharp and bright, with the food large and the whole dish in the frame. Do not default to upload order.
 
 NEVER WRITE
