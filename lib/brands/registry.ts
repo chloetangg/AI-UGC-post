@@ -21,6 +21,12 @@ export function deploymentBrandId() {
   return process.env.BRAND_ID?.trim() || "";
 }
 
+/** Where this deployment's guests start, or "" on a Baan Ying deployment. */
+export function brandHomePath() {
+  const brand = getBrandConfig(deploymentBrandId());
+  return brand ? `/b/${brand.id}` : "";
+}
+
 /** The brand for a /b/[brandId] request, or null when this deployment does not serve it. */
 export function brandForRequest(brandId: string): BrandConfig | null {
   const id = brandId.trim();
