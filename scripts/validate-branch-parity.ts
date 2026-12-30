@@ -540,7 +540,7 @@ const NO_HOURS_STORES = new Set(["baan-ying-one-bangkok"]);
 const HOURS_LINE =
   /Official hours \(locked\)|Style: location (?:only, no|\+ official) hours|If hours are requested|THIS ROUND LOCATION PLAN: standalone/;
 /** A case that asks for a template with hours makes such a store draw another one, which shifts the later draws. */
-const DRAWN_LINE = /Restaurant, every time:|Hashtags use the same letters|short lines, one sentence per|^\s*\S+\+\s+(?:\d+ paragraphs|ONE paragraph)/;
+const DRAWN_LINE = /Restaurant, every time:|Hashtags have no space|short lines, one sentence per|One short paragraph about the visit, then one sentence for each|^\s*\S+\+\s+(?:\d+ paragraphs|ONE paragraph)/;
 
 /** terminal 21 has asok as a fourth place word, so its rule line and its draw may differ. */
 const AREA_STORES = new Set(["baan-ying-terminal-21"]);
@@ -626,7 +626,9 @@ function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
         if (redrawn && field === "locationFormat") continue;
         // The pools differ by one tag, so the draw differs. Foreign tags are caught by the leak check above.
         if (field === "hashtags") continue;
-        if (drewArea && (field === "titles" || field === "coverTitle" || field === "coverSubtitle")) continue;
+        // The main line is drawn from the store's own place names: scripts/validate-place-keyword.ts checks it.
+        if (field === "coverTitle") continue;
+        if (drewArea && (field === "titles" || field === "coverSubtitle")) continue;
         const plain = (text: string) => {
           if (noHours && field === "caption") return storyOnly(text);
           return redrawn ? text.toLowerCase() : text;

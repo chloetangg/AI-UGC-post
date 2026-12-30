@@ -9,9 +9,8 @@ import {
   pickDiscoveryMention,
 } from "@/lib/discovery-mention";
 import {
-  ensureCoverPlaceKeyword,
+  coverSearchPlaces,
   ensurePlanInTitles,
-  ensurePlanOnCover,
   ensureTitlePlaceKeywords,
   pickPlaceWordPlan,
 } from "@/lib/place-keyword";
@@ -19,7 +18,10 @@ import { pickStoryScope } from "@/lib/story-scope";
 import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
 import { dropRepeatedClauses, praiseEggRice, repairAwkwardPhrases } from "@/lib/natural-phrases";
 import { focusCover, focusLines, focusTitles } from "@/lib/headline-focus";
-import { fitCoverLength } from "@/lib/cover/cover-length";
+import { COVER_SUB_LIMIT, fitCoverLength } from "@/lib/cover/cover-length";
+import { headlineEvidenceLines } from "@/lib/evidence-priority";
+import { countCoverUnits } from "@/lib/cover/cover-rules";
+import { pickCoverSearchTitle } from "@/lib/cover/search-title";
 import { dropInventedChance, dropInventedDetails } from "@/lib/invented-details";
 import { closeEmojiEndings, ensureCaptionEmojis, fixFruitEmojisInTitles, spaceAfterEmoji, tidyEmojiPunctuation } from "@/lib/caption-emoji";
 import {
@@ -64,7 +66,7 @@ import { withModelArkTitleCheck } from "@/lib/modelark/title-check";
 import { finishTitleMarks } from "@/lib/title-finish";
 import { ensureTitleFormats } from "@/lib/title-formats";
 import { enforceCustomerEvidence } from "@/lib/customer-evidence";
-import { separateOverlappingHeadlines } from "@/lib/headline-overlap";
+import { coverPointAlone, separateOverlappingHeadlines } from "@/lib/headline-overlap";
 import { separateHeadlinesFromNote } from "@/lib/title-insight";
 import { enforceXiaohongshuCompliance } from "@/lib/compliance";
 import { ensureGenerationVariation, planGenerationVariation, type GenerationMemory } from "@/lib/generation-variation";
@@ -792,11 +794,23 @@ export async function POST(request: Request) {
       discoveryMention,
     );
     const spelledCaption = applyLocationStyle(officialCaption, payload.branch, pickLocationStyle());
-    const placedCover = ensureCoverPlaceKeyword({
-      title: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.title, payload.branch)), brandSpelling),
-      subtitle: applyBrandSpelling(finishWording(scrubForeignBranchFacts(fittedCover.subtitle, payload.branch)), brandSpelling),
-    }, payload.branch);
-    const spelledCover = ensurePlanOnCover(placedCover, brandSpelling.mall, placeWords, payload.branch);
+    // The main line is always 曼谷 + place + food word. Of the model's two lines, the better one goes under it.
+    const guestLines = headlineEvidenceLines(dinerPoints).filter((line) => countCoverUnits(line) <= COVER_SUB_LIMIT);
+    const coverPoint = applyBrandSpelling(
+      finishWording(
+        scrubForeignBranchFacts(coverPointAlone(fittedCover, payload.diningExperienceNote, guestLines), payload.branch),
+      ),
+      brandSpelling,
+    );
+    const spelledCover = {
+      title: pickCoverSearchTitle({
+        places: coverSearchPlaces(brandSpelling.mall, payload.branch),
+        note: payload.diningExperienceNote,
+        previous: payload.previousCoverTitle,
+        subtitle: coverPoint,
+      }),
+      subtitle: coverPoint,
+    };
     snap(
       "applyBrandSpelling",
       { titles: distinctHeadlines.titles, caption: located.caption },

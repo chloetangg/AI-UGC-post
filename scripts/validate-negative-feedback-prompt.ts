@@ -14,9 +14,9 @@ const STORES = {
   "baan-ying-centralworld": {
     branch: "Baan Ying (centralwOrld, 3rd Floor)",
     golden: {
-      "openai-system": "260d9211f0f2bd0553a0b45345fa74d19f8ef5de7bab373ee520ee97cb6ca071",
-      "openai-user-positive": "ecf2888c07bb9959ad46726e5502d9b428ea4fb732a10883702a9c03eaf3756e",
-      "openai-user-negative": "40ac9fa424719e9b0927ea474a6614ff793dc4858deab13f8675e7a6aea40730",
+      "openai-system": "53bb7dd568daec0ee9f81dcf267e0515d792df16f9ecb5ade0e309090b218d3a",
+      "openai-user-positive": "6b88d8811a6a4bbca339d650f5b8692a38639d3784b292579943167ecdf65721",
+      "openai-user-negative": "a6647f81215060c04a15be0a6d842298b56848c81df212ed9b8c6748c72d7d58",
       "legacy-system": "37aaaaae26f1ba04047c71f15b054ccd567efda2612d66c2a03ea9838b5726a7",
       "legacy-user": "141cff7e9f712756badc50d85a9ab61cc6a64019c4d07a5451e9d816cd8ea3e3",
     },
@@ -24,9 +24,9 @@ const STORES = {
   "baan-ying-siam-center": {
     branch: "Baan Ying (Siam Center, 2nd Floor)",
     golden: {
-      "openai-system": "617114fad475f0b34eaf7276c00c4056d0815bde360786d7a06fb8f154351c65",
-      "openai-user-positive": "43ea7f3fb3ec197634d80a25ea49343c9997f50acff3ebf4e5a3c40bff72622b",
-      "openai-user-negative": "7ba4222229c45f644c18c5a53fe959abe2d0dcf71fc66d8664611cd3bd473e85",
+      "openai-system": "fffcb42bb0fb5914c498f7adc439055daedc2d9456ab601a507a39c360029232",
+      "openai-user-positive": "d2ee7a588de136f83852f693db4eeec03ef361e43d3ef4b290e66bd91e8af28b",
+      "openai-user-negative": "e16e970cfe261d74556baf7bf1e6b9e47553828bbc838159b56d812a7c65c707",
       "legacy-system": "04331eb1ab91039914d58f197bc744ed1317c1d101b4fe4dbd0d47b6c5451553",
       "legacy-user": "b5bab06ce5f08887b88f6f3a6089498dfddca937b83555e92988641615705645",
     },

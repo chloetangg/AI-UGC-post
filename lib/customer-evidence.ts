@@ -56,7 +56,7 @@ function clauses(note: string) {
 
 function bareVisit(clause: string) {
   const rest = clause
-    .replace(/今天|这次|刚刚|来了|去了|来|去|吃饭|用餐|一家|餐厅|Baan Ying|baan ying/gi, "")
+    .replace(/今天|这次|刚刚|来了|去了|来|去|吃饭|用餐|一家|餐厅|Baan ?Ying/gi, "")
     .replace(/\s/g, "");
   return rest.length < 2;
 }

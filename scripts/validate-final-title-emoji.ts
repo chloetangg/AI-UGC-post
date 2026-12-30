@@ -821,7 +821,7 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
       ["city", "area", "mall"],
     ];
     const accepted = draws.map((words) =>
-      ensurePlanInTitles(expected, mall, { titles: words, cover: "city" }, p.branch).map(hanKey).join("|").toLowerCase(),
+      ensurePlanInTitles(expected, mall, { titles: words }, p.branch).map(hanKey).join("|").toLowerCase(),
     );
     add("natural titles kept, plus a place word", accepted.includes(titles.map(hanKey).join("|").toLowerCase()), { titles, accepted });
   }

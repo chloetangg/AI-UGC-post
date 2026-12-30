@@ -1,7 +1,8 @@
 import type { BranchConfig } from "@/lib/branches/types";
 
 export const MALL_SPELLINGS = ["Centralworld", "centralworld"] as const;
-export const RESTAURANT_SPELLINGS = ["Baan Ying", "baan ying"] as const;
+/** The client's list, 30 Dec 2026. */
+export const RESTAURANT_SPELLINGS = ["Baan Ying", "baan ying", "Baanying", "Baan ying", "baanying", "BaanYing"] as const;
 
 export type MallSpelling = string;
 export type RestaurantSpelling = (typeof RESTAURANT_SPELLINGS)[number];
@@ -26,13 +27,14 @@ export function pickBrandSpelling(branch?: BranchConfig | null): BrandSpelling {
   };
 }
 
+/** The hashtag has two forms only: #BaanYing曼谷 and #baanying曼谷. */
 function tightRestaurant(spelling: RestaurantSpelling) {
-  return spelling === "Baan Ying" ? "BaanYing" : "baanying";
+  return spelling.startsWith("B") ? "BaanYing" : "baanying";
 }
 
 /**
  * Force every mall and restaurant mention onto this generation's spelling.
- * A spaced restaurant name stays spaced. A hashtag form stays unspaced.
+ * In the text the name is written as drawn. A hashtag never has a space.
  * The social app is 小红薯 in consumer copy.
  */
 export function applyBrandSpelling(text: string, spelling: BrandSpelling) {
@@ -63,5 +65,5 @@ export function formatBrandSpellingRules(spelling: BrandSpelling) {
 Mall, every time: ${spelling.mall}
 Restaurant, every time: ${spelling.restaurant}
 Use that same spelling in titles, caption, cover, and Location. Do not switch case mid-post, and do not name another branch's mall.
-Hashtags use the same letters with no space: #${spelling.mall.replace(/\s+/g, "")} and #${tight}曼谷.`;
+Hashtags have no space: #${spelling.mall.replace(/\s+/g, "")} and #${tight}曼谷.`;
 }

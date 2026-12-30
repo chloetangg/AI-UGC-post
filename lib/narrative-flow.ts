@@ -304,7 +304,7 @@ function isBarePlaceClause(clause: string) {
 function isPersonReactionOnly(sentence: string) {
   if (sentenceDish(sentence)) return false;
   const mall = mallText();
-  if (new RegExp(`BaanYing|Baan Ying|${mall.name}|${mall.chinese}|服务|老板|环境`, "i").test(sentence)) return false;
+  if (new RegExp(`Baan ?Ying|${mall.name}|${mall.chinese}|服务|老板|环境`, "i").test(sentence)) return false;
   return /小朋友|小孩子|孩子|妈妈|爸爸|老公|老婆|男朋友|女朋友|朋友/.test(sentence) && /喜欢|好吃|开心|觉得/.test(sentence);
 }
 
@@ -335,12 +335,12 @@ function collapsePlaceSentences(places: string[]) {
   const names = mallText();
   const rich = places.find(
     (item) =>
-      /方便|顺便|逛街/.test(item) && /Baan Ying/.test(item) && (item.includes(names.name) || item.includes(names.chinese)),
+      /方便|顺便|逛街/.test(item) && /Baan ?Ying/i.test(item) && (item.includes(names.name) || item.includes(names.chinese)),
   );
   if (rich) return [rich];
   const text = places.join("");
   const mall = text.includes(names.chinese) ? names.chinese : text.includes(names.name) ? names.name : "";
-  if (mall && /Baan Ying/.test(text)) return [`这次在${mall}的时候去了Baan Ying。`];
+  if (mall && /Baan ?Ying/i.test(text)) return [`这次在${mall}的时候去了Baan Ying。`];
   return [places[0]];
 }
 

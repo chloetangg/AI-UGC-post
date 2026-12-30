@@ -481,7 +481,7 @@ export function coverFallbackPairs(context: CoverTitleContext = {}) {
 export function formatCoverTitleStaticRules(options: { dishTable?: boolean } = {}) {
   return `COVER OVERLAY — mainTitle + subTitle in this same JSON. Independent from titles[]. Do not shorten a post title into the cover. No extra API call.
 
-The cover text always carries one PLACE WORD (see PLACE WORD), in mainTitle or subTitle, inside a natural spoken line. Do not glue 曼谷 onto a broken stub (曼谷超爱次来吃 / 曼谷美食发现).
+The cover needs no PLACE WORD from you (see PLACE WORD). Do not glue 曼谷 onto a broken stub (曼谷超爱次来吃 / 曼谷美食发现).
 
 mainTitle: 4–10 units MAX, not a target. Han=1, centralwOrld=1, terminal 21 / Siam Center / one bangkok=2, Baan Ying=2, other Latin=0.5 rounded up. Its job is to make a reader stop, not to summarize the post. Use the single most specific point from TITLE MATERIAL. A real convenience can lead when that is the useful fact; a dish can lead when the dish is stronger. A little curiosity is allowed only when the caption still delivers that point. One natural sentence a diner would post. Do not splice 泰餐 / 曼谷 / 服务 / 好吃 into 泰餐这家服务好舒服. Do not stop at a bare review: 这家店服务不错 / 这道菜很好吃 / 这家泰餐的服务真的不错 / 这口冬阴功很香. 泰餐这家 / 这家真的 / 这口 / 狠狠爱了 / 天花板 sound like a template unless that is already how they wrote. Do not require a question, an exclamation, a contrast, or a stock internet word. Do not start every cover with 真的 / 超 / 巨. Lead with the customer's own reason or reaction when the note has one. A pool keyword (曼谷 / this branch's mall / 泰餐 / 美食 / 必吃) supports that hook, at most 2, and only inside it. One place word is required on the cover; do not stuff more in for search. Do not default to 商场里吃泰餐 / 曼谷吃饭很舒服 / 在商场吃到的芒果糯米饭 / 曼谷必吃泰餐. A mall name only when the customer or this round's angle is actually about the place. Do not write an ad slogan or a hard sell. Do not invent a detail to make the line catchier.
 
@@ -504,7 +504,7 @@ export function formatCoverTitleInstance(context: CoverTitleContext = {}, option
   const enjoy = (context.enjoyMost ?? []).filter(Boolean).join(", ") || "none";
   const dishes = (context.dishes ?? []).filter(Boolean).join(", ") || "none";
   const locationHint = location
-    ? `Dining location (system-provided): ${location}. Use this mall on the cover when THIS ROUND PLACE WORDS gives it to the cover. Do not name any other mall.`
+    ? `Dining location (system-provided): ${location}. Do not name any other mall.`
     : "No dining mall keyword is available. Do NOT invent a mall.";
   return `THIS VISIT COVER EVIDENCE — apply COVER OVERLAY rules from the system prompt. Do not invent.
 

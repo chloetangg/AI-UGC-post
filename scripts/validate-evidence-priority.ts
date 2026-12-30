@@ -369,7 +369,8 @@ async function runChild() {
       check(`${label}: status 200`, response.status === 200, body);
       check(`${label}: exactly one mocked ModelArk call`, modelCalls === 1, modelCalls);
       const caption = body.caption ?? "";
-      const output = [...(body.titles ?? []), caption, body.coverTitle ?? "", body.coverSubtitle ?? ""].join(" ");
+      // The cover's main line is a fixed search line, such as 曼谷asok好吃的泰餐, and not about this visit.
+      const output = [...(body.titles ?? []), caption, body.coverSubtitle ?? ""].join(" ");
       // A post under 3 sentences is filled up to 3 with the diner's own ticks. Only those lines may come from tags, and only in the caption.
       const filler = enjoyedLines(testCase.enjoyMost).filter((line) => caption.includes(line));
       check(`${label}: tags only fill a short caption`, filler.length === 0 || storySentenceCount(caption) <= MIN_CAPTION_SENTENCES, caption);

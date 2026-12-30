@@ -797,7 +797,11 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 
 计数：汉字 = 1；`centralwOrld` = 1；`Terminal 21` / `Siam Center` / `One Bangkok` = 2；`Baan Ying` = 2；其余拉丁/数字 = 0.5 再向上取整。
 
-**主标题先写这个人的理由或反应。** 池子词 `曼谷` / 本轮商场英文名 / `泰餐` / `美食` / `必吃` 最多 2 个，只嵌进这句，不是默认题目。一句已经说完的口语标题可以不带这些词。不要默认写成「商场里吃泰餐」「曼谷吃饭很舒服」「曼谷必吃泰餐」。副标题必须换一件事实。主标题「商场里吃泰餐」、副标题「商场里吃泰餐很方便」不合格，因为是同一件事。堆成「曼谷centralwOrld泰餐美食必吃推荐」，或短到只有 3 个单位的「centralwOrld必吃」，也不合格。
+**封面主标题是固定格式：`曼谷` + 地点 + 美食词，不由模型写**（`lib/cover/search-title.ts`，2026-12-30 起，四家分店相同），例如 `曼谷asok好吃的泰餐`。里面没有品牌名。地点是本店商场名（和正文同一种写法）、已确认的商场中文简称（`尚泰世界` / `暹罗中心`），terminal 21 另有 `asok`。美食词是 `美食`、`泰餐`、`好吃的泰餐`、`泰餐推荐`、`必吃泰餐`。超过 10 个单位的组合不会抽到；重新生成会换一个组合；客人说东西不好吃时只用 `美食` / `泰餐`；副标题已有「好吃」时，主标题不再用「好吃」。
+
+封面上只有副标题写这位客人的体验，所以它要单独读得懂（`coverPointAlone`，`lib/headline-overlap.ts`）：模型的两行里选写得更具体的一行，`配米饭吃刚刚好` 这种缺菜名的换成 `咖喱蟹肉很好吃`。下面关于 mainTitle 的规则只管模型写的那一行，它是副标题的备选，不会直接显示。
+
+**模型的 mainTitle 先写这个人的理由或反应。** 池子词 `曼谷` / 本轮商场英文名 / `泰餐` / `美食` / `必吃` 最多 2 个，只嵌进这句，不是默认题目。一句已经说完的口语标题可以不带这些词。不要默认写成「商场里吃泰餐」「曼谷吃饭很舒服」「曼谷必吃泰餐」。副标题必须换一件事实。主标题「商场里吃泰餐」、副标题「商场里吃泰餐很方便」不合格，因为是同一件事。堆成「曼谷centralwOrld泰餐美食必吃推荐」，或短到只有 3 个单位的「centralwOrld必吃」，也不合格。
 
 **副标题只表达一个评价。** 顾客原文经常没有标点。`lib/cover/subtitle-units.ts` 先把「食物很好吃粉红奶很好喝」拆成「食物很好吃」和「粉红奶很好喝」，再只留其中一句。字数合格不能当成两句评价可以粘在一起。不靠官方菜名表判断边界：粉红奶即使不在菜单里，也是一个独立评价。拆分只用于选副标题，不改数据库里的用餐说明原文。
 
@@ -980,10 +984,10 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 | 商场英文 | `Centralworld` 或 `centralworld` | 只写 `Siam Center` | 只写 `terminal 21`（全小写） | 只写 `one bangkok`（全小写） |
 | 页面上显示的店名 | centralwOrld | Siam Center | `Terminal 21`（只有帖子里写小写） | `One Bangkok`（只有帖子里写小写） |
 | 商场中文 | 尚泰世界购物中心 | 暹罗中心 | 没有，中文帖子也写英文 | 没有，中文帖子也写英文 |
-| 餐厅英文 | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` | `Baan Ying` 或 `baan ying` |
+| 餐厅英文 | 四家相同，每篇抽一种：`Baan Ying`、`baan ying`、`Baanying`、`Baan ying`、`baanying`、`BaanYing` | 同左 | 同左 | 同左 |
 | 大众点评店铺 | `k9fdoJpGAdqK1XGc` | `Ga6sQ4S2uv7WJC6i` | `k5AHKRE4WmS0d7VE` | `l4ly8uXRqLThvUsu` |
 
-同一次生成里，标题、正文、封面、Location 和话题标签用同一套写法。话题标签不能有空格。餐厅标签是 `#BaanYing曼谷` 或 `#baanying曼谷`。商场标签跟分店走：centralwOrld 用 `#centralworld` 这一组，Siam Center 用 `#SiamCenter` 这一组，两边不混用。禁止 `centralwOrld`、`Central World`、`CentralWorld`、`Baan ying`、`baan Ying`、`BAAN YING`。本地 `lib/brand-spelling.ts` 在返回前统一替换。
+同一次生成里，标题、正文、封面、Location 和话题标签用同一套写法。话题标签不能有空格。餐厅标签是 `#BaanYing曼谷` 或 `#baanying曼谷`。商场标签跟分店走：centralwOrld 用 `#centralworld` 这一组，Siam Center 用 `#SiamCenter` 这一组，两边不混用。禁止 `centralwOrld`、`Central World`、`CentralWorld`、`baan Ying`、`BAAN YING`。本地 `lib/brand-spelling.ts` 在返回前统一替换。
 
 数据层用当前部署的 survey 值识别分店：`Baan Ying (centralwOrld, 3rd Floor)` 或 `Baan Ying (Siam Center, 2nd Floor)`。上表和下面的模板写出的是锁定结构和官方中文名；centralwOrld 帖子里的英文大小写换成这一轮抽中的写法。Siam Center 的商场英文不另造大小写。
 
@@ -1111,7 +1115,7 @@ Baan Ying
 
 **封面字数上限是硬限制**（`lib/cover/cover-length.ts`）：主标题最多 10 个字，副标题最多 15 个字（中文 1 字算 1，商场英文名算 1–2）。不管哪一步写出来的，画封面前都会再量一次，超过就取其中一句完整的短句，没有合适的就用安全标题。顾客用空格代替逗号时，空格也当作断句。
 
-**标题和封面必有地点词**（`lib/place-keyword.ts`）：地点后面不直接接菜名，`asok炒空心菜` 写成 `asok这家炒空心菜`（`separatePlaceFromDish`）。3 个标题每个都有、封面主标题或副标题至少一处有 `泰餐` / `曼谷` / 本店商场名其中一个，四家分店相同。每篇先抽签（`pickPlaceWordPlan`）：3 个标题随机分到这三个词，每个词用一次，所以每篇都有一个标题带商场名；封面从三个里随机抽一个。先由 prompt 要求 AI 照抽签结果写，最后再检查：没有地点词的自动补；三个标题都没有商场名时，随机挑一个改成带商场名；封面抽到商场而没写时，同样补上。补了会太长或读不通的那句不改。**商场名一定会出现在至少一个文案标题里**：三句都放不进时，抽到商场的那句换成「在（商场名）吃的这顿泰餐」。terminal 21 多一个词 `asok`：3 个标题从四个词里抽三个（商场名必中），封面四个词机会一样。封面 6 是纯照片，没有文字。
+**标题和封面必有地点词**（`lib/place-keyword.ts`）：地点后面不直接接菜名，`asok炒空心菜` 写成 `asok这家炒空心菜`（`separatePlaceFromDish`）。3 个标题每个都有 `泰餐` / `曼谷` / 本店商场名其中一个，四家分店相同。每篇先抽签（`pickPlaceWordPlan`）：3 个标题随机分到这三个词，每个词用一次，所以每篇都有一个标题带商场名。封面主标题是固定格式，见「封面主标题」一段，不参加这个抽签。先由 prompt 要求 AI 照抽签结果写，最后再检查：没有地点词的自动补；三个标题都没有商场名时，随机挑一个改成带商场名。补了会太长或读不通的那句不改。**商场名一定会出现在至少一个文案标题里**：三句都放不进时，抽到商场的那句换成「在（商场名）吃的这顿泰餐」。terminal 21 多一个词 `asok`：3 个标题从四个词里抽三个（商场名必中）。封面 6 是纯照片，没有文字。
 
 **不完整的说法会修好**（`lib/natural-phrases.ts`）：`家庭感` 写成 `很有家的感觉`，`逛街顺路的泰餐` 写成 `逛街顺路吃的泰餐`；`吃饭很顺手` 写成 `吃饭很方便`；`逛街顺路吃的` 补成 `逛街顺路吃的泰餐`；`河虾冬阴功汤里的河虾` 写成 `河虾冬阴功汤里的虾`；`配饭很下饭` 写成 `很下饭`；标题和封面每一句都要说出好在哪里：只有「有点特别 / 让人记住 / 有点惊喜」这类空话时，换成顾客自己选的重点（`lib/headline-focus.ts`）；顾客没写过的服务动作（添水、换盘、剥虾）和细节（连吃两碗、想再试其他菜、随便找的、没记店名）会从正文拿掉（`lib/invented-details.ts`）；抽到商场时写成 `逛（商场名）顺路吃的泰餐`。封面换行不拆开 `逛街`、`顺路`。
 
@@ -1323,7 +1327,7 @@ centralwOrld 的批准池是 18 个，另外三家各 19 个，只能抽到自�
 | `lib/speech/reload-keep.ts` | iPhone 上 Safari 可能只听得到第一次录音（WebKit bug 321436）。听不到时提示客人重启麦克风：重新载入页面，答案和照片只在本机暂存一次，放回后立刻删除 |
 | `lib/caption-voice.ts` | 正文口吻、篇幅和段落。用餐说明留下意思再改写，不逐字解释。未写出的「正宗 / 很有记忆点」整类禁用 |
 | `lib/customer-evidence.ts` | 顾客自己写的食物、饮品、人和体验先进入标题和封面。商场不是默认的第二条标题 |
-| `lib/brand-spelling.ts` | 餐厅名 `Baan Ying` / `baan ying`。centralwOrld 商场名在 `Centralworld` / `centralworld` 里抽；Siam Center 固定 `Siam Center`。话题标签里的商场名和餐厅名都去掉空格 |
+| `lib/brand-spelling.ts` | 餐厅名有 6 种写法（`RESTAURANT_SPELLINGS`），每篇抽一种。centralwOrld 商场名在 `Centralworld` / `centralworld` 里抽；Siam Center 固定 `Siam Center`。话题标签里的商场名和餐厅名都去掉空格 |
 | `lib/title-insight.ts` | 标题照搬顾客原句时，本地提炼成 hook |
 | `lib/first-visit-wording.ts` | 第一次来 Baan Ying；没有写明就去掉「第一次吃泰餐」 |
 | `lib/entry-rating.ts` | 3–5 星通过后才允许进入体验页；`newRatingPath()` 生成开始新一轮的 `rating?new=1`；管本轮评价 ID（`ensureReviewId` / `currentReviewId` / `clearReviewId`） |

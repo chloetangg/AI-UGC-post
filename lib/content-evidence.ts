@@ -656,7 +656,7 @@ Do not invent an experience, like, selling point, scene, price, promo, or “必
 
 USER DETAIL PRESERVATION: 老板很帅 ≠ 店员很亲切. 服务很好 ≠ 环境很好. 老板很亲切 ≠ 店里很温馨. You may rewrite the wording, not the fact. Do not invent a boss, service, atmosphere, or emotion the customer did not write.
 
-CURRENT MALL RULE — if a title or the cover names a mall, it is "${mall}" only. Do not name another mall, floor, or opening hours. PLACE WORD says which title or cover names it. Do not rewrite a customer fact into ${mall}逛街顺便吃泰餐, 商场里吃泰餐, or 曼谷必吃泰餐. The mall is supporting information, not the default topic.
+CURRENT MALL RULE — if a title or the cover names a mall, it is "${mall}" only. Do not name another mall, floor, or opening hours. PLACE WORD says which title names it. Do not rewrite a customer fact into ${mall}逛街顺便吃泰餐, 商场里吃泰餐, or 曼谷必吃泰餐. The mall is supporting information, not the default topic.
 
 Forbidden unless the customer or confirmed data actually said it: 曼谷今天也太好吃了 / 隐藏在曼谷的宝藏餐厅 / 泰国本地人才知道的美食 / 第一次来曼谷一定要吃 / 曼谷美食天花板 / 隐藏宝藏 / 美食天花板.
 

@@ -149,9 +149,17 @@ export function ensureCoverPlaceKeyword(input: { title: string; subtitle: string
   return { ...cover, subtitle: `在${CITY}吃的这顿${CUISINE}` };
 }
 
+/** Places for the cover's main line (lib/cover/search-title.ts). `mall` is spelled as in the rest of the post. */
+export function coverSearchPlaces(mall: string, branch?: string) {
+  const { name, chineseStem } = mallText(branch);
+  const chinese = /\p{Script=Han}/u.test(chineseStem) ? [chineseStem] : [];
+  const area = areaOf(branch);
+  return [mall || name, ...chinese, ...(area ? [area] : [])];
+}
+
 export type PlaceWord = "cuisine" | "city" | "mall" | "area";
-/** Which place word each line of one post uses. */
-export type PlaceWordPlan = { titles: [PlaceWord, PlaceWord, PlaceWord]; cover: PlaceWord };
+/** Which place word each title of one post uses. The cover has its own line (lib/cover/search-title.ts). */
+export type PlaceWordPlan = { titles: [PlaceWord, PlaceWord, PlaceWord] };
 
 const PLACE_WORDS: readonly PlaceWord[] = ["cuisine", "city", "mall"];
 
@@ -166,20 +174,17 @@ function shuffled<T>(items: readonly T[], random: () => number) {
 
 /**
  * Drawn once per post. The 3 titles get 3 different words in random order, one of them always the mall, so the
- * mall is there even under a cover with no words. The cover draws one word, each with the same chance.
+ * mall is there even under a cover with no words.
  * A store with an area name draws from 4 words: the area then takes the place of 泰餐 or 曼谷 in 2 posts out of 3.
  */
 export function pickPlaceWordPlan(branch?: string, random: () => number = Math.random): PlaceWordPlan {
   const titles = shuffled(PLACE_WORDS, random) as PlaceWordPlan["titles"];
-  const cover = PLACE_WORDS[Math.floor(random() * PLACE_WORDS.length)] ?? "mall";
   // Every store makes the same number of draws, so the later random choices do not depend on the store.
   const titleArea = random();
-  const coverArea = random();
-  if (!areaOf(branch)) return { titles, cover };
+  if (!areaOf(branch)) return { titles };
   const replaced: PlaceWord | "" = titleArea < 1 / 3 ? "cuisine" : titleArea < 2 / 3 ? "city" : "";
   return {
     titles: titles.map((word) => (word === replaced ? "area" : word)) as PlaceWordPlan["titles"],
-    cover: coverArea < 1 / 4 ? "area" : cover,
   };
 }
 
@@ -278,37 +283,19 @@ export function ensurePlanInTitles<T extends readonly string[]>(
   ) as unknown as T;
 }
 
-/** For a cover that drew the mall or the area. A line that would grow past its limit, or has no natural spot, stays as it is. */
-export function ensurePlanOnCover(
-  cover: { title: string; subtitle: string },
-  mall: string,
-  plan: PlaceWordPlan,
-  branch?: string,
-) {
-  const area = areaOf(branch);
-  const place = plan.cover === "mall" ? mall : plan.cover === "area" ? area : "";
-  if (!place) return cover;
-  if ([cover.title, cover.subtitle].some((line) => hasMall(line, branch) || hasArea(line, branch))) return cover;
-  const title = withPlace(cover.title, place);
-  if (title && countCoverUnits(title) <= COVER_MAIN_LIMIT) return separateOnCover({ ...cover, title });
-  const subtitle = withPlace(cover.subtitle, place);
-  if (subtitle && countCoverUnits(subtitle) <= COVER_SUB_LIMIT) return separateOnCover({ ...cover, subtitle });
-  return cover;
-}
-
 export function formatPlaceKeywordRule(branch?: string) {
   const mall = mallText(branch).name;
   const area = areaOf(branch);
   return `PLACE WORD — HARD RULE, checked on every post. Place words: 泰餐 / 曼谷 / ${mall}.
-Each of the 3 titles contains one place word, and the 3 titles use 3 different ones. One title always names the mall. The cover text (mainTitle or subTitle) contains one place word. THIS ROUND PLACE WORDS says which line uses which.
+Each of the 3 titles contains one place word, and the 3 titles use 3 different ones. One title always names the mall. THIS ROUND PLACE WORDS says which title uses which. subTitle needs no place word: the website writes 曼谷 + place + 泰餐 or 美食 above it on the cover.
 Weave it into the customer's own point so it still sounds spoken: 这家泰餐的店员很热情 / 曼谷这道咖喱蟹肉太下饭了 / ${mall}这家的冬阴功很开胃. The mall is only where the restaurant is: do not say they went shopping unless they wrote it. Do not put the word in the same position in all 3 titles, and do not bolt it on with ｜, a colon, or a comma. This rule wins over any line that says a place word or the mall is optional.${
     area
-      ? `\n${area} is one more place word for this store: the area it is in. Write it in lowercase, only in the title or cover that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. It is a place, so a dish never follows it directly: ${area}这家炒空心菜很脆甜, not ${area}炒空心菜很脆甜. Do not add a station, an exit, or a distance.`
+      ? `\n${area} is one more place word for this store: the area it is in. Write it in lowercase, only in the title that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. It is a place, so a dish never follows it directly: ${area}这家炒空心菜很脆甜, not ${area}炒空心菜很脆甜. Do not add a station, an exit, or a distance.`
       : ""
   }`;
 }
 
 export function formatPlaceWordPlan(plan: PlaceWordPlan, mall: string, branch?: string) {
   const word: Record<PlaceWord, string> = { cuisine: CUISINE, city: CITY, mall, area: areaOf(branch) };
-  return `THIS ROUND PLACE WORDS: title 1 uses ${word[plan.titles[0]]}; title 2 uses ${word[plan.titles[1]]}; title 3 uses ${word[plan.titles[2]]}; the cover uses ${word[plan.cover]}.`;
+  return `THIS ROUND PLACE WORDS: title 1 uses ${word[plan.titles[0]]}; title 2 uses ${word[plan.titles[1]]}; title 3 uses ${word[plan.titles[2]]}. The website writes the main line on the cover itself: 曼谷 + place + 泰餐 or 美食. Still write mainTitle, but the reader sees only subTitle, so give subTitle the strongest supported point, clear without mainTitle: 咖喱蟹肉配米饭刚刚好, not 配米饭刚刚好.`;
 }

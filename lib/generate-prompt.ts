@@ -486,7 +486,7 @@ ${lean ? REGENERATION_RULE_LEAN : REGENERATION_RULE}
 
 ${lean ? "OUTPUT: Return ONLY JSON matching the schema. No Markdown fences." : LEGACY_OUTPUT_SAMPLE}
 
-VALIDATE: each title and the cover text has the PLACE WORD this round gave it; titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
+VALIDATE: each title has the PLACE WORD this round gave it; titles extract a hook and do not copy the note; if a mall name appears it is this branch's locked spelling and it is not the topic; caption is 3–8 sentences with blank lines between paragraphs; emoji never sits directly before Chinese punctuation; cover length and ranking rules hold; mainTitle and subTitle are not the same fact; 5 pool hashtags; no invented facts.
 ${formatHumanStyleAntiAiCheck()}`;
 }
 

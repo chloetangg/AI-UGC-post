@@ -313,7 +313,7 @@ function classifyLocationTimeSection(section: string): LocationTimeFormatId | ""
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-  if (lines[0] === "Baan Ying" && lines.some((line) => line.startsWith("📍"))) return "F";
+  if (/^baan ?ying$/i.test(lines[0] ?? "") && lines.some((line) => line.startsWith("📍"))) return "F";
   if (lines[0]?.startsWith("📍") && lines.some((line) => line.startsWith("⏰"))) return "A";
   if (lines.length === 1 && lines[0]?.startsWith("📍")) return "A";
   return "";
@@ -324,8 +324,8 @@ const TRAILING_LOCATION_PATTERNS = [
   /\n*喜欢泰餐的快来📍[^\n]+试试吧！\s*$/u,
   /\n*这家分店就在📍[^\n]+\s*$/u,
   /\n*就在\s*📍[^\n]+，营业时间是\s*⏰[^\n]+\s*$/u,
-  /\n*Baan Ying\n+\s*📍[^\n]+\n+\s*⏰[^\n]+\s*$/u,
-  /\n*Baan Ying\n+\s*📍[^\n]+\s*$/u,
+  /\n*Baan ?Ying\n+\s*📍[^\n]+\n+\s*⏰[^\n]+\s*$/iu,
+  /\n*Baan ?Ying\n+\s*📍[^\n]+\s*$/iu,
   /\n*📍[^\n]+\n+\s*⏰[^\n]+\s*$/u,
   /\n*📍[^\n]+\s*$/u,
 ];

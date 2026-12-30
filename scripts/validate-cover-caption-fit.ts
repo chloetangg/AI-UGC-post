@@ -356,7 +356,7 @@ async function runChild() {
       check(`${label}: every dish on the cover is in the final caption`, coverDishes.every((dish) => captionDishes.has(dish)), { cover, caption });
       const praisedInNote = new Set(dishesIn(testCase.note.split(/[，,。]/).filter((clause) => !/太|一般|不/.test(clause)).join("，")));
       const unreviewed = coverDishes.filter((dish) => !praisedInNote.has(dish));
-      check(`${label}: no praise on the cover for a dish nobody reviewed`, unreviewed.length === 0 || !DISH_PRAISE.test(cover), { cover, unreviewed });
+      check(`${label}: no praise on the cover for a dish nobody reviewed`, unreviewed.length === 0 || !DISH_PRAISE.test(body.coverSubtitle ?? ""), { cover, unreviewed });
       if (testCase.keepDish) check(`${label}: a praised dish in the caption keeps its cover angle`, cover.includes(testCase.keepDish), cover);
       if (testCase.coverAbout) check(`${label}: cover follows what the customer wrote`, testCase.coverAbout.test(cover), cover);
       if (testCase.complainedDish) {

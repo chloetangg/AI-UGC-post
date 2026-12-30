@@ -25,7 +25,7 @@ const LAYOUT_BLOCKS: Record<CaptionLayoutId, number> = {
 function blocksOf(caption: string) {
   return caption
     .split(/\n\s*\n/)
-    .filter((block) => block.trim() && !/^\s*(?:📍|⏰|就在\s*📍|这家分店就在📍|喜欢泰餐的快来📍|赶紧码住📍|Baan Ying\s*\n)/iu.test(block)).length;
+    .filter((block) => block.trim() && !/^\s*(?:📍|⏰|就在\s*📍|这家分店就在📍|喜欢泰餐的快来📍|赶紧码住📍|Baan ?Ying\s*\n)/iu.test(block)).length;
 }
 
 /** Any layout, except those with as many paragraphs as the previous post. */

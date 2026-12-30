@@ -114,6 +114,23 @@ export function headlinesSharePoint(left: string, right: string) {
   });
 }
 
+/**
+ * The cover's main line is a fixed search line, so the second line is the only one about this visit. When the model's
+ * main line is about a dish the guest wrote about, or 配米饭吃刚刚好 is left without its dish, the second line becomes
+ * what is said about that dish: the model's main line, or the guest's own point when that one is a bare label.
+ */
+export function coverPointAlone(cover: { title: string; subtitle: string }, note: string, guestLines: string[]) {
+  const { dish } = pointOf(cover.title);
+  if (!dish || dishIn(plainLine(cover.subtitle))) return cover.subtitle;
+  const needsItsDish = /吃|饭|口|味|酸|辣|甜|香|嫩|脆/.test(cover.subtitle) && !/服务|店员|氛围/.test(cover.subtitle);
+  if (!needsItsDish && !plainLine(note).includes(dish)) return cover.subtitle;
+  const says = (line: string) => {
+    const point = pointOf(line);
+    return sameDish(point.dish, dish) && point.claims.length > 0;
+  };
+  return [cover.title, ...guestLines].find(says) ?? cover.subtitle;
+}
+
 /** Names a dish another headline already carries, and says nothing new about it. */
 export function addsNoNewPoint(line: string, others: string[]) {
   const point = pointOf(line);

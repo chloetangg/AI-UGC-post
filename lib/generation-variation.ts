@@ -359,7 +359,7 @@ export function openingFamily(caption: string) {
 export function firstSentencePattern(caption: string) {
   const first = storyCaptionText(splitSentences(caption)[0] ?? "").slice(0, 18);
   if (/这次最想推荐的是|这次比较想推荐的是/.test(first)) return "announce-recommend";
-  if (/这次来Baan Ying/.test(first)) return "baan-ying-frame";
+  if (/这次来Baan ?Ying/i.test(first)) return "baan-ying-frame";
   if (/第一次来/.test(first)) return "first-visit";
   if (new RegExp(`在${mallText().name}|逛`).test(first)) return "mall-scene";
   if (/支付宝|中文菜单|方便/.test(first)) return "convenience";

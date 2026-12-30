@@ -2,6 +2,7 @@
  * Every title and every cover names 泰餐, 曼谷, or this store's mall, in every store.
  * Run: npx tsx scripts/validate-place-keyword.ts
  */
+import { COVER_FOOD_WORDS, pickCoverSearchTitle } from "../lib/cover/search-title";
 import assert from "node:assert/strict";
 import { mallText } from "../lib/branches/mall-text";
 import { countCoverUnits } from "../lib/cover/cover-rules";
@@ -12,7 +13,7 @@ import { repairAwkwardPhrases } from "../lib/natural-phrases";
 import {
   ensureCoverPlaceKeyword,
   ensurePlanInTitles,
-  ensurePlanOnCover,
+  coverSearchPlaces,
   ensurePlaceKeyword,
   ensureTitlePlaceKeywords,
   formatPlaceKeywordRule,
@@ -65,7 +66,7 @@ for (const location of Object.values(OFFICIAL_LOCATIONS)) {
   assert.ok(hasPlaceKeyword(long.subtitle, branch) && countCoverUnits(long.subtitle) <= 15);
   assert.ok(formatPlaceKeywordRule(branch).includes(`泰餐 / 曼谷 / ${mall.name}`));
 }
-const plan: PlaceWordPlan = { titles: ["mall", "city", "cuisine"], cover: "mall" };
+const plan: PlaceWordPlan = { titles: ["mall", "city", "cuisine"] };
 for (const location of Object.values(OFFICIAL_LOCATIONS)) {
   const branch = location.surveyValue;
   const mall = mallText(branch).name;
@@ -77,10 +78,6 @@ for (const location of Object.values(OFFICIAL_LOCATIONS)) {
   const named = ensurePlanInTitles(titles, mall, plan, branch);
   assert.equal(named.filter((title) => title.includes(mall)).length, 1, "exactly one title takes the mall");
   assert.deepEqual(ensurePlanInTitles(named, mall, plan, branch), named, "a set that names the mall is not touched");
-  assert.deepEqual(ensurePlanOnCover({ title: "曼谷这家泰餐", subtitle: "虾很新鲜" }, mall, plan, branch), {
-    title: `${mall}这家泰餐`,
-    subtitle: "虾很新鲜",
-  });
 }
 // A note typed with spaces instead of commas once reached the cover whole.
 const spacedNote = "位置很方便 很正宗的泰餐 在centralwOrld逛街看到小红薯分享过来尝试 推荐";
@@ -103,27 +100,22 @@ assert.equal(stuck[0], "在one bangkok吃的这顿泰餐");
 const t21 = "Baan Ying (terminal 21, 5th Floor)";
 assert.ok(hasPlaceKeyword("asok这家很下饭", t21) && !hasPlaceKeyword("asok这家很下饭", "one bangkok"));
 assert.deepEqual(
-  ensurePlanInTitles(["曼谷这道咖喱蟹肉很下饭", "这家泰餐店员很热情", "曼谷这家很舒服"], "terminal 21", { titles: ["area", "cuisine", "mall"], cover: "city" }, t21),
+  ensurePlanInTitles(["曼谷这道咖喱蟹肉很下饭", "这家泰餐店员很热情", "曼谷这家很舒服"], "terminal 21", { titles: ["area", "cuisine", "mall"] }, t21),
   ["asok这道咖喱蟹肉很下饭", "这家泰餐店员很热情", "terminal 21这家很舒服"],
 );
 assert.ok(!formatPlaceKeywordRule("one bangkok").includes("asok") && formatPlaceKeywordRule(t21).includes("asok"));
 for (const [branch, words] of [["one bangkok", 3], [t21, 4]] as const) {
-  const covers: Record<string, number> = {};
   const inTitles: Record<string, number> = {};
   for (let index = 0; index < 6000; index += 1) {
     const drawn = pickPlaceWordPlan(branch);
     assert.equal(new Set(drawn.titles).size, 3, "the 3 titles use 3 different words");
     assert.ok(drawn.titles.includes("mall"), "one title always draws the mall");
-    covers[drawn.cover] = (covers[drawn.cover] ?? 0) + 1;
     for (const word of drawn.titles) inTitles[word] = (inTitles[word] ?? 0) + 1;
   }
-  assert.equal(Object.keys(covers).length, words);
-  assert.ok(Object.values(covers).every((count) => Math.abs(count - 6000 / words) < 250), JSON.stringify(covers));
   if (words === 4) assert.ok(["cuisine", "city", "area"].every((word) => Math.abs(inTitles[word] - 4000) < 250), JSON.stringify(inTitles));
 }
 // asok is a place, not part of a dish name. The first line is the cover the client sent on 2026-12-28.
-const byArea = { titles: plan.titles, cover: "area" as const };
-assert.deepEqual(ensurePlanOnCover(ensureCoverPlaceKeyword({ title: "asok炒空心菜脆甜可口", subtitle: "滑蛋饭很嫩滑" }, t21), "terminal 21", byArea, t21), {
+assert.deepEqual(ensureCoverPlaceKeyword({ title: "asok炒空心菜脆甜可口", subtitle: "滑蛋饭很嫩滑" }, t21), {
   title: "asok这家炒空心菜脆甜",
   subtitle: "滑蛋饭很嫩滑",
 });
@@ -169,11 +161,31 @@ for (const [raw, fixed] of [
   ["这道汤让我记住了", "这道汤让我记住了"],
 ]) assert.equal(repairAwkwardPhrases(raw), fixed);
 assert.deepEqual(splitTitleIntoLines("逛街顺路吃的泰餐", { oneLineMax: 3 }), { line1: "逛街顺路", line2: "吃的泰餐" });
-assert.equal(
-  ensurePlanOnCover({ title: "逛街顺路吃的泰餐", subtitle: "咖喱蟹肉很下饭" }, "siam center", plan, "Baan Ying (Siam Center, 2nd Floor)").title,
-  "逛siam center顺路吃的泰餐",
-);
 const inMall = ["曼谷的菠萝炒饭很香", "商场里的一家泰餐", "来曼谷玩的朋友推荐的泰餐"];
-assert.equal(ensurePlanInTitles(inMall, "terminal 21", { titles: ["city", "mall", "cuisine"], cover: "city" }, t21)[1], "terminal 21里的一家泰餐");
-assert.equal(ensurePlanOnCover({ title: "菠萝炒饭", subtitle: "商场里的泰餐店" }, "terminal 21", { titles: plan.titles, cover: "area" }, t21).subtitle, "asok商场里的泰餐店");
+assert.equal(ensurePlanInTitles(inMall, "terminal 21", { titles: ["city", "mall", "cuisine"] }, t21)[1], "terminal 21里的一家泰餐");
+// Every cover's main line is 曼谷 + place + food word.
+const PLACES: Record<string, string[]> = {
+  "centralworld": ["Centralworld", "尚泰世界"],
+  "Siam Center": ["Siam Center", "暹罗中心"],
+  "terminal 21": ["terminal 21", "asok"],
+  "one bangkok": ["one bangkok"],
+};
+for (const location of Object.values(OFFICIAL_LOCATIONS)) {
+  const mall = mallText(location.surveyValue).name;
+  const expected = Object.entries(PLACES).find(([name]) => name.toLowerCase() === mall.toLowerCase())?.[1] ?? [];
+  const places = coverSearchPlaces(expected[0], location.surveyValue);
+  assert.deepEqual(places, expected);
+  let previous = "";
+  const seen = new Set<string>();
+  for (let index = 0; index < 1500; index += 1) {
+    const title = pickCoverSearchTitle({ places, note: "店员很热情，菜很好吃", previous: `${previous}/很下饭` });
+    assert.ok(places.some((place) => COVER_FOOD_WORDS.some((food) => title === `曼谷${place}${food}`)), title);
+    assert.ok(countCoverUnits(title) <= 10, title);
+    assert.notEqual(title, previous);
+    seen.add((previous = title));
+    assert.match(pickCoverSearchTitle({ places, note: "菜有点咸" }), /(?:美食|泰餐)$/);
+    assert.doesNotMatch(pickCoverSearchTitle({ places, note: "味道一般" }), /好吃|必吃|推荐/);
+  }
+  assert.ok(seen.size >= 5, [...seen].join());
+}
 console.log("place keyword ok");

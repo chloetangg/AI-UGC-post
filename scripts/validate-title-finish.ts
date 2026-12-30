@@ -27,7 +27,7 @@ const again = focusTitles(["曼谷这家咖喱蟹肉很下饭", "这家泰餐店
 assert.ok(!again[0].includes("蟹肉"), `the last version's title came back: ${again[0]}`);
 
 const branch = "Baan Ying (centralwOrld, 3rd Floor)";
-const spread = ensurePlanInTitles(["曼谷这家咖喱蟹肉很下饭", "曼谷这家店员很热情", "centralworld这家有中文菜单"], "centralworld", { titles: ["cuisine", "city", "mall"], cover: "city" }, branch);
+const spread = ensurePlanInTitles(["曼谷这家咖喱蟹肉很下饭", "曼谷这家店员很热情", "centralworld这家有中文菜单"], "centralworld", { titles: ["cuisine", "city", "mall"] }, branch);
 assert.ok(["泰餐", "曼谷", "centralworld"].every((word) => spread.some((title) => title.includes(word))), spread.join(" / "));
 
 const sets = [
