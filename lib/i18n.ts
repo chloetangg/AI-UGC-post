@@ -12,7 +12,8 @@ export type Language = "en" | "zh" | "th";
 
 export const UI_LANGUAGES = ["en", "zh", "th"] as const;
 
-export const DEFAULT_LANGUAGE: Language = "en";
+/** What everyone sees on opening a link. The switch at the top right changes it, and that phone remembers the choice. */
+export const DEFAULT_LANGUAGE: Language = "zh";
 
 export const HTML_LANG: Record<Language, string> = {
   en: "en",

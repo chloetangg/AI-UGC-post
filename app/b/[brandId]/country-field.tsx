@@ -7,9 +7,9 @@ import { menuOptionClass, menuPanelClass, menuTriggerClass } from "@/components/
 import type { BrandConfig, UiLanguage } from "@/lib/brands/types";
 import { cn } from "@/lib/utils";
 
-/** Names the brand sheets spell differently from the browser. */
+/** Names we spell differently from the browser, as in lib/country-calling-codes.ts. */
 const REGION_NAMES: Record<UiLanguage, Record<string, string>> = {
-  zh: { HK: "中国香港", MO: "中国澳门", TW: "中国台湾" },
+  zh: { HK: "香港", MO: "澳门", TW: "台湾" },
   en: { HK: "Hong Kong" },
   th: { HK: "ฮ่องกง" },
 };

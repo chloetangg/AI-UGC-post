@@ -16,6 +16,8 @@ export type BrandAnswers = {
   q6Amount: number | null;
   /** Q1 liked most. */
   q1: string[];
+  /** Q1 text when "Others" is picked. */
+  q1Other: string;
   /** Q2 recommended dishes. */
   q2: string[];
   /** Q2 text when "Others" is picked. */
@@ -80,6 +82,8 @@ export function parseBrandAnswers(
   const q1Values = brand.q1.map((option) => option.en);
   const q1 = Array.isArray(input.q1) ? [...new Set(input.q1.filter((v) => q1Values.includes(v)))] : [];
   if (!q1.length) return { ok: false, error: "Q1 is required" };
+  const q1Other = q1.includes("Others") ? text(input.q1Other, OTHER_MAX_LENGTH) : "";
+  if (q1.includes("Others") && !q1Other) return { ok: false, error: "Q1 Others needs text" };
   const q2Values = brand.q2.map((option) => option.en);
   const q2 = Array.isArray(input.q2) ? [...new Set(input.q2.filter((v) => q2Values.includes(v)))] : [];
   if (!q2.length) return { ok: false, error: "Q2 is required" };
@@ -95,7 +99,7 @@ export function parseBrandAnswers(
   return {
     ok: true,
     answers: {
-      uiLanguage, q4, q4Other, q5, q6, q6Amount, q1: q1 as string[], q2: q2 as string[], q2Other, q3, q8,
+      uiLanguage, q4, q4Other, q5, q6, q6Amount, q1: q1 as string[], q1Other, q2: q2 as string[], q2Other, q3, q8,
     },
   };
 }

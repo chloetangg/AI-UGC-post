@@ -19,7 +19,7 @@
 | `lib/brands/prompt.ts` | 写笔记的 prompt |
 | `lib/brands/post-rules.ts` | 每篇先随机抽版型、地点写法、封面主题；AI 写完后用 Baan Ying 的函数检查：最多 8 句、地点词、标题表情、封面主标题不只写菜名、不编细节、违禁词、📍⏰ |
 | `lib/brands/events.ts`、`submissions.ts`、`db.ts` | MongoDB，见下面 |
-| `lib/brands/dianping.ts` | 大众点评店铺链接 |
+| `lib/brands/dianping.ts` | 大众点评店铺链接。品牌还没给链接时 `dianpingShopId` 写空，按钮打开大众点评首页 |
 | `app/b/[brandId]/` | 顾客页。品牌可以换颜色，不写 `theme` 就用 Baan Ying 的（`theme.ts` 覆盖 `globals.css` 的颜色变量） |
 | `app/api/b/[brandId]/generate`、`events` | 生成接口、事件接口 |
 | `/api/compose-cover` | 封面直接用 Baan Ying 的 Cover Composer（封面 1–7，照照片数量显示） |
@@ -33,8 +33,9 @@
 ## 和 Baan Ying 不同的地方（来自品牌 README）
 
 - 问卷的标题、说明和输入框提示直接用 `lib/i18n.ts` 里 Baan Ying 的文字，只换店名；品牌文件只放选项。「怎么知道我们的」的选项也是 Baan Ying 的。
-- 界面默认英文（和 Baan Ying 一样）。
+- 界面默认中文（和 Baan Ying 一样），右上角可以换语言。
 - 笔记一律写中文；封面照片由 AI 选，和 Baan Ying 一样。
+- 封面主标题可以固定成「曼谷 + 地点 + 美食词」：品牌数据写 `postRules.coverSearch`（Kin Kin 用了），由 `lib/cover/search-title.ts` 抽，不由 AI 写，里面没有品牌名；AI 只写副标题。写了 `even: true` 时，`places` 里每种写法机会一样、照原样写，不再加车站写法（Kin Kin 和 KIN NUA 都用客户 2026-12-30 给的 12 种）。再写 `titlePlace`，三个标题里写地点的那一个也从同一份列表平均抽，和封面分开抽。没写 `coverSearch` 的品牌照旧。
 - 发布页有保存图片按钮。页面上不提优惠，和 Baan Ying 一样。
 
 ## 部署（照根目录 README 2.2「加一家新店」）
@@ -52,4 +53,4 @@
 
 顾客二维码指向 `https://<品牌站>/b/<brand>`。根路径 `/` 仍然跳到 Baan Ying 的页面（没改那个文件），所以二维码要带 `/b/<brand>`。
 
-注意：这个仓库是一套代码，品牌站上 `/` 和 `/c/...` 的 Baan Ying 页面也能打开（没设 `DEPLOYMENT_ID` 时按 centralwOrld 处理），打开后会把 `qr_scan` 等事件写进品牌站的 `MONGODB_DB_NAME`。`baan-ying-live` 账号能写所有库，但库名由品牌项目的 `MONGODB_DB_NAME` 决定，所以写不到 Baan Ying 的库。
+品牌站（设了 `BRAND_ID`）只开 `/b/...`、`/api/b/...` 和 `/api/compose-cover`；`/` 转到品牌页，Baan Ying 的顾客页和 `/analytics` 都是 404（`middleware.ts`）。以前品牌站能打开这些页面，正式库的 `baan-ying-live` 账号能读所有库，所以会看到 Baan Ying 的正式数据。

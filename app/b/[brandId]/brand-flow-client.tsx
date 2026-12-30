@@ -31,7 +31,7 @@ import { FeedbackStep, isLowRating, RatingStep, ThanksStep } from "./rating-step
 import { emptyForm, ReviewForm, unanswered, type ReviewFormState } from "./review-form";
 import { ShareStep, usePublishPackage } from "./share-step";
 
-type Post = BrandPost & { hashtags: string[]; selected: 0 | 1 | 2 };
+type Post = BrandPost & { hashtags: string[]; voice?: string; selected: 0 | 1 | 2 };
 type View = "rating" | "feedback" | "thanks" | "review" | "generating" | "post" | "share";
 const VIEWS: View[] = ["rating", "feedback", "thanks", "review", "generating", "post", "share"];
 /** One star rating and everything after it. */
@@ -260,7 +260,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
     try {
       const body = new FormData();
       const previous = post
-        ? { titles: post.titles, caption: post.caption, cover: `${post.coverTitle} / ${post.coverSubtitle}` }
+        ? { titles: post.titles, caption: post.caption, cover: `${post.coverTitle} / ${post.coverSubtitle}`, voice: post.voice }
         : null;
       body.set(
         "payload",

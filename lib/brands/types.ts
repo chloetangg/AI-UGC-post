@@ -21,6 +21,23 @@ export type BrandOption = {
   reasonsZh?: string[];
 };
 
+/** A dish that is not a Q2 option but is recognised when the guest types it under Others. */
+export type UnlistedDish = BrandOption & {
+  /** The typed dish is this one when it contains one of these. Case and spaces do not matter. */
+  match: string[];
+  /** ...and none of these, such as "pasta" for squid ink pasta. */
+  except?: string[];
+};
+
+/** The only emoji a brand's posts may use (📍, ⏰ and 小🍠 are added by the server). */
+export type BrandEmojis = {
+  list: string[];
+  /** Which emoji fits which words. Regex source; the first row that matches wins. */
+  match: Array<{ words: string; emoji: string }>;
+  /** When no row matches. */
+  fallback: string;
+};
+
 export type BrandUiText = {
   /** Goes where the Baan Ying texts in lib/i18n.ts say "Baan Ying". */
   name: string;
@@ -52,6 +69,33 @@ export type BrandPostRules = {
   /** e.g. "4楼"; some posts write 4F instead. */
   floor?: string;
   hours: string;
+  /**
+   * Leave out to let the model write the cover's main line. With it, the line is 曼谷 + place + food word
+   * (lib/cover/search-title.ts). The drawn station spelling is one more place.
+   */
+  coverSearch?: {
+    /** One group is drawn, then one spelling in it. */
+    places: string[][];
+    /** Every spelling in `places` comes up equally often, written as it is here, and the station is not added. */
+    even?: boolean;
+    /** Food words on top of the shared ones. */
+    foods: string[];
+  };
+  /**
+   * Regex source for the area, station or street in a title, however the model wrote it. With it, the title that names
+   * the place uses one of coverSearch.places, each equally often and drawn apart from the cover.
+   */
+  titlePlace?: string;
+};
+
+/** Ways the brand wants its name, address and station written. One of each is drawn per post. */
+export type BrandSpellings = {
+  name: { words: string; list: string[] };
+  /** Used as written, in the 📍 block or in the story. */
+  address: string[];
+  /** Regex source for an address the model wrote in its own way; it becomes the drawn one. */
+  addressWords: string;
+  station: { words: string; list: string[] };
 };
 
 export type BrandTheme = {
@@ -77,13 +121,22 @@ export type BrandConfig = {
   /** Leave out for the Baan Ying colours. */
   theme?: BrandTheme;
   /** Client logo in public/brands/, trimmed. Shown in the page header. */
-  logo: { src: string; width: number; height: number };
+  logo: {
+    src: string;
+    width: number;
+    height: number;
+    /** A square logo with its own background colour, shown in the Baan Ying header circle. */
+    round?: boolean;
+  };
   postRules: BrandPostRules;
+  /** `words` is a regex source for every spelling, in any case. Leave out to always use postRules. */
+  spellings?: BrandSpellings;
   ui: Record<UiLanguage, BrandUiText>;
-  /** Q1 What do you like the most (multi). */
+  /** Q1 What do you like the most (multi). An option with en "Others" opens a text box, as in Q2. */
   q1: BrandOption[];
   /** Q2 Most recommended dish (multi). The option with en "Others" means "see their own words". */
   q2: BrandOption[];
+  q2Unlisted?: UnlistedDish[];
   /** Q5 quick-pick ISO country codes. */
   q5QuickPicks: string[];
   /** Q5 other countries in the dropdown (ISO codes). */
@@ -94,7 +147,7 @@ export type BrandConfig = {
   q3MinWords: number;
   /** Q8 maximum characters. */
   q8MaxLength: number;
-  /** Dianping shop id, from the shop link in the brand sheet. */
+  /** Dianping shop id, from the shop link in the brand sheet. "" while the brand has not given one. */
   dianpingShopId: string;
   hashtags: {
     fixed: string[];
@@ -102,6 +155,17 @@ export type BrandConfig = {
     /** How many to pick at random from the pool for each post. */
     pickFromPool: number;
   };
+  /** Draws an opening, an order and a voice for every post (lib/brands/variety.ts). */
+  variety?: boolean;
+  /** Leave out for the Baan Ying list. */
+  emojis?: BrandEmojis;
+  /**
+   * Complaints that lib/compliance/negative-feedback.ts does not know, and their neutral wording in the caption.
+   * Regex source, because these settings are also sent to the page.
+   */
+  softenComplaints?: Array<{ from: string; to: string }>;
+  /** Wording the model keeps using although the rules forbid it, and what it becomes. Regex source, for every text of the post. */
+  rewrites?: Array<{ from: string; to: string }>;
   /** Tone of voice from the brand sheet. */
   promptTone: string;
   /**

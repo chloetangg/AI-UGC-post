@@ -76,6 +76,7 @@ export async function saveGeneration(input: {
     coverTitle: post.coverTitle,
     coverSubtitle: post.coverSubtitle,
     enjoyMost: answers.q1,
+    enjoyMostOther: answers.q1Other,
     recommendedDishes: answers.q2,
     recommendedDishOther: answers.q2Other,
     recommendTo: input.dishReasons.map((item) => item.reason),

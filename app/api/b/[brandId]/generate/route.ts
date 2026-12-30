@@ -17,6 +17,7 @@ import {
 } from "@/lib/brands/prompt";
 import { brandForRequest } from "@/lib/brands/registry";
 import { saveGeneration, saveSubmission } from "@/lib/brands/submissions";
+import { shuffleDishes } from "@/lib/brands/variety";
 import { withModelArkJsonRetry } from "@/lib/modelark/json-retry";
 import {
   createModelArkResponse,
@@ -55,6 +56,7 @@ function previousPost(value: unknown): PreviousPost {
     titles: Array.isArray(raw.titles) ? raw.titles.slice(0, 3).map((title) => text(title, 100)) : [],
     caption: text(raw.caption, 3000),
     cover: text(raw.cover, 100),
+    voice: text(raw.voice, 20),
   };
 }
 
@@ -92,10 +94,11 @@ function dataUrl(photo: IncomingPhoto) {
 async function writeWithModelArk(prompt: string, photos: IncomingPhoto[]) {
   const content: ModelArkContentPart[] = [{ type: "input_text", text: prompt }];
   for (const photo of photos) content.push({ type: "input_image", image_url: dataUrl(photo) });
+  // No response schema, as in app/api/generate: in strict json_schema mode this model often scrambles keys or drops a
+  // title. The format is in the prompt, and the reply is parsed and checked below.
   const request = (hint = "") =>
     createModelArkResponse({
       label: "brand-generate",
-      schema: BRAND_POST_SCHEMA,
       messages: [
         {
           role: "user",
@@ -185,11 +188,11 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   const submissionSaved = saveSubmission(brand, submissionId, answers).catch(logSaveError(brand.id));
 
   const previous = previousPost(payload.previous);
-  const dishReasons = pickDishReasons(brand, answers.q2);
+  const dishReasons = pickDishReasons(brand, answers.q2, answers.q2Other, answers.q3);
   const plan = planPost(brand, { source: answers.q4, note: answers.q3, previous });
   const prompt = buildBrandPrompt({
     brand,
-    answers,
+    answers: { ...answers, q2: shuffleDishes(brand, answers.q2, previous.caption) },
     plan,
     photoCount: photos.length,
     reasons: dishReasons,
@@ -217,6 +220,8 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
     ...enforcePostRules(brand, plan, written.post, answers.q3),
     coverPhotoIndexes: written.post.coverPhotoIndexes.map((at) => photos[at].index),
     hashtags: pickBrandHashtags(brand),
+    // Sent back with the next "regenerate", which then takes another voice.
+    ...(plan.variety ? { voice: plan.variety.voice } : {}),
   };
   const durationMs = Date.now() - startedAt;
   await runAfterResponse(async () => {

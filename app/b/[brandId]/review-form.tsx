@@ -19,6 +19,7 @@ type Question = "q1" | "q2" | "q3" | "q4" | "q5" | "q6" | "q7";
 export function emptyForm(): ReviewFormState {
   return {
     q1: [],
+    q1Other: "",
     q2: [],
     q2Other: "",
     q3: "",
@@ -34,7 +35,7 @@ export function emptyForm(): ReviewFormState {
 /** Questions still without a full answer, in page order. */
 export function unanswered(brand: BrandConfig, form: ReviewFormState, photoCount: number, lang: UiLanguage): Question[] {
   const answered: [Question, boolean][] = [
-    ["q1", form.q1.length > 0],
+    ["q1", form.q1.length > 0 && (!form.q1.includes("Others") || Boolean(form.q1Other.trim()))],
     ["q2", form.q2.length > 0 && (!form.q2.includes("Others") || Boolean(form.q2Other.trim()))],
     ["q3", countWords(form.q3, lang) >= brand.q3MinWords],
     ["q4", form.q4 !== "" && (form.q4 !== "Others" || Boolean(form.q4Other.trim()))],
@@ -93,8 +94,20 @@ export function ReviewForm({
   return (
     <div ref={ref} className="space-y-7 pb-28">
       <Section id="q1" title={t.experience.q4Title} hint={t.experience.q4Description}>
-        {chips(brand.q1, (value) => form.q1.includes(value), (value) => onChange({ q1: toggle(form.q1, value) }))}
-        {error("q1", t.experience.chooseManyError)}
+        {chips(brand.q1, (value) => form.q1.includes(value), (value) =>
+          onChange({ q1: toggle(form.q1, value), ...(value === "Others" ? { q1Other: "" } : {}) }),
+        )}
+        {form.q1.includes("Others") ? (
+          <Input
+            value={form.q1Other}
+            placeholder={t.experience.q4OthersPlaceholder}
+            aria-label={t.experience.q4OthersPlaceholder}
+            aria-invalid={missing.includes("q1")}
+            maxLength={OTHER_MAX_LENGTH}
+            onChange={(event) => onChange({ q1Other: event.target.value })}
+          />
+        ) : null}
+        {error("q1", form.q1.length ? t.experience.othersError : t.experience.chooseManyError)}
       </Section>
 
       <Section id="q2" title={t.experience.q5Title} hint={t.experience.q5Description}>

@@ -26,29 +26,39 @@ export function BrandShell({
   /** A wide logo already spells out the name, so only the place goes with it, underneath: there is no room beside it on a phone. */
   const wide = logo.width > logo.height * 1.6;
 
+  /** Beside the back button there is less room: smaller gaps and a smaller address keep the address on one line. */
+  const tight = Boolean(logo.round && onBack);
+
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <div className="mx-auto flex min-h-full w-full max-w-[430px] flex-1 flex-col px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))]">
         {landing ? <div className="mb-2 flex justify-end">{aside}</div> : null}
-        <div className={landing ? "hidden" : "mb-4 flex items-center gap-3"}>
+        <div className={landing ? "hidden" : cn("mb-4 flex items-center", tight ? "gap-2 max-[365px]:gap-1.5" : "gap-3")}>
           {onBack ? (
             <button
               type="button"
               onClick={onBack}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card/80 text-foreground shadow-sm ring-1 ring-border/70"
+              className={cn(
+                "flex size-10 shrink-0 items-center justify-center rounded-full bg-card/80 text-foreground shadow-sm ring-1 ring-border/70",
+                tight && "max-[380px]:size-8",
+              )}
               aria-label={backLabel}
             >
               <ArrowLeft className="size-4" />
             </button>
           ) : null}
-          <div className={cn("flex min-w-0 flex-1 py-1", wide ? "flex-col gap-1" : "items-center gap-3")}>
+          <div className={cn("flex min-w-0 flex-1 py-1", wide ? "flex-col gap-1" : cn("items-center", tight ? "gap-2 max-[365px]:gap-1.5" : "gap-3"))}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={logo.src}
               width={logo.width}
               height={logo.height}
               alt={displayName}
-              className="h-11 w-auto shrink-0 self-start"
+              className={
+                logo.round
+                  ? "size-9 shrink-0 rounded-full object-cover shadow-sm ring-1 ring-border"
+                  : "h-11 w-auto shrink-0 self-start"
+              }
             />
             {wide ? (
               <p className="truncate text-xs font-semibold text-foreground">{detail}</p>
@@ -57,7 +67,16 @@ export function BrandShell({
                 <p className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                   {displayName}
                 </p>
-                <p className="truncate text-sm font-semibold text-foreground">{detail}</p>
+                {/* Beside the round logo the place is written in full, never cut off. */}
+                <p
+                  className={cn(
+                    "font-semibold text-foreground",
+                    tight ? "text-xs leading-tight tracking-[-0.01em] max-[365px]:text-[11px]" : "text-sm",
+                    logo.round ? !tight && "leading-tight max-[379px]:text-[13px]" : "truncate",
+                  )}
+                >
+                  {detail}
+                </p>
               </div>
             )}
           </div>

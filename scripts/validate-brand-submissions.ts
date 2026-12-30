@@ -130,6 +130,7 @@ async function main() {
   const { POST: generateRoute } = await load("app/api/b/[brandId]/generate/route.ts");
   const { POST: eventsRoute } = await load("app/api/b/[brandId]/events/route.ts");
   const { listBrandIds, getBrandConfig } = await import("../lib/brands/registry");
+  const { COVER_FOOD_WORDS } = await import("../lib/cover/search-title");
   const { brandDishNames, enforcePostRules, MAX_SENTENCES, planPost } = await import("../lib/brands/post-rules");
   const { buildBrandPrompt, pickBrandHashtags } = await import("../lib/brands/prompt");
   const { isCoverTemplateId, coverTemplatesForPhotos } = await import("../lib/cover/post-layout");
@@ -144,6 +145,7 @@ async function main() {
     q6Amount: null,
     q1: ["Tender Hainanese chicken"],
     q2: ["Hainanese Chicken Rice"],
+    q1Other: "",
     q2Other: "",
     q3: "鸡肉很嫩，鸡饭很香，蘸酱也很好吃",
     q8: "Ann",
@@ -256,23 +258,64 @@ async function main() {
     }));
     const broken = (test: (item: (typeof posts)[number]) => boolean) => posts.find((item) => !test(item));
     const rule = (label: string, test: (item: (typeof posts)[number]) => boolean) => check(`7. ${brandId}: ${label}`, !broken(test), broken(test));
-    rule("a place word in every title and on the cover, one title names the area", ({ post }) => post.titles.every((title) => has(title, titleWords)) && post.titles.some((title) => has(title, placeWords)) && has(post.coverTitle + post.coverSubtitle, titleWords));
+    rule("a place word in every title and on the cover, one title names the area", ({ post, plan }) => post.titles.every((title) => has(title, [...titleWords, plan.titlePlace || area])) && post.titles.some((title) => has(title, plan.titlePlace ? [plan.titlePlace] : placeWords)) && has(post.coverTitle + post.coverSubtitle, titleWords));
     rule("no title runs a place into a dish name, or complains", ({ post }) => !post.titles.some((title) => title.includes(`${area}${dish}`) || title.includes("贵")));
     rule("a title with an emoji and one without", ({ post }) => post.titles.some((title) => countEmojis(title) > 0) && post.titles.some((title) => countEmojis(title) === 0));
     rule("the cover's main line is not a dish name, and both lines fit", ({ post }) => !has(post.coverTitle, brandDishNames(brand)) && countCoverUnits(post.coverTitle) <= 10 && countCoverUnits(post.coverSubtitle) <= 15);
-    rule(`at most ${MAX_SENTENCES} sentences, no emoji before punctuation`, ({ post }) => sentenceSpans(stripGeneratedLocationTime(post.caption.replace(`${name}\n📍`, "📍").replace("这家店就在", "这家分店就在").replace("🍠", "红薯"))).length <= MAX_SENTENCES && !/\p{Extended_Pictographic}\uFE0F?[。，！]/u.test(post.caption));
+    rule(`at most ${MAX_SENTENCES} sentences, no emoji before punctuation`, ({ post, plan }) => sentenceSpans(stripGeneratedLocationTime(post.caption.replace(`${plan.nameText}\n📍`, "📍").replace("这家店就在", "这家分店就在").replace("🍠", "红薯"))).length <= MAX_SENTENCES && !/\p{Extended_Pictographic}\uFE0F?[。，！]/u.test(post.caption));
     rule("name and place are in every caption, with 📍 when it goes at the end", ({ post, plan }) => has(post.caption, nameWords) && has(post.caption, placeWords) && (plan.placement === "inline" || post.caption.includes("📍")) && !post.caption.includes("Baan Ying"));
     rule("小🍠 instead of 小红书", ({ post }) => !JSON.stringify(post).includes("小红书"));
     check(`7. ${brandId}: both places for the address and both ways to write the hours come up`, new Set(plans.map((plan) => plan.placement)).size === 2 && posts.some(({ post }) => post.caption.includes(hours)) && posts.some(({ post }) => /\d(?:am|pm)/.test(post.caption)));
+    const { coverSearch } = brand.postRules;
+    if (coverSearch) {
+      const places = [...coverSearch.places.flat(), ...(coverSearch.even ? [] : brand.spellings?.station.list ?? [])];
+      const foods = [...COVER_FOOD_WORDS, ...coverSearch.foods];
+      rule("the cover's main line is 曼谷 + place + food word", ({ post }) => places.some((place) => foods.some((food) => post.coverTitle.toLowerCase() === `曼谷${place}${food}`.toLowerCase())));
+      rule("the cover's second line is the guest's own point", ({ post }) => post.coverSubtitle === "店员很热情很周到");
+      const drawn = new Set(posts.map(({ post }) => post.coverTitle));
+      check(`7. ${brandId}: many different main lines on the cover, with every food word`, drawn.size >= 20 && foods.every((food) => [...drawn].some((title) => title.endsWith(food))), [...drawn]);
+      const next = (note: string, cover: string) => Array.from({ length: 200 }, () => planPost(brand, { source: "", note, previous: { caption: "", cover } }).coverSearchTitle);
+      check(`7. ${brandId}: a new version has another main line`, !next("", "曼谷通罗美食 / 很下饭").includes("曼谷通罗美食"));
+      if (coverSearch.even) {
+        const placeOf = (title: string) => places.find((place) => foods.some((food) => title === `曼谷${place}${food}`)) ?? title;
+        const draws = 24_000;
+        const count = new Map<string, number>();
+        for (let i = 0; i < draws; i += 1) {
+          const place = placeOf(planPost(brand, { source: "", note: "", previous: { caption: "", cover: "" } }).coverSearchTitle);
+          count.set(place, (count.get(place) ?? 0) + 1);
+        }
+        const share = draws / places.length;
+        check(`7. ${brandId}: every place spelling comes up equally often on the cover, and no other`, count.size === places.length && places.every((place) => Math.abs((count.get(place) ?? 0) - share) < share * 0.15), Object.fromEntries(count));
+        check(`7. ${brandId}: a new version has another place spelling`, places.every((place) => next("", `曼谷${place}美食 / 很下饭`).every((title) => placeOf(title) !== place)));
+      }
+      if (brand.postRules.titlePlace) {
+        const longest = (title: string) => places.filter((place) => title.includes(place)).sort((a, b) => b.length - a.length)[0] ?? "";
+        const written = [`${area}这家${dish}很香`, `Thong Lo这家${dish}很香`, `BTS ${area}附近的${dish}很香`, `素坤逸47巷这家店的${dish}真的特别香又好吃`, `${dish}很香`, `Sukhumvit${dish}很香`, "有点贵"];
+        const count = new Map<string, number>();
+        let bad: unknown;
+        for (let i = 0; i < 6_000; i += 1) {
+          const plan = planPost(brand, { source: "", note: answers.q3, previous: nothingBefore });
+          const { titles } = enforcePostRules(brand, plan, { ...posts[0].post, titles: [written[i % written.length], "曼谷这家店员很热情", "这家泰餐很舒服"] }, answers.q3);
+          const named = [...new Set(titles.map(longest).filter(Boolean))];
+          if (named.length !== 1 || named[0] !== plan.titlePlace || titles.some((title) => new RegExp(brand.postRules.titlePlace!, "iu").test(title.replaceAll(plan.titlePlace, "")) || title.includes(`${plan.titlePlace}${dish}`))) bad ??= { place: plan.titlePlace, titles };
+          count.set(named[0], (count.get(named[0]) ?? 0) + 1);
+        }
+        const share = 6_000 / places.length;
+        check(`7. ${brandId}: one title names the drawn place, exactly as listed`, !bad, bad);
+        check(`7. ${brandId}: every place spelling comes up equally often in the titles`, places.every((place) => Math.abs((count.get(place) ?? 0) - share) < share * 0.25), Object.fromEntries(count));
+        check(`7. ${brandId}: a new version names another place in the titles`, places.every((place) => Array.from({ length: 60 }, () => planPost(brand, { source: "", note: "", previous: { ...nothingBefore, titles: [`在${place}吃的这顿泰餐`] } }).titlePlace).every((next) => next !== place)));
+      }
+      check(`7. ${brandId}: no praise of the food on the cover when the guest did not like it`, next("菜有点咸", "").every((title) => !/好吃|必吃|推荐/.test(title)));
+    }
     const atEnd = posts.find(({ plan }) => plan.placement === "standalone")!.post.caption;
     const inStory = `${name}在${placeWords[0]}，很好找。`;
     check(`7. ${brandId}: the next version puts the address in the other place`, planPost(brand, { source: "", note: "", previous: { caption: atEnd, cover: "" } }).placement === "inline" && planPost(brand, { source: "", note: "", previous: { caption: inStory, cover: "" } }).placement === "standalone");
     check(`7. ${brandId}: no second address when the story has it`, !enforcePostRules(brand, { ...plans[0], placement: "inline" }, { ...posts[0].post, caption: `${inStory}菜很好吃。` }).caption.includes("📍"));
     check(`7. ${brandId}: after a cover with a dish, the next one is not about a dish`, Array.from({ length: 60 }, () => planPost(brand, { source: "", note: "", previous: { caption: "", cover: `${dish}很香` } })).every((plan) => plan.coverFocus !== "dish"));
-    const messy = enforcePostRules(brand, { ...plans[0], layout: "one-block", placement: "inline", discoveryMention: "" }, { ...posts[0].post, coverTitle: "曼谷泰餐推荐", coverSubtitle: "坐着很放松", caption: `菜很好吃。🍗 ${dish} 做得很香。店是${name}，在${placeWords[0]}。随附的两张照片一张很暗。` }, answers.q3);
+    const messy = enforcePostRules(brand, { ...plans[0], layout: "one-block", placement: "inline", discoveryMention: "", nameText: name }, { ...posts[0].post, coverTitle: "曼谷泰餐推荐", coverSubtitle: "坐着很放松", caption: `菜很好吃。🍗 ${dish} 做得很香。店是${name}，在${placeWords[0]}。随附的两张照片一张很暗。` }, answers.q3);
     check(`7. ${brandId}: no photo talk, dish labels, 店是 or empty cover line`, !/照片| 做得|店是/.test(messy.caption) && messy.caption.includes(`${dish}，做得很香`) && messy.caption.includes(`这家店叫${name}`) && messy.coverTitle !== "曼谷泰餐推荐", messy);
     const prompt = buildBrandPrompt({ brand, answers: { ...answers, q1: [brand.q1[0].en], q2: [brand.q2[0].en] }, plan: plans[0], photoCount: 1 });
-    check(`7. ${brandId}: the model gets the place words and the length rule`, prompt.includes(`泰餐 / 曼谷 / ${area}`) && prompt.includes("60 to 120 Chinese characters") && !prompt.includes("Baan Ying"));
+    check(`7. ${brandId}: the model gets the place words and the length rule`, prompt.includes(`泰餐 / 曼谷 / ${plans[0].titlePlace || area}`) && prompt.includes("60 to 120 Chinese characters") && !prompt.includes("Baan Ying"));
   }
 
   // 8. How the guest came: the Baan Ying rule and words.
