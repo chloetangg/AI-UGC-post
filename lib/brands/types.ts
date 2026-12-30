@@ -116,6 +116,8 @@ export type BrandConfig = {
   nameIntros?: string[];
   /** Leave out to use postRules, with a random letter case for English names. */
   spellings?: BrandSpellings;
+  /** Words the brand does not want in a post, with what stands there instead. */
+  replaceWords?: Record<string, string>;
   /** Leave out to let the model choose the cover's place word and topic. */
   coverVariety?: BrandCoverVariety;
   ui: Record<UiLanguage, BrandUiText>;

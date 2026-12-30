@@ -14,9 +14,9 @@ export const ORANUCH: BrandConfig = {
   logo: { src: "/brands/oranuch.png", width: 138, height: 176 },
   postRules: {
     area: "Asok",
-    titleWords: ["泰餐", "曼谷", "Asok", "阿索克", "素坤逸", "Sukhumvit"],
+    titleWords: ["泰餐", "曼谷", "Asok", "素坤逸", "Sukhumvit"],
     nameWords: ["Oranuch"],
-    placeWords: ["Asok", "阿索克", "素坤逸", "Sukhumvit"],
+    placeWords: ["Asok", "素坤逸", "Sukhumvit"],
     name: "Oranuch",
     address: "曼谷素坤逸23巷",
     hours: "11:30–22:00",
@@ -38,16 +38,17 @@ export const ORANUCH: BrandConfig = {
     addressWords:
       "(?:曼谷)?(?:36/1 ?)?(?:Soi )?(?:Sukhumvit(?: Road| Rd\\.?)?(?: Soi)? ?23|素坤逸路?23巷)(?:附近)?(?:\\s*[（(][^）)]*[）)])?",
     station: {
-      words: "BTS\\s*(?:Asok|阿索克)站?|(?:Asok|阿索克)\\s*BTS站?|(?:Asok|阿索克)站",
+      words: "BTS\\s*Asok站?|Asok\\s*BTS站?|Asok站",
       list: [
         "BTS Asok", "Asok BTS", "bts asok", "asok bts", "Bts asok", "Bts Asok",
-        "asok站", "Asok站", "BTS阿索克", "阿索克站",
+        "asok站", "Asok站",
       ],
     },
     hours: ["11:30–22:00", "11:30am–10pm", "早上11:30到晚上10点", "开到晚上10点"],
   },
+  replaceWords: { "阿索克": "Asok" },
   coverVariety: {
-    places: ["曼谷", "Asok", "阿索克", "素坤逸"],
+    places: ["曼谷", "Asok", "素坤逸"],
     lines: {
       "The lush, tropical garden setting": ["{place}这家花园好舒服", "在{place}的花园里吃饭", "{place}这家满眼绿意"],
       "Relaxed dining atmosphere": ["{place}这家坐着很放松", "在{place}慢慢吃顿饭", "{place}这家氛围很惬意"],
@@ -362,6 +363,7 @@ export const ORANUCH: BrandConfig = {
     "Search keywords to work in naturally (Chinese posts). Main: Oranuch, 森系餐厅, 曼谷泰餐, 曼谷美食. Secondary, use at most one: 曼谷森林系泰餐, Asok区美食, Oranuch Thai Dining."
   ],
   promptDoNot: [
+    "Always write Asok in English letters, never 阿索克.",
     "Do not mention any celebrity other than Sun Li (孙俪). Do not say when she came, what she ate or what she said, and do not say she recommends or endorses the restaurant.",
     "Do not give a star rating, review count, ranking, list position or price you were not told. Do not call it cheap or budget.",
     "Do not say all the food is always fresh or served piping hot. Do not call the beef tender or the fried rice a must-order.",

@@ -534,7 +534,15 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 }
 
 /** Last check after the model, with the Baan Ying functions. */
-export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: BrandPost, note = ""): BrandPost {
+export function enforcePostRules(brand: BrandConfig, plan: PostPlan, written: BrandPost, note = ""): BrandPost {
+  const replaced = (text: string) => Object.entries(brand.replaceWords ?? {}).reduce((rest, [word, by]) => rest.replaceAll(word, by), text);
+  const post: BrandPost = {
+    ...written,
+    titles: written.titles.map(replaced) as BrandPost["titles"],
+    caption: replaced(written.caption),
+    coverTitle: replaced(written.coverTitle),
+    coverSubtitle: replaced(written.coverSubtitle),
+  };
   const cover = finishCover(brand, plan, { title: post.coverTitle, subtitle: post.coverSubtitle });
   const spell = (text: string, fits: (next: string) => boolean = () => true) => {
     const next = applySpellings(brand, plan, applyCasing(text, plan.casing));

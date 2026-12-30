@@ -268,6 +268,14 @@ async function main() {
     if (process.env.SHOW_COVERS) console.log([...new Set(covers.map(({ raw, post }) => `${raw}  →  ${post.coverTitle} / ${post.coverSubtitle}`))].join("\n"));
     const misplaced = covers.find(({ post }) => !has(post.coverTitle, cityWords) || has(post.coverSubtitle, cityWords) || !post.coverSubtitle || countCoverUnits(post.coverTitle) > 10 || countCoverUnits(post.coverSubtitle) > 15);
     check(`7. ${brandId}: the cover names the place in the main line, not in the second line`, !misplaced, misplaced);
+    for (const [word, by] of Object.entries(brand.replaceWords ?? {})) {
+      const texts = plans.map((plan) => {
+        const post = enforcePostRules(brand, plan, { titles: [`${word}这家很香`, `曼谷${word}的泰餐`, "店员很热情"], caption: `这次来${name}吃，离BTS${word}很近。${word}站旁边很好找。菜很好吃。`, coverTitle: `${word}这家店员很贴心`, coverSubtitle: `${word}这家上菜很快`, coverPhotoIndexes: [0] }, answers.q3);
+        return JSON.stringify([post, plan]);
+      });
+      const left = [...texts, JSON.stringify(brand.spellings)].find((text) => text.includes(word));
+      check(`7. ${brandId}: ${word} is always written ${by}`, !left && texts.every((text) => text.toLowerCase().includes(by.toLowerCase())), left);
+    }
     if (brand.coverVariety) {
       const { places, lines } = brand.coverVariety;
       const known = [...brand.q1, ...brand.q2].map((option) => option.en);
@@ -317,7 +325,7 @@ async function main() {
         ...station.list.filter((word) => !nearby.some(({ caption }) => caption.includes(word))),
       ];
       check(`7. ${brandId}: every given spelling of the name, address and station comes up`, missing.length === 0, missing);
-      const twice = nearby.filter(({ plan }) => !onlyStation.test(plan.addressText)).find(({ caption }) => (caption.match(/BTS|(?:暹罗|Siam|Asok|阿索克)站/gi) ?? []).length > 1);
+      const twice = nearby.filter(({ plan }) => !onlyStation.test(plan.addressText)).find(({ caption }) => (caption.match(/BTS|(?:暹罗|Siam|Asok)站/gi) ?? []).length > 1);
       check(`7. ${brandId}: the station is told once`, !twice, twice);
       rule("name, address and hours are the drawn ones", ({ post, plan }) => post.caption.includes(plan.captionName) && post.caption.includes(plan.addressText) && (!post.caption.includes("⏰") || post.caption.includes(plan.hoursText)));
     }
