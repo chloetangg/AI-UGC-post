@@ -203,7 +203,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
   let written: { post: BrandPost; usages: OpenAICallUsage[]; model: string };
   try {
     written =
-      resolveAiProvider() === "openai" ? await writeWithOpenAI(prompt, photos) : await writeWithModelArk(prompt, photos, spareTitles(brand));
+      resolveAiProvider() === "openai" ? await writeWithOpenAI(prompt, photos) : await writeWithModelArk(prompt, photos, spareTitles(brand, plan.titlePlace));
   } catch (error) {
     await submissionSaved;
     const rateLimited =

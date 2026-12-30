@@ -64,6 +64,8 @@ export type PostPlan = {
   addressText: string;
   hoursText: string;
   stationText: string;
+  /** The place in the title that names one, from the brand's cover list, or "" when the brand has no such list. */
+  titlePlace: string;
 };
 
 export const MAX_SENTENCES = 8;
@@ -158,10 +160,25 @@ function drawCoverSearchTitle(
   return pickCoverSearchTitle({ places: inPost, foods: coverSearch.foods, ...input }, random);
 }
 
+/** One of the cover's places for the titles, each equally often. A new version of a post gets another one. */
+function drawTitlePlace(brand: BrandConfig, previous: readonly string[], random: () => number) {
+  const { coverSearch, titlePlace } = brand.postRules;
+  if (!coverSearch || !titlePlace) return "";
+  const places = coverSearch.places.flat();
+  // The longest one: Thong lor is also part of BTS Thong lor.
+  const last = places.filter((place) => previous.some((title) => title.includes(place))).sort((a, b) => b.length - a.length)[0];
+  return pick(places.filter((place) => place !== last), random);
+}
+
+/** BTS通罗 is a station, so a restaurant is near it and not in it. */
+export function inArea(place: string) {
+  return /^bts/i.test(place) ? `${place}附近` : place;
+}
+
 /** The Baan Ying draws: layout, 📍 at the end or in the story (the other one next time), and how the guest came. */
 export function planPost(
   brand: BrandConfig,
-  input: { source: string; note: string; previous: { caption: string; cover: string } },
+  input: { source: string; note: string; previous: { caption: string; cover: string; titles?: readonly string[] } },
   random: () => number = Math.random,
 ): PostPlan {
   const { caption, cover } = input.previous;
@@ -181,6 +198,7 @@ export function planPost(
       { source: input.source, note: input.note, previousCaption: caption },
       random,
     ),
+    titlePlace: drawTitlePlace(brand, input.previous.titles ?? [], random),
     nameIntro: brand.nameIntros ? pick(brand.nameIntros, random) : "",
     ...spellings,
   };
@@ -197,9 +215,9 @@ function titleUnits(text: string) {
 }
 
 /** 百丽宫鸡饭很香 → 百丽宫这家鸡饭很香: a place is not part of a dish name. */
-function separatePlaceFromDish(brand: BrandConfig, line: string, fits: (text: string) => boolean) {
-  const places = brand.postRules.placeWords.join("|");
-  const next = line.replace(new RegExp(`(${places})\\s*(?=(?:${brandDishNames(brand).join("|")}))`, "i"), "$1这家");
+function separatePlaceFromDish(brand: BrandConfig, line: string, fits: (text: string) => boolean, drawn = "") {
+  const places = [...(drawn ? [drawn] : []), ...brand.postRules.placeWords].join("|");
+  const next = line.replace(new RegExp(`(${places})\\s*(?=(?:${brandDishNames(brand).join("|")}))`, "i"), (place: string) => `${inArea(place.trim())}这家`);
   return fits(next) ? next : line;
 }
 
@@ -225,22 +243,24 @@ function addFlag(titles: string[], fits: (text: string) => boolean) {
 const TITLE_INVENTED = /[两二三几]碗|再来一碗|连吃|舔盘|光盘/;
 
 /** One per title slot, for a title that cannot be used or that the model did not write. */
-export function spareTitles(brand: BrandConfig): BrandPost["titles"] {
-  return [`在${brand.postRules.area}吃的这顿泰餐`, "在曼谷吃的一顿泰餐", "这家泰餐吃得很满足"];
+export function spareTitles(brand: BrandConfig, place = ""): BrandPost["titles"] {
+  return [`在${inArea(place || brand.postRules.area)}吃的这顿泰餐`, "在曼谷吃的一顿泰餐", "这家泰餐吃得很满足"];
 }
 
-function finishTitles(brand: BrandConfig, titles: BrandPost["titles"], note: string): BrandPost["titles"] {
-  const { titleWords, placeWords } = brand.postRules;
-  const spare = spareTitles(brand);
+function finishTitles(brand: BrandConfig, titles: BrandPost["titles"], note: string, place: string): BrandPost["titles"] {
+  const { placeWords, titlePlace } = brand.postRules;
+  const titleWords = [...brand.postRules.titleWords, ...(place ? [place] : [])];
+  const spare = spareTitles(brand, place);
   const fits = (text: string) => titleUnits(text) <= MAX_TITLE_UNITS;
   let next = titles.map((raw, index) => {
     let title = wording(rewriteCompliantText(raw, "title")).replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "").trim();
+    if (place && titlePlace) title = title.replace(new RegExp(titlePlace, "giu"), () => place).replace(new RegExp(`${place}(?=这|那|吃|的)`, "g"), inArea);
     if (isComplaintLine(title) || TITLE_MUDDLED.test(title) || (TITLE_INVENTED.test(title) && !TITLE_INVENTED.test(note))) return spare[index];
     if (!fits(title)) title = title.split(/[，,。！!？?｜|：:]/).find((part) => titleUnits(part) >= 5 && fits(part))?.trim() ?? title;
     if (!includesAny(title, titleWords)) title = ensurePlaceKeyword(title);
-    return separatePlaceFromDish(brand, title, fits);
+    return separatePlaceFromDish(brand, title, fits, place);
   });
-  if (!next.some((title) => includesAny(title, placeWords))) next = [next[0], next[1], spare[0]];
+  if (!next.some((title) => (place ? title.includes(place) : includesAny(title, placeWords)))) next = [next[0], next[1], spare[0]];
   // At least one title with an emoji and one without.
   if (next.every((title) => countEmojis(title) === 0)) next[0] = `${next[0]}${pickTitleEmoji(next[0])}`;
   if (next.every((title) => countEmojis(title) > 0)) next[2] = next[2].replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim();
@@ -394,18 +414,18 @@ function writeDrawnAddress(brand: BrandConfig, plan: PostPlan, story: string) {
   }, text);
 }
 
-/** The name and the station as drawn for this post. The drawn address keeps its own spelling. */
-function applySpellings(brand: BrandConfig, plan: PostPlan, text: string) {
+/** The name and the station as drawn for this post. `keep`, the drawn address or title place, keeps its own spelling. */
+function applySpellings(brand: BrandConfig, plan: PostPlan, text: string, keep = plan.addressText) {
   const { spellings } = brand;
   if (!spellings) return text;
   return text
-    .split(plan.addressText)
+    .split(keep)
     .map((part) =>
       part
         .replace(new RegExp(spellings.station.words, "giu"), plan.stationText)
         .replace(new RegExp(spellings.name.words, "giu"), plan.captionName),
     )
-    .join(plan.addressText);
+    .join(keep);
 }
 
 function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: string) {
@@ -440,13 +460,13 @@ function finishCaption(brand: BrandConfig, plan: PostPlan, raw: string, note: st
 /** Last check after the model, with the Baan Ying functions. */
 export function enforcePostRules(brand: BrandConfig, plan: PostPlan, post: BrandPost, note = ""): BrandPost {
   const cover = finishCover(brand, plan, { title: post.coverTitle, subtitle: post.coverSubtitle });
-  const spell = (text: string, fits: (next: string) => boolean = () => true) => {
-    const next = applySpellings(brand, plan, applyCasing(text, plan.casing));
+  const spell = (text: string, fits: (next: string) => boolean = () => true, keep?: string) => {
+    const next = applySpellings(brand, plan, applyCasing(text, plan.casing), keep);
     return fits(next) ? next : text;
   };
   return {
-    titles: finishTitles(brand, post.titles, note).map((title) =>
-      spell(title, (next) => !brand.spellings || titleUnits(next) <= MAX_TITLE_UNITS),
+    titles: finishTitles(brand, post.titles, note, plan.titlePlace).map((title) =>
+      spell(title, (next) => !brand.spellings || titleUnits(next) <= MAX_TITLE_UNITS, plan.titlePlace || undefined),
     ) as BrandPost["titles"],
     caption: spell(finishCaption(brand, plan, post.caption, note)),
     coverTitle: plan.coverSearchTitle || spell(cover.title, (next) => !brand.spellings || countCoverUnits(next) <= COVER_MAIN_LIMIT),

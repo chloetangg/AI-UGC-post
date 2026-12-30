@@ -66,6 +66,11 @@ export type BrandPostRules = {
     /** Food words on top of the shared ones. */
     foods: string[];
   };
+  /**
+   * Regex source for the area, station or street in a title, however the model wrote it. With it, the title that names
+   * the place uses one of coverSearch.places, each equally often and drawn apart from the cover.
+   */
+  titlePlace?: string;
 };
 
 /** Ways the brand wants its name, address, station and hours written. One of each is drawn per post. */

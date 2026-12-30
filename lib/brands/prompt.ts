@@ -1,5 +1,5 @@
 import type { BrandAnswers } from "@/lib/brands/answers";
-import { MAX_SENTENCES, type BrandPost, type PostPlan } from "@/lib/brands/post-rules";
+import { inArea, MAX_SENTENCES, type BrandPost, type PostPlan } from "@/lib/brands/post-rules";
 import type { BrandConfig } from "@/lib/brands/types";
 import { formatCaptionLayout } from "@/lib/caption-layout";
 import { formatDiscoveryMention } from "@/lib/discovery-mention";
@@ -62,7 +62,8 @@ export function buildBrandPrompt(input: {
   previous?: PreviousPost;
 }) {
   const { brand, answers, plan, photoCount, reasons = [], previous } = input;
-  const { area, name } = brand.postRules;
+  const { name } = brand.postRules;
+  const area = plan.titlePlace || brand.postRules.area;
   const exactly = brand.spellings ? " (write it exactly like this, once)" : "";
   const dishes = answers.q2
     .map((value) => {
@@ -130,8 +131,8 @@ PLACE
 
 TITLES - exactly 3
 - Each is about a different point and says what is good, in concrete words. A vague line such as 真的很好吃 is not enough.
-- Each contains one of 泰餐 / 曼谷 / ${area}, and the 3 titles use 3 different ones. Weave it in so it sounds spoken; no ｜ or colon.
-- A place never sits directly in front of a dish name: ${area}这家鸡饭很香, not ${area}鸡饭很香.
+- Each contains one of 泰餐 / 曼谷 / ${area}, and the 3 titles use 3 different ones.${plan.titlePlace ? ` Write ${area} exactly like that, in one title only.` : ""} Weave it in so it sounds spoken; no ｜ or colon.
+- A place never sits directly in front of a dish name: ${inArea(area)}这家鸡饭很香, not ${area}鸡饭很香.
 - One clear point each: what it is and what is good about it, in a sentence that makes sense alone, such as 曼谷这家肉骨茶的汤很香 or 这家泰餐的店员很贴心. Never 泰餐换口味, 泰餐吃腻了 or any "instead of Thai food" angle.
 - At most 17 Chinese characters. The website puts 🇹🇭 in front of one title, so do not write a flag. One or two of the titles have one emoji; at least one has none.
 

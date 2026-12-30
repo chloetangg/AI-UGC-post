@@ -40,6 +40,7 @@ export const KINNUA: BrandConfig = {
       even: true,
       foods: ["好吃的伊善菜"],
     },
+    titlePlace: "(?:BTS\\s*)?(?:通罗区?|Thong ?Lor?(?![a-z]))(?:\\s*BTS|站)?|素坤逸(?:路?\\d+[巷号]|路)?|(?:\\d+ ?)?Sukhumvit(?: Road| Rd\\.?)?(?: ?\\d+)?",
   },
   nameIntros: [
     "open with the visit and say in a second clause what food it is, like 这次来KIN NUA吃，是家伊善菜",

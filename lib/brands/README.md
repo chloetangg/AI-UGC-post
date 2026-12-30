@@ -35,7 +35,7 @@
 - 问卷的标题、说明和输入框提示直接用 `lib/i18n.ts` 里 Baan Ying 的文字，只换店名；品牌文件只放选项。「怎么知道我们的」的选项也是 Baan Ying 的。
 - 界面默认中文（和 Baan Ying 一样），右上角可以换语言。
 - 笔记一律写中文；封面照片由 AI 选，和 Baan Ying 一样。
-- 封面主标题可以固定成「曼谷 + 地点 + 美食词」：品牌数据写 `postRules.coverSearch`（KIN NUA 用了），由 `lib/cover/search-title.ts` 抽，不由 AI 写，里面没有品牌名；AI 只写副标题。写了 `even: true` 时，`places` 里每种写法机会一样、照原样写，不再加车站写法（KIN NUA 用客户 2026-12-30 给的 12 种）。没写 `coverSearch` 的品牌照旧。
+- 封面主标题可以固定成「曼谷 + 地点 + 美食词」：品牌数据写 `postRules.coverSearch`（KIN NUA 用了），由 `lib/cover/search-title.ts` 抽，不由 AI 写，里面没有品牌名；AI 只写副标题。写了 `even: true` 时，`places` 里每种写法机会一样、照原样写，不再加车站写法（KIN NUA 用客户 2026-12-30 给的 12 种）。再写 `titlePlace`，三个标题里写地点的那一个也从同一份列表平均抽，和封面分开抽。没写 `coverSearch` 的品牌照旧。
 - 发布页有保存图片按钮。页面上不提优惠，和 Baan Ying 一样。
 
 ## 部署（照根目录 README 2.2「加一家新店」）
