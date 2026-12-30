@@ -8,11 +8,14 @@ function assert(condition: boolean, message: string) {
 
 type Reply = { after: number; status?: number; body?: string; fail?: string } | "lost";
 let calls = 0;
+let cookies: string[] = [];
 function script(replies: Reply[]) {
   calls = 0;
+  cookies = [];
   globalThis.fetch = ((_url: string, init?: RequestInit) => {
     const reply = replies[calls] ?? "lost";
     calls += 1;
+    cookies.push(init?.credentials ?? "default");
     return new Promise<Response>((resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
       if (reply === "lost") return;
@@ -43,6 +46,16 @@ async function main() {
   assert(calls === 3, "a request was sent after the failure was reported");
   script([{ after: 5, status: 502, body: "{}" }]);
   assert((await run()).status === 502, "the server's error status was lost");
+  // A stuck connection also holds up a second request on it, so the second try goes over another one.
+  const cover = () => fetchWithBackup("/x", { method: "POST" }, { backupAfterMs: 40, secondBackupAfterMs: 90, backupOnNewConnection: true, giveUpAfterMs: 200 });
+  script(["lost", { after: 10, body: "apart" }]);
+  assert((await (await cover()).text()) === "apart" && cookies.join() === "default,omit", "the second try used the stuck connection");
+  script(["lost", "lost", { after: 10, body: "third" }]);
+  assert((await (await cover()).text()) === "third" && cookies.join() === "default,omit,default", "there was no third try");
+  script([{ after: 10, body: "one" }]);
+  await cover();
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert(calls === 1, "a cover that arrived was asked for again");
   for (const file of ["components/providers/campaign-flow-provider.tsx", "lib/compose-cover-client.ts", "lib/save-submission-client.ts"]) {
     const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     assert(!/\bawait fetch\("\/api\//.test(code), `${file} has a request with no time limit`);

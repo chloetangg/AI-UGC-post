@@ -106,7 +106,7 @@ export async function composeCoverImage(input: {
   const response = await fetchWithBackup("/api/compose-cover?raw=1", {
     method: "POST",
     body: form,
-  }, { backupAfterMs: 12_000, giveUpAfterMs: 40_000 });
+  }, { backupAfterMs: 10_000, secondBackupAfterMs: 22_000, backupOnNewConnection: true, giveUpAfterMs: 45_000 });
 
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok) {

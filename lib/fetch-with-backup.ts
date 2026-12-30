@@ -1,6 +1,13 @@
 type Timing = {
   /** No reply after this long: send the same request once more, and take whichever reply comes first. */
   backupAfterMs: number;
+  /** Still no reply after this long: send it one more time. */
+  secondBackupAfterMs?: number;
+  /**
+   * Every second try leaves out the cookies. A browser keeps such requests on a separate connection, so the try does
+   * not wait on the one that is stuck. Only for a route that needs no cookie.
+   */
+  backupOnNewConnection?: boolean;
   /** No reply at all after this long: stop waiting, so the page can offer a retry. */
   giveUpAfterMs: number;
   /** The connection dropped outright: pause this long, then send again. One entry per extra try. */
@@ -20,7 +27,8 @@ export async function fetchWithBackup(url: string, init: RequestInit, timing: Ti
   const send = async () => {
     const controller = new AbortController();
     controllers.push(controller);
-    const response = await fetch(url, { ...init, signal: controller.signal });
+    const apart = timing.backupOnNewConnection && controllers.length % 2 === 0;
+    const response = await fetch(url, { ...init, ...(apart ? { credentials: "omit" as const } : {}), signal: controller.signal });
     const body = await response.arrayBuffer();
     return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
   };
@@ -34,6 +42,7 @@ export async function fetchWithBackup(url: string, init: RequestInit, timing: Ti
       if (settled) return;
       settled = true;
       clearTimeout(backup);
+      clearTimeout(secondBackup);
       clearTimeout(limit);
       clearTimeout(resend);
       done();
@@ -54,6 +63,7 @@ export async function fetchWithBackup(url: string, init: RequestInit, timing: Ti
       );
     };
     const backup = setTimeout(attempt, timing.backupAfterMs);
+    const secondBackup = timing.secondBackupAfterMs ? setTimeout(attempt, timing.secondBackupAfterMs) : undefined;
     const limit = setTimeout(() => finish(() => reject(new Error(CONNECTION_LOST))), timing.giveUpAfterMs);
     attempt();
   });

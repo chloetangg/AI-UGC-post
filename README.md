@@ -1352,7 +1352,7 @@ centralwOrld 的批准池是 18 个，另外三家各 19 个，只能抽到自�
 | `lib/discovery-mention.ts` | 把「你是怎么知道我们的？」的答案写进正文，大约 3 篇 1 次 |
 | `scripts/validate-discovery-mention.ts` | 检查用词、频率、不连续出现、不和顾客自己写的来由重复 |
 | `lib/after-response.ts` | 先返回文案，再写数据库 |
-| `lib/fetch-with-backup.ts` | 生成文案、合成封面、保存问卷都用它发请求。连接断了、结果没回来时，自动再发一次（文案 30 秒、封面 12 秒、问卷 8 秒），谁先回来用谁的；连接直接断掉时，停 0.7 秒、2.5 秒各再试一次；到上限（70 / 40 / 25 秒）还没有就报错，页面给重试按钮 |
+| `lib/fetch-with-backup.ts` | 生成文案、合成封面、保存问卷都用它发请求。连接断了、结果没回来时，自动再发一次（文案 30 秒、封面 10 秒和 22 秒、问卷 8 秒），谁先回来用谁的；封面的第 2 次改走新连接（不带 cookie），因为 VPN 卡住时，同一条连接上的补发也会卡住；连接直接断掉时，停 0.7 秒、2.5 秒各再试一次；到上限（70 / 45 / 25 秒）还没有就报错，页面给重试按钮 |
 | `scripts/validate-fetch-with-backup.ts` | 检查结果丢失或连接断掉时会补发、不会一直等 |
 | `scripts/validate-voice-input.ts` | 检查语音输入：中 / 英 / 泰页面各用自己的识别语言，停顿后不漏字、不粘字、不重复 |
 | `scripts/validate-caption-layout.ts` | 检查版式、半句话、菜的数量、One Bangkok 不写时间 |
