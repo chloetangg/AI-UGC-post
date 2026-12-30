@@ -5,18 +5,13 @@ import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { menuOptionClass, menuPanelClass, menuTriggerClass } from "@/components/ui/menu-select";
 import type { BrandConfig, UiLanguage } from "@/lib/brands/types";
+import { COUNTRY_CALLING_CODES, countryDisplayName } from "@/lib/country-calling-codes";
 import { cn } from "@/lib/utils";
 
-/** Names the brand sheets spell differently from the browser. */
-const REGION_NAMES: Record<UiLanguage, Record<string, string>> = {
-  zh: { HK: "中国香港", MO: "中国澳门", TW: "中国台湾" },
-  en: { HK: "Hong Kong" },
-  th: { HK: "ฮ่องกง" },
-};
-
+/** The Baan Ying names first: the browser's own differ per phone, such as 中国大陆 on an iPhone. */
 function regionName(code: string, lang: UiLanguage) {
-  const fixed = REGION_NAMES[lang][code];
-  if (fixed) return fixed;
+  const country = COUNTRY_CALLING_CODES.find((item) => item.iso2 === code);
+  if (country) return countryDisplayName(country, lang);
   try {
     return new Intl.DisplayNames([lang === "zh" ? "zh-Hans" : lang], { type: "region" }).of(code) ?? code;
   } catch {

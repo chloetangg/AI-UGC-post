@@ -259,7 +259,15 @@ async function main() {
     }));
     const broken = (test: (item: (typeof posts)[number]) => boolean) => posts.find((item) => !test(item));
     const rule = (label: string, test: (item: (typeof posts)[number]) => boolean) => check(`7. ${brandId}: ${label}`, !broken(test), broken(test));
-    rule("a place word in every title and on the cover, one title names the area", ({ post }) => post.titles.every((title) => has(title, titleWords)) && post.titles.some((title) => has(title, placeWords)) && has(post.coverTitle + post.coverSubtitle, titleWords));
+    rule("a place word in every title and on the cover, one title names the area", ({ post }) => post.titles.every((title) => has(title, titleWords)) && post.titles.some((title) => has(title, placeWords)) && has(post.coverTitle, titleWords));
+    const cityWords = ["曼谷", ...titleWords.filter((word) => word !== "泰餐"), ...placeWords];
+    const covers = [
+      ["店员真的很贴心", "曼谷这家海南鸡饭很香"], ["这顿吃得很满足", `在${area}吃的这顿泰餐`], ["坐着很放松", "曼谷的泰餐很开胃"], ["很有家的感觉", `${area}这家店员很热情`],
+      ["泰餐也能很清爽", "上菜很快不用等"], ["这次吃得很开心", "酱汁很香很下饭"], ["一个人来吃也很自在的店", "曼谷这顿很值得"], ["曼谷这家很好逛", "菜单有中文很方便"], ["", ""], ["曼谷泰餐推荐", `${area}泰餐`],
+    ].flatMap(([coverTitle, coverSubtitle]) => plans.slice(0, 30).map((plan) => ({ raw: `${coverTitle} / ${coverSubtitle}`, post: enforcePostRules(brand, plan, { ...posts[0].post, coverTitle, coverSubtitle }, answers.q3) })));
+    if (process.env.SHOW_COVERS) console.log([...new Set(covers.map(({ raw, post }) => `${raw}  →  ${post.coverTitle} / ${post.coverSubtitle}`))].join("\n"));
+    const misplaced = covers.find(({ post }) => !has(post.coverTitle, cityWords) || has(post.coverSubtitle, cityWords) || !post.coverSubtitle || countCoverUnits(post.coverTitle) > 10 || countCoverUnits(post.coverSubtitle) > 15);
+    check(`7. ${brandId}: the cover names the place in the main line, not in the second line`, !misplaced, misplaced);
     rule("no title runs a place into a dish name, or complains", ({ post }) => !post.titles.some((title) => title.includes(`${area}${dish}`) || title.includes("贵")));
     rule("a title with an emoji and one without", ({ post }) => post.titles.some((title) => countEmojis(title) > 0) && post.titles.some((title) => countEmojis(title) === 0));
     rule("the cover's main line is not a dish name, and both lines fit", ({ post }) => !has(post.coverTitle, brandDishNames(brand)) && countCoverUnits(post.coverTitle) <= 10 && countCoverUnits(post.coverSubtitle) <= 15);

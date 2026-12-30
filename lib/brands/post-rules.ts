@@ -26,7 +26,7 @@ import {
   type LocationTimeFormatId,
 } from "@/lib/locations";
 import { dropRepeatedClauses, repairAwkwardPhrases } from "@/lib/natural-phrases";
-import { ensureCoverPlaceKeyword, ensurePlaceKeyword } from "@/lib/place-keyword";
+import { ensurePlaceKeyword } from "@/lib/place-keyword";
 import { pickTitleEmoji } from "@/lib/title-formats";
 
 export type BrandPost = {
@@ -66,6 +66,7 @@ export type PostPlan = {
 export const MAX_SENTENCES = 8;
 const MAX_TITLE_UNITS = 20;
 const PLAIN_COVER = "这顿吃得很满足";
+const PLAIN_SECOND = "这顿吃下来很舒服";
 
 function pick<T>(items: readonly T[], random: () => number) {
   return items[Math.floor(random() * items.length)] ?? items[0];
@@ -229,6 +230,37 @@ function finishTitles(brand: BrandConfig, titles: BrandPost["titles"], note: str
   return addFlag(fixFruitEmojisInTitles(next as BrandPost["titles"]), fits) as BrandPost["titles"];
 }
 
+/** 曼谷 and the brand's own place words. 泰餐 is not a place. */
+function coverPlaces(brand: BrandConfig) {
+  return ["曼谷", ...brand.postRules.titleWords.filter((word) => word !== "泰餐"), ...brand.postRules.placeWords].sort((a, b) => b.length - a.length);
+}
+
+/** The main line with 曼谷 woven in, or null when that does not fit. */
+function withCity(title: string) {
+  const weave = (line: string) => {
+    if (/这一?[家间道杯碗份盘顿口里]/.test(line)) return [line.replace(/这(?=一?[家间道杯碗份盘顿口里])/, "曼谷这")];
+    if (/^吃泰餐/.test(line)) return [`在曼谷${line}`];
+    if (line.includes("泰餐")) return [line.replace("泰餐", "曼谷泰餐")];
+    const opener = line.match(/^(?:这次|今天|没想到|居然)/)?.[0];
+    if (opener) return [`${opener}${/这次|今天/.test(opener) ? "在曼谷" : "曼谷这家"}${line.slice(opener.length)}`];
+    if (/^一[家顿]/.test(line)) return [`曼谷${line}`];
+    if (/^吃/.test(line)) return [`曼谷这顿${line}`];
+    return [`曼谷这家${line}`, ...(/^(?:店员|服务|环境|氛围|老板|菜单|中文菜单|位置|装修|上菜|点菜|分量)/.test(line) ? [`曼谷${line}`] : [])];
+  };
+  const options = [title, title.replace(/真的|特别|非常|十分|超级/g, "")].map(weave);
+  // 曼谷这家店员很贴心 before 曼谷店员真的很贴心.
+  return [...options.map(([first]) => first), ...options.flat()].find((line) => countCoverUnits(line) <= COVER_MAIN_LIMIT) ?? null;
+}
+
+/** The place is in the main line, so 曼谷这家店员很贴心 below it becomes 这家店员很贴心. */
+function withoutPlace(line: string, places: string[]) {
+  const place = `(?:${places.join("|")})`;
+  return line
+    .replace(new RegExp(`在?${place}\\s*(?=这一?[家间道杯碗份盘顿口])`, "iu"), "")
+    .replace(new RegExp(`在${place}\\s*(?:吃的(?=这)|(?=吃))`, "iu"), "")
+    .replace(new RegExp(`^${place}\\s*(?:的|(?=泰餐))`, "iu"), "");
+}
+
 /** The cover says something about the visit. A main line that is only a dish name changes places with the second line. */
 function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; subtitle: string }) {
   const { titleWords } = brand.postRules;
@@ -248,10 +280,21 @@ function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; s
     if (swapped) [title, subtitle] = [subtitle, title];
     else if (!title || onlyDish(title)) [title, subtitle] = [PLAIN_COVER, subtitle || title];
   }
-  const cover = fitCoverLength({ title, subtitle: subtitle || "这顿吃下来很舒服" });
+  const cover = fitCoverLength({ title, subtitle: subtitle || PLAIN_SECOND });
   // A main line that was too long comes back as 曼谷泰餐推荐.
   if (onlyDish(cover.title)) cover.title = PLAIN_COVER;
-  const placed = includesAny(`${cover.title} ${cover.subtitle}`, titleWords) ? cover : ensureCoverPlaceKeyword(cover);
+  // The main line names the city or the area. The second line only says what is good.
+  const places = coverPlaces(brand);
+  let placed = cover;
+  if (!includesAny(cover.title, places)) {
+    const swap = includesAny(cover.subtitle, places) && !wrong(cover.subtitle) && countCoverUnits(cover.subtitle) <= COVER_MAIN_LIMIT;
+    const title = swap ? cover.subtitle : withCity(cover.title);
+    placed = title ? { title, subtitle: swap ? cover.title : cover.subtitle } : { title: `曼谷${PLAIN_COVER}`, subtitle: cover.title };
+  }
+  const second = withoutPlace(placed.subtitle, places);
+  const says = countCoverUnits(second) >= 4 && !includesAny(second, places) && !/^这一?顿泰餐$/.test(second);
+  // A dish label such as 海南鸡饭 may stand here, a place label may not.
+  placed = { ...placed, subtitle: says ? second : PLAIN_SECOND };
   return {
     title: separatePlaceFromDish(brand, placed.title, (text) => countCoverUnits(text) <= COVER_MAIN_LIMIT),
     subtitle: separatePlaceFromDish(brand, placed.subtitle, (text) => countCoverUnits(text) <= COVER_SUB_LIMIT),
