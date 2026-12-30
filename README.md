@@ -797,7 +797,7 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 
 计数：汉字 = 1；`centralwOrld` = 1；`Terminal 21` / `Siam Center` / `One Bangkok` = 2；`Baan Ying` = 2；其余拉丁/数字 = 0.5 再向上取整。
 
-**封面主标题是固定格式：`曼谷` + 地点 + 美食词，不由模型写**（`lib/cover/search-title.ts`，2026-12-30 起，四家分店相同），例如 `曼谷asok好吃的泰餐`。里面没有品牌名。地点是本店商场名（和正文同一种写法）、已确认的商场中文简称（只有 `尚泰世界`），terminal 21 另有 `Asok` / `asok`。结果页直接用服务器写好的封面和正文，不再改写。美食词是 `美食`、`泰餐`、`好吃的泰餐`、`泰餐推荐`、`必吃泰餐`。超过 10 个单位的组合不会抽到；重新生成会换一个组合；客人说东西不好吃时只用 `美食` / `泰餐`；副标题已有「好吃」时，主标题不再用「好吃」。
+**封面主标题是固定格式：`曼谷` + 地点 + 美食词，不由模型写**（`lib/cover/search-title.ts`，2026-12-30 起，四家分店相同），例如 `曼谷asok好吃的泰餐`。里面没有品牌名。地点用客户 2026-12-30 给的封面名单（`lib/place-keyword.ts` 的 `COVER_PLACES`），每种写法机会一样、照原样写，和标题、正文分开抽，所以同一篇里封面和正文的写法可以不同；重新生成会换一个地点。结果页直接用服务器写好的封面和正文，不再改写。美食词是 `美食`、`泰餐`、`好吃的泰餐`、`泰餐推荐`、`必吃泰餐`。超过 10 个单位的组合不会抽到；重新生成会换一个组合；客人说东西不好吃时只用 `美食` / `泰餐`；副标题已有「好吃」时，主标题不再用「好吃」。
 
 封面上只有副标题写这位客人的体验，所以它要单独读得懂（`coverPointAlone`，`lib/headline-overlap.ts`）：模型的两行里选写得更具体的一行，`配米饭吃刚刚好` 这种缺菜名的换成 `咖喱蟹肉很好吃`。下面关于 mainTitle 的规则只管模型写的那一行，它是副标题的备选，不会直接显示。
 
@@ -987,7 +987,7 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 | 餐厅英文 | 四家相同，每篇抽一种：`Baan Ying`、`baan ying`、`Baanying`、`Baan ying`、`baanying`、`BaanYing` | 同左 | 同左 | 同左 |
 | 大众点评店铺 | `k9fdoJpGAdqK1XGc` | `Ga6sQ4S2uv7WJC6i` | `k5AHKRE4WmS0d7VE` | `l4ly8uXRqLThvUsu` |
 
-同一次生成里，标题、正文、封面、Location 和话题标签用同一套写法。话题标签不能有空格。餐厅标签是 `#BaanYing曼谷` 或 `#baanying曼谷`。商场标签跟分店走：centralwOrld 用 `#centralworld` 这一组，其他三家用自己商场名的那一组，大小写跟这一篇的写法走，互相不混用。禁止 `centralwOrld`、`Central World`、`CentralWorld`、`baan Ying`、`BAAN YING`。本地 `lib/brand-spelling.ts` 在返回前统一替换。
+同一次生成里，标题、正文、封面副标题、Location 和话题标签用同一套写法；封面主标题有自己的地点名单。话题标签不能有空格。餐厅标签是 `#BaanYing曼谷` 或 `#baanying曼谷`。商场标签跟分店走：centralwOrld 用 `#centralworld` 这一组，其他三家用自己商场名的那一组，大小写跟这一篇的写法走，互相不混用。禁止 `centralwOrld`、`Central World`、`CentralWorld`、`baan Ying`、`BAAN YING`。本地 `lib/brand-spelling.ts` 在返回前统一替换。
 
 数据层用当前部署的 survey 值识别分店：`Baan Ying (centralwOrld, 3rd Floor)` 或 `Baan Ying (Siam Center, 2nd Floor)`。上表和下面的模板写出的是锁定结构和官方中文名；centralwOrld 帖子里的英文大小写换成这一轮抽中的写法。其他三家也一样，按各自的列表抽。
 

@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { layoutText, TITLE_BOX } from "@/lib/cover/compose";
 import { COVER_MAIN_LIMIT } from "@/lib/cover/cover-length";
 import { countCoverUnits } from "@/lib/cover/cover-rules";
+import { COVER_FOOD_WORDS } from "@/lib/cover/search-title";
 import { loadRequiredFonts } from "@/lib/cover/fonts";
 import type { FontId } from "@/lib/cover/types";
+import { OFFICIAL_LOCATIONS } from "@/lib/locations";
+import { coverSearchPlaces } from "@/lib/place-keyword";
 
 /** No cover title is drawn in small letters: a long one takes more lines. Sizes only, no picture is made. */
 const FONTS: Record<keyof typeof TITLE_BOX, FontId> = {
@@ -24,9 +27,9 @@ async function main() {
     const font = fonts.get(FONTS[id])?.metricsFont;
     assert.ok(font, `no font for ${id}`);
     let smallest = { size: Infinity, lines: [""] };
-    for (const place of PLACES) {
-      for (const point of POINTS) {
-        const title = `${place}${point}`;
+    const search = Object.values(OFFICIAL_LOCATIONS).flatMap((location) => coverSearchPlaces(location.surveyValue));
+    for (const [places, points] of [[PLACES, POINTS], [search.map((place) => `曼谷${place}`), COVER_FOOD_WORDS]] as const) {
+      for (const title of places.flatMap((place) => points.map((point) => `${place}${point}`))) {
         if (countCoverUnits(title) > COVER_MAIN_LIMIT) continue;
         const result = layoutText(title, font, box);
         assert.ok(result.size >= box.minSize, `${id}: ${result.lines.join(" / ")} is only ${result.size.toFixed(0)}, below ${box.minSize}`);

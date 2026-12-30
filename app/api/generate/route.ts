@@ -9,9 +9,9 @@ import {
   pickDiscoveryMention,
 } from "@/lib/discovery-mention";
 import {
-  coverSearchPlaces,
   ensurePlanInTitles,
   ensureTitlePlaceKeywords,
+  pickCoverPlace,
   pickPlaceWordPlan,
 } from "@/lib/place-keyword";
 import { pickStoryScope } from "@/lib/story-scope";
@@ -172,6 +172,8 @@ export async function POST(request: Request) {
     const canonical = (text = "") => canonicalPlaces(text, generationContext.branch);
     payload.previousCaption = canonical(payload.previousCaption);
     payload.previousTitles = payload.previousTitles?.map(canonical);
+    // The cover has spellings of its own, so the last one is kept as it was printed.
+    const previousCover = payload.previousCoverTitle ?? "";
     payload.previousCoverTitle = canonical(payload.previousCoverTitle);
     // Drawn first, so every store draws the same way whatever its location plan needs.
     const placeWords = pickPlaceWordPlan(payload.branch);
@@ -808,9 +810,9 @@ export async function POST(request: Request) {
     );
     const spelledCover = {
       title: pickCoverSearchTitle({
-        places: coverSearchPlaces(brandSpelling.mall, payload.branch, brandSpelling.area),
+        places: [pickCoverPlace(payload.branch, previousCover)],
         note: payload.diningExperienceNote,
-        previous: applyBrandSpelling(payload.previousCoverTitle ?? "", brandSpelling),
+        previous: previousCover,
         subtitle: coverPoint,
       }),
       subtitle: coverPoint,

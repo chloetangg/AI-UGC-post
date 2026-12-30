@@ -149,12 +149,27 @@ export function ensureCoverPlaceKeyword(input: { title: string; subtitle: string
   return { ...cover, subtitle: `在${CITY}吃的这顿${CUISINE}` };
 }
 
-/** Places for the cover's main line (lib/cover/search-title.ts). `mall` and `area` are spelled as in the rest of the post. */
-export function coverSearchPlaces(mall: string, branch?: string, area = areaOf(branch)) {
-  const { name, chineseStem } = mallText(branch);
-  // The client's list for Siam Center has no Chinese name.
-  const chinese = name === "centralwOrld" ? [chineseStem] : [];
-  return [mall || name, ...chinese, ...(area ? [area] : [])];
+/**
+ * The client's list for the cover's main line, given at 12:21 on 30 Dec 2026. Printed exactly as written here.
+ * It is longer than the list for titles and caption (lib/branches/registry.ts), so the cover draws its own spelling.
+ */
+const COVER_PLACES: Record<string, readonly string[]> = {
+  centralwOrld: ["centralworld", "Centralworld", "尚泰中心"],
+  "Siam Center": ["Siam Center", "siam center", "siamcenter", "暹罗中心", "暹罗商圈", "siam区", "暹罗区"],
+  "terminal 21": ["terminal 21", "terminal21", "Terminal 21", "Terminal21", "Asok", "asok", "asok区"],
+  "one bangkok": ["one bangkok", "onebangkok", "Onebangkok", "One bangkok", "One Bangkok", "壹曼谷"],
+};
+
+export function coverSearchPlaces(branch?: string) {
+  const { name } = mallText(branch);
+  return COVER_PLACES[name] ?? [name];
+}
+
+/** One place for this cover, each with the same chance. A new version gets another one than the last cover had. */
+export function pickCoverPlace(branch?: string, previousCover = "", random: () => number = Math.random) {
+  const places = coverSearchPlaces(branch);
+  const others = places.filter((place) => !previousCover.startsWith(`曼谷${place}`));
+  return others[Math.floor(random() * others.length)] ?? places[0];
 }
 
 export type PlaceWord = "cuisine" | "city" | "mall" | "area";

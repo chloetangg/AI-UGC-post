@@ -18,6 +18,7 @@ import {
   ensureTitlePlaceKeywords,
   formatPlaceKeywordRule,
   hasPlaceKeyword,
+  pickCoverPlace,
   pickPlaceWordPlan,
   type PlaceWordPlan,
 } from "../lib/place-keyword";
@@ -164,28 +165,32 @@ assert.deepEqual(splitTitleIntoLines("逛街顺路吃的泰餐", { oneLineMax: 3
 const inMall = ["曼谷的菠萝炒饭很香", "商场里的一家泰餐", "来曼谷玩的朋友推荐的泰餐"];
 assert.equal(ensurePlanInTitles(inMall, "terminal 21", { titles: ["city", "mall", "cuisine"] }, t21)[1], "terminal 21里的一家泰餐");
 // Every cover's main line is 曼谷 + place + food word.
+/** The client's cover list of 30 Dec 2026, typed again here on purpose. */
 const PLACES: Record<string, string[]> = {
-  "centralworld": ["Centralworld", "尚泰世界"],
-  "Siam Center": ["Siam Center"],
-  "terminal 21": ["terminal 21", "asok"],
-  "one bangkok": ["one bangkok"],
+  centralworld: ["centralworld", "Centralworld", "尚泰中心"],
+  siam: ["Siam Center", "siam center", "siamcenter", "暹罗中心", "暹罗商圈", "siam区", "暹罗区"],
+  terminal21: ["terminal 21", "terminal21", "Terminal 21", "Terminal21", "Asok", "asok", "asok区"],
+  onebangkok: ["one bangkok", "onebangkok", "Onebangkok", "One bangkok", "One Bangkok", "壹曼谷"],
 };
 for (const location of Object.values(OFFICIAL_LOCATIONS)) {
-  const mall = mallText(location.surveyValue).name;
-  const expected = Object.entries(PLACES).find(([name]) => name.toLowerCase() === mall.toLowerCase())?.[1] ?? [];
-  const places = coverSearchPlaces(expected[0], location.surveyValue);
-  assert.deepEqual(places, expected);
+  const branch = location.surveyValue;
+  const places = PLACES[location.id];
+  assert.deepEqual(coverSearchPlaces(branch), places);
+  const draw = (note: string, previous = "") => pickCoverSearchTitle({ places: [pickCoverPlace(branch, previous)], note, previous });
+  const seen: Record<string, number> = {};
   let previous = "";
-  const seen = new Set<string>();
-  for (let index = 0; index < 1500; index += 1) {
-    const title = pickCoverSearchTitle({ places, note: "店员很热情，菜很好吃", previous: `${previous}/很下饭` });
-    assert.ok(places.some((place) => COVER_FOOD_WORDS.some((food) => title === `曼谷${place}${food}`)), title);
+  for (let index = 0; index < places.length * 1000; index += 1) {
+    const place = pickCoverPlace(branch);
+    seen[place] = (seen[place] ?? 0) + 1;
+    const title = draw("店员很热情，菜很好吃", `${previous} / 很下饭`);
+    assert.ok(places.some((item) => COVER_FOOD_WORDS.some((food) => title === `曼谷${item}${food}`)), title);
     assert.ok(countCoverUnits(title) <= 10, title);
     assert.notEqual(title, previous);
-    seen.add((previous = title));
-    assert.match(pickCoverSearchTitle({ places, note: "菜有点咸" }), /(?:美食|泰餐)$/);
-    assert.doesNotMatch(pickCoverSearchTitle({ places, note: "味道一般" }), /好吃|必吃|推荐/);
+    previous = title;
+    assert.match(draw("菜有点咸"), /(?:美食|泰餐)$/);
+    assert.doesNotMatch(draw("味道一般"), /好吃|必吃|推荐/);
   }
-  assert.ok(seen.size >= 5, [...seen].join());
+  assert.equal(Object.keys(seen).length, places.length);
+  assert.ok(Object.values(seen).every((count) => Math.abs(count - 1000) < 200), JSON.stringify(seen));
 }
 console.log("place keyword ok");

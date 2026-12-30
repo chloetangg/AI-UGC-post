@@ -1,5 +1,6 @@
 /**
- * Every place name in a post is one of the client's spellings, and one post uses one spelling. The whole /api/generate
+ * Every place name in a post is one of the client's spellings, and titles and caption use one spelling. The cover draws from
+ * its own list. The whole /api/generate
  * route runs with a stand-in model reply, so there is no model request and no database.
  * Run: npx tsx scripts/validate-place-spellings.ts
  */
@@ -8,20 +9,23 @@ import * as nodeModule from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** The client's lists of 30 Dec 2026, typed again here on purpose. */
-const STORES: Record<string, { malls: string[]; areas: string[]; any: RegExp }> = {
+const STORES: Record<string, { malls: string[]; areas: string[]; cover: string[]; any: RegExp }> = {
   "baan-ying-siam-center": {
     malls: ["siam center", "siamcenter", "Siam center", "Siam Center", "Siamcenter"],
     areas: [],
+    cover: ["Siam Center", "siam center", "siamcenter", "暹罗中心", "暹罗商圈", "siam区", "暹罗区"],
     any: /siam\s*center|暹罗中心/gi,
   },
   "baan-ying-terminal-21": {
     malls: ["Terminal21", "Terminal 21", "terminal21", "terminal 21"],
     areas: ["Asok", "asok"],
+    cover: ["terminal 21", "terminal21", "Terminal 21", "Terminal21", "Asok", "asok", "asok区"],
     any: /terminal\s*21/gi,
   },
   "baan-ying-one-bangkok": {
     malls: ["Onebangkok", "One Bangkok", "one Bangkok", "One bangkok", "onebangkok"],
     areas: [],
+    cover: ["one bangkok", "onebangkok", "Onebangkok", "One bangkok", "One Bangkok", "壹曼谷"],
     any: /one\s*bangkok/gi,
   },
 };
@@ -80,19 +84,19 @@ async function runStore(id: string) {
       failures.push(`round ${round}: status ${response.status} ${post.error}`);
       continue;
     }
-    const text = [...post.titles, post.caption, post.coverTitle, post.coverSubtitle].join("\n");
+    const text = [...post.titles, post.caption, post.coverSubtitle].join("\n");
     const malls = [...new Set(text.match(store.any) ?? [])];
     if (malls.length !== 1 || !store.malls.includes(malls[0])) failures.push(`round ${round}: mall written as ${malls.join(" + ") || "nothing"}\n${text}`);
     const areas = [...new Set(text.match(/asok/gi) ?? [])];
     if (areas.length > 1 || areas.some((area) => !store.areas.includes(area))) failures.push(`round ${round}: area written as ${areas.join(" + ")}`);
     if (/尚泰|暹罗中心/.test(text)) failures.push(`round ${round}: a Chinese mall name\n${text}`);
-    if (!/^曼谷/.test(post.coverTitle) || ![...malls, ...areas].some((place) => post.coverTitle.startsWith(`曼谷${place}`))) failures.push(`round ${round}: cover ${post.coverTitle}`);
+    if (!store.cover.some((place) => ["美食", "泰餐", "好吃的泰餐", "泰餐推荐", "必吃泰餐"].some((food) => post.coverTitle === `曼谷${place}${food}`))) failures.push(`round ${round}: cover ${post.coverTitle}`);
     if (post.hashtags.some((tag) => /\s/.test(tag))) failures.push(`round ${round}: a space in ${post.hashtags.join(" | ")}`);
     // The result page runs the tags through this once more.
     const shown = finalizeGeneratedHashtags(post.caption, post.hashtags, []);
     if ([...shown.hashtags].sort().join() !== [...post.hashtags].sort().join()) failures.push(`round ${round}: the page changes the tags ${post.hashtags.join(" ")} -> ${shown.hashtags.join(" ")}`);
     if (shown.caption !== post.caption) failures.push(`round ${round}: the page changes the caption\n${post.caption}\n->\n${shown.caption}`);
-    if (previous.previousCoverTitle && String(previous.previousCoverTitle).toLowerCase().replace(/\s/g, "") === post.coverTitle.toLowerCase().replace(/\s/g, "")) failures.push(`round ${round}: the same cover twice: ${post.coverTitle}`);
+    if (previous.previousCoverTitle && previous.previousCoverTitle === post.coverTitle) failures.push(`round ${round}: the same cover twice: ${post.coverTitle}`);
     malls.forEach((mall) => seen.malls.add(mall));
     areas.forEach((area) => seen.areas.add(area));
     seen.covers.add(post.coverTitle);
