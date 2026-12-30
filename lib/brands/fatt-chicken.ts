@@ -10,7 +10,7 @@ export const FATT_CHICKEN: BrandConfig = {
   displayName: "Fatt Chicken x Slim Pig",
   headerSub: "Siam Paragon, Bangkok",
   storeName: "Siam Paragon",
-  defaultUiLanguage: "en",
+  defaultUiLanguage: "zh",
   /** Red, as the client asked. The logo itself is black. */
   theme: {
     "bg": "#fdf6f5",
