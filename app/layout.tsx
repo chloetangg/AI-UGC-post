@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, HTML_LANG } from "@/lib/i18n";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Instrument_Serif, Plus_Jakarta_Sans } from "next/font/google";
@@ -34,7 +35,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang={HTML_LANG[DEFAULT_LANGUAGE]}
       className={`${plusJakarta.variable} ${instrumentSerif.variable} min-h-dvh antialiased`}
     >
       <body className="flex min-h-dvh flex-col bg-[radial-gradient(circle_at_top,#e8f3ec_0%,#f5f8f5_38%,#eef4ef_100%)] font-sans text-foreground">
