@@ -829,17 +829,17 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 2. **一行放得下就一行**（按设计字号）
 3. 一行会太小 → 两行
 4. 语义拆分：先主语 / 地点 / 对象，再谓语 / 情绪
-5. 再套各模版的对齐（封面 1 / 2 的标题本来就是两行）
+5. 再套各模版的对齐（封面 1 超过 5 个字、封面 2 超过 3 个字就分行）
 
 短而完整的标题不要强行拆成两行，也不丢字。
 
 ### 7 个封面模版
 
-版式照 Canva「SeedAI 小红书封面模板」的第 1、2、5、8、9、11 页，四家分店共用。每个模版的主标题都有最小字号（`TITLE_BOX`，`lib/cover/compose.ts`）：放不下就多分一行（最多 3 行），不缩小字。断行按实际宽度和词语选，例如 `one bangkok / 用餐空间很大`、`曼谷吃饭 / 能刷支付宝`；用 `scripts/validate-cover-text-size.ts` 检查。POST 页可点选；换封面只重打 `/api/compose-cover`，**不再调用 AI**。
+版式照 Canva「SeedAI 小红书封面模板」的第 3、2、5、8、9、11 页，四家分店共用。每个模版的主标题都有最小字号（`TITLE_BOX`，`lib/cover/compose.ts`）：放不下就多分一行（最多 3 行），不缩小字。断行按实际宽度和词语选，例如 `one bangkok / 用餐空间很大`、`曼谷吃饭 / 能刷支付宝`；用 `scripts/validate-cover-text-size.ts` 检查。POST 页可点选；换封面只重打 `/api/compose-cover`，**不再调用 AI**。
 
 | 页面显示 | Canva 页 | templateId | 用几张照片 |
 | --- | --- | --- | --- |
-| 封面 1 | 1 | `big-title` | 1 |
+| 封面 1 | 3（这一页没有副标题，我们把副标题放在主标题下面） | `big-title` | 1 |
 | 封面 2 | 2 | `tilted-stickers` | 1 |
 | 封面 3 | 5 | `stacked-pills` | 2 |
 | 封面 4 | 8 | `memo-note` | 2 |

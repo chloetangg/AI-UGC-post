@@ -1,6 +1,6 @@
 import { DEFAULT_COVER_TEMPLATE_ID } from "@/types/content";
 
-/** The first six follow pages 1, 2, 5, 8, 9 and 11 of the Canva template file; the last is the photo with no words. `photos` is how many photos each one shows. */
+/** The first six follow pages 3, 2, 5, 8, 9 and 11 of the Canva template file; the last is the photo with no words. `photos` is how many photos each one shows. */
 export const COVER_TEMPLATE_OPTIONS = [
   { id: "big-title", photos: 1 },
   { id: "tilted-stickers", photos: 1 },

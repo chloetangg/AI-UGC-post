@@ -10,7 +10,7 @@ import { coverSearchPlaces } from "@/lib/place-keyword";
 
 /** No cover title is drawn in small letters: a long one takes more lines. Sizes only, no picture is made. */
 const FONTS: Record<keyof typeof TITLE_BOX, FontId> = {
-  "big-title": "jiangchengyuanti",
+  "big-title": "jingnabobohei",
   "tilted-stickers": "jingnabobohei",
   "stacked-pills": "jingnabobohei",
   "memo-note": "jiangchengheiti",

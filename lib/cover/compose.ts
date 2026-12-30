@@ -4,7 +4,7 @@ import { sanitizeCoverLine } from "./cover-title";
 import { loadRequiredFonts, toUsedFont } from "./fonts";
 import { encodeOutput, prepareTileImage } from "./image";
 import { coverPhotoSlots, isCoverTemplateId, type CoverTemplateOptionId } from "./post-layout";
-import { splitTitleIntoLines, titleBreaks } from "./title-lines";
+import { titleBreaks } from "./title-lines";
 import { fitTextSize, keepRenderableCoverText, measureTextWidth, paintText, toGraphemes } from "./typography";
 import {
   ART_HEIGHT,
@@ -18,7 +18,7 @@ import {
 } from "./types";
 
 /*
- * The covers with words follow pages 1, 2, 5, 8, 9 and 11 of the Canva file "SeedAI 小红书封面模板".
+ * The covers with words follow pages 3, 2, 5, 8, 9 and 11 of the Canva file "SeedAI 小红书封面模板".
  * Every number below is in that file's own 1050×1400 units.
  */
 
@@ -67,14 +67,6 @@ function pill(options: { width: number; height: number; radius: number; fill: st
   return `${drop ? box(drop, drop, ink) : ""}${box(0, 0, border ? `fill="${fill}" stroke="#1A1A1A" stroke-width="${border}"` : `fill="${fill}"`)}`;
 }
 
-function twoLines(text: string, oneLineMax: number) {
-  // A comma is already a pause, so the line break takes its place and never leaves it at the start of line 2.
-  const paused = text.match(/^([^，,]{2,})[，,]([^，,]{2,})$/u);
-  if (paused && toGraphemes(text).length > oneLineMax) return [paused[1].trim(), paused[2].trim()];
-  const { line1, line2 } = splitTitleIntoLines(text, { oneLineMax });
-  return [line1.trim(), line2.trim()].filter(Boolean);
-}
-
 type TextBox = {
   maxSize: number;
   /** Below this size the text takes one more line, up to 3. */
@@ -89,7 +81,7 @@ type TextBox = {
 
 /** The room each template has for its main title. */
 export const TITLE_BOX: Record<Exclude<CoverTemplateOptionId, "photo-only">, TextBox> = {
-  "big-title": { maxSize: 196, minSize: 100, width: 898, oneLineMax: 3 },
+  "big-title": { maxSize: 150, minSize: 95, width: 780, oneLineMax: 5 },
   "tilted-stickers": { maxSize: 138, minSize: 90, width: 770, oneLineMax: 3, pad: 0.58 },
   "stacked-pills": { maxSize: 104, minSize: 84, width: 770 },
   "memo-note": { maxSize: 92, minSize: 84, width: 925 },
@@ -120,41 +112,75 @@ export function layoutText(text: string, font: Font, box: TextBox): { lines: str
   return { lines, size: sizeOf(lines) };
 }
 
-/** Page 1: big two-colour title on one photo. Words sit further from the edges than on the Canva page. */
+/** Page 3's hand-drawn curl with three lashes. */
+function curl(x: number, y: number, turn: number) {
+  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(0.88)">${pencil(
+    "M-50 30 C-46 -8 -18 -28 4 -22 C26 -16 22 12 4 10 C-12 8 -8 -18 12 -20 C34 -20 48 4 50 28 M-26 -46 L-34 -68 M4 -50 L6 -76 M32 -44 L44 -64",
+    "#fff",
+    8,
+  )}</g>`;
+}
+
+/** Page 3: white title between a spoon and a fork, small drawings on one photo. The page has no subtitle; it goes under the title. */
 function drawBigTitle({ title, subtitle }: Words, font: Font) {
-  const margin = 76;
+  const white = "#fff";
+  const top = 166;
   const { lines, size } = layoutText(title, font, TITLE_BOX["big-title"]);
-  const first = margin + size * 0.56;
+  const step = size * 1.08;
   const titleArt = lines
-    .map((text, index) =>
-      paintText({ text, font, size, x: margin, middle: first + index * size * 0.98, fill: index ? CREAM : "#FFFFFF" }),
-    )
+    .map((text, index) => paintText({ text, font, size, x: MID_X, middle: top + size / 2 + index * step, align: "center", fill: white }))
     .join("");
-  const smileX = margin + measureTextWidth(lines[0], size, font) + 26;
-  const smile =
-    smileX + 130 <= ART_WIDTH - margin
-      ? `<g transform="translate(${smileX} ${Math.min(first - 10, first + size * 0.45 - 88)})"><circle cx="26" cy="22" r="9" fill="#fff"/><circle cx="66" cy="14" r="9" fill="#fff"/>${pencil(
-          "M4 62 C30 92 78 84 88 48 C94 22 66 26 72 46 C80 70 122 44 122 20 C122 0 98 4 92 24",
-          "#fff",
-          6,
-        )}</g>`
-      : "";
-  const subLines = twoLines(subtitle, 8);
-  const subSize = fitTextSize(subLines, font, 52, 670);
-  const subArt = subLines
-    .map((text, index) =>
-      paintText({ text, font, size: subSize, x: margin, middle: 1306 - (subLines.length - 1 - index) * 53, fill: "#fff" }),
-    )
+  const titleBottom = top + size + (lines.length - 1) * step;
+
+  const letters = [..."DELICIOUS"];
+  const radius = 346;
+  const arc = letters
+    .map((text, index) => {
+      const turn = (index - (letters.length - 1) / 2) * 5.7;
+      return `<g transform="rotate(${turn} ${MID_X} ${116 + radius})">${paintText({ text, font, size: 42, x: MID_X, middle: 116, align: "center", fill: white })}</g>`;
+    })
     .join("");
-  const small = ["Whatever your age is", "take time to have a meal every day"]
-    .map((text, index) => paintText({ text, font, size: 16, x: margin, middle: 1350 + index * 17, fill: "#fff" }))
+
+  const half = Math.max(...lines.map((line) => measureTextWidth(line, size, font))) / 2;
+  const cutleryTop = (top + titleBottom) / 2 - 56;
+  const spoon = `<g transform="translate(${MID_X - half - 74} ${cutleryTop})"><ellipse cx="24" cy="32" rx="21" ry="30" transform="rotate(-12 24 32)" fill="none" stroke="${white}" stroke-width="5"/>${pencil(
+    "M27 62 L42 104 C46 113 58 108 55 99 L39 57",
+    white,
+    5,
+  )}</g>`;
+  const fork = `<g transform="translate(${MID_X + half + 12} ${cutleryTop})">${pencil(
+    "M24 62 L6 100 C2 110 14 114 18 106 L35 65 M14 20 L20 46 C22 58 30 64 40 62 C50 60 54 50 56 40 L60 14 M30 16 L34 44 M46 14 L45 42",
+    white,
+    5,
+  )}</g>`;
+
+  const sub = layoutText(subtitle, font, { maxSize: 60, minSize: 48, width: 820 });
+  const subStep = sub.size * 1.2;
+  const subTop = titleBottom + 32;
+  const subArt = subtitle
+    ? sub.lines
+        .map((text, index) =>
+          paintText({ text, font, size: sub.size, x: MID_X, middle: subTop + sub.size / 2 + index * subStep, align: "center", fill: white }),
+        )
+        .join("")
+    : "";
+  const wordsBottom = subtitle ? subTop + sub.size + (sub.lines.length - 1) * subStep : titleBottom;
+
+  // The drawings keep their place on the page and move down only when the words reach them.
+  const down = Math.max(0, wordsBottom + 36 - 538);
+  const bubble = `<g transform="translate(263 ${584 + down})">${pencil(
+    "M-10 44 C-50 44 -78 28 -78 0 C-78 -28 -44 -46 0 -46 C46 -46 78 -28 78 0 C78 20 62 34 40 40 L42 68 L14 44 C6 45 -2 45 -10 44 Z",
+    white,
+    4,
+  )}${paintText({ text: "Good", font, size: 46, x: 0, middle: 0, align: "center", fill: white })}</g>`;
+  const curls = curl(748, 640 + down, 0) + curl(872, 688 + down, 32) + curl(924, 798 + down, 95) + curl(158, 1118, -78) + curl(236, 1210, 168);
+  const footer = ["YUMMY", "FOOOOD SHARE"]
+    .map((text, index) => {
+      const line = { text, font, size: 24, middle: 1310 + index * 27, fill: white };
+      return paintText({ ...line, x: 76 }) + paintText({ ...line, x: ART_WIDTH - 76, align: "right" });
+    })
     .join("");
-  const bowl =
-    pencil("M882 1259 L969 1218", "#fff", 7) +
-    pencil("M910 1264 L1004 1240", "#fff", 7) +
-    `<g transform="rotate(-3 906 1306)">${paintText({ text: "每日一餐", font, size: 50, x: 906, middle: 1306, align: "center", fill: "#fff" })}</g>` +
-    '<ellipse cx="906" cy="1351" rx="97" ry="12" fill="#fff"/>';
-  return softly(`${titleArt}${smile}<g transform="translate(0 -44)">${subArt}${small}</g><g transform="translate(-30 -44)">${bowl}</g>`);
+  return softly(titleArt + arc + spoon + fork + subArt + bubble + curls + footer);
 }
 
 /** Page 2: two tilted cream stickers on one photo. */
@@ -355,7 +381,7 @@ function drawGridOutline(words: Words, font: Font) {
 }
 
 const TEMPLATES: Record<CoverTemplateOptionId, Template> = {
-  "big-title": { titleFont: "jiangchengyuanti", background: "#000", tiles: () => FULL, draw: drawBigTitle },
+  "big-title": { titleFont: "jingnabobohei", background: "#000", tiles: () => FULL, draw: drawBigTitle },
   "tilted-stickers": { titleFont: "jingnabobohei", background: "#000", tiles: () => FULL, draw: drawTiltedStickers },
   "stacked-pills": { titleFont: "jingnabobohei", background: "#000", tiles: () => STACKED, draw: drawStackedPills },
   "memo-note": { titleFont: "jiangchengheiti", background: "#FFFEF8", tiles: memoTiles, draw: drawMemo },
