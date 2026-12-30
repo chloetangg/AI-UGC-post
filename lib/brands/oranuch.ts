@@ -10,7 +10,7 @@ export const ORANUCH: BrandConfig = {
   displayName: "Oranuch Thai Dining",
   headerSub: "Sukhumvit 23, Bangkok",
   storeName: "Sukhumvit 23",
-  defaultUiLanguage: "en",
+  defaultUiLanguage: "zh",
   logo: { src: "/brands/oranuch.png", width: 138, height: 176 },
   postRules: {
     area: "Asok",
