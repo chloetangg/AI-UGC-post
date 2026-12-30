@@ -17,6 +17,7 @@ function branchFromLocation(
   mallPattern: RegExp,
   hashtags: readonly string[],
   dianpingShopId: string,
+  areaSpellings: readonly string[] = [],
 ): BranchConfig {
   return {
     id,
@@ -25,6 +26,7 @@ function branchFromLocation(
     locationId: location.id,
     surveyValue: location.surveyValue,
     mallSpellings,
+    areaSpellings,
     mallPattern,
     hashtags,
     dianpingShopId,
@@ -43,8 +45,9 @@ export const BAAN_YING_CENTRALWORLD = branchFromLocation(
 export const BAAN_YING_SIAM_CENTER = branchFromLocation(
   "baan-ying-siam-center",
   OFFICIAL_LOCATIONS.siam,
-  ["Siam Center"],
-  /siam\s*center/i,
+  // The client's lists for these three malls, 30 Dec 2026. 暹罗中心 is not in it, so posts no longer write it.
+  ["siam center", "siamcenter", "Siam center", "Siam Center", "Siamcenter"],
+  /暹罗中心\s*[（(]\s*siam\s*center\s*[）)]|暹罗中心|siam\s*center/i,
   SIAM_CENTER_HASHTAGS,
   "Ga6sQ4S2uv7WJC6i",
 );
@@ -52,16 +55,17 @@ export const BAAN_YING_SIAM_CENTER = branchFromLocation(
 export const BAAN_YING_TERMINAL_21 = branchFromLocation(
   "baan-ying-terminal-21",
   OFFICIAL_LOCATIONS.terminal21,
-  ["terminal 21"],
+  ["Terminal21", "Terminal 21", "terminal21", "terminal 21"],
   /terminal\s*21/i,
   TERMINAL_21_HASHTAGS,
   "k5AHKRE4WmS0d7VE",
+  ["Asok", "asok"],
 );
 
 export const BAAN_YING_ONE_BANGKOK = branchFromLocation(
   "baan-ying-one-bangkok",
   OFFICIAL_LOCATIONS.onebangkok,
-  ["one bangkok"],
+  ["Onebangkok", "One Bangkok", "one Bangkok", "One bangkok", "onebangkok"],
   /one\s*bangkok/i,
   ONE_BANGKOK_HASHTAGS,
   "l4ly8uXRqLThvUsu",

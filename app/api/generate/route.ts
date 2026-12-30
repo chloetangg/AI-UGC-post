@@ -15,7 +15,7 @@ import {
   pickPlaceWordPlan,
 } from "@/lib/place-keyword";
 import { pickStoryScope } from "@/lib/story-scope";
-import { applyBrandSpelling, pickBrandSpelling } from "@/lib/brand-spelling";
+import { applyBrandSpelling, canonicalPlaces, pickBrandSpelling } from "@/lib/brand-spelling";
 import { dropRepeatedClauses, praiseEggRice, repairAwkwardPhrases } from "@/lib/natural-phrases";
 import { focusCover, focusLines, focusTitles } from "@/lib/headline-focus";
 import { COVER_SUB_LIMIT, fitCoverLength } from "@/lib/cover/cover-length";
@@ -169,6 +169,10 @@ export async function POST(request: Request) {
     payload.branchId = generationContext.branchId;
     payload.campaignId = generationContext.campaignId;
     payload.branch = generationContext.branch.surveyValue as GenerateRequestBody["branch"];
+    const canonical = (text = "") => canonicalPlaces(text, generationContext.branch);
+    payload.previousCaption = canonical(payload.previousCaption);
+    payload.previousTitles = payload.previousTitles?.map(canonical);
+    payload.previousCoverTitle = canonical(payload.previousCoverTitle);
     // Drawn first, so every store draws the same way whatever its location plan needs.
     const placeWords = pickPlaceWordPlan(payload.branch);
     payload.placeWords = placeWords;
@@ -385,7 +389,7 @@ export async function POST(request: Request) {
     };
     const parsePost = (raw: string) =>
       parseGeneratedContent(
-        raw,
+        canonical(raw),
         photos.length || payload.photoCount || 1,
         payload.previousCoverTemplateId || "",
         coverContext,
@@ -788,7 +792,7 @@ export async function POST(request: Request) {
       previousTitles,
       mall: brandSpelling.mall,
       branch: payload.branch,
-    });
+    }).map((title) => applyBrandSpelling(title, brandSpelling)) as typeof headlineTitles;
     const officialCaption = finishDiscoveryMention(
       applyBrandSpelling(finishWording(spaceAfterEmoji(tidyEmojiPunctuation(located.caption, true))), brandSpelling),
       discoveryMention,
@@ -804,9 +808,9 @@ export async function POST(request: Request) {
     );
     const spelledCover = {
       title: pickCoverSearchTitle({
-        places: coverSearchPlaces(brandSpelling.mall, payload.branch),
+        places: coverSearchPlaces(brandSpelling.mall, payload.branch, brandSpelling.area),
         note: payload.diningExperienceNote,
-        previous: payload.previousCoverTitle,
+        previous: applyBrandSpelling(payload.previousCoverTitle ?? "", brandSpelling),
         subtitle: coverPoint,
       }),
       subtitle: coverPoint,

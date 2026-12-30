@@ -720,7 +720,7 @@ function checkResult(deployment: string, result: RunResult, testCase: Case): Che
 
   add("3 non-empty titles", titles.length === 3 && titles.every((title) => hanKey(title).length >= 4), titles);
   const keys = titles.map(hanKey);
-  add("one title names the mall", titles.some((title) => title.toLowerCase().includes(mallText(p.branch).name.toLowerCase())), titles);
+  add("one title names the mall", titles.some((title) => new RegExp(mallText(p.branch).spaced, "i").test(title)), titles);
   add("every title has 泰餐, 曼谷, or the mall", titles.every((title) => hasPlaceKeyword(title, p.branch)), titles);
   add("the cover has 泰餐, 曼谷, or the mall", cover.some((line) => hasPlaceKeyword(line, p.branch)), cover);
   add("titles differ beyond emoji/punctuation", new Set(keys).size === keys.length, titles);

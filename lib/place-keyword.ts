@@ -149,11 +149,11 @@ export function ensureCoverPlaceKeyword(input: { title: string; subtitle: string
   return { ...cover, subtitle: `在${CITY}吃的这顿${CUISINE}` };
 }
 
-/** Places for the cover's main line (lib/cover/search-title.ts). `mall` is spelled as in the rest of the post. */
-export function coverSearchPlaces(mall: string, branch?: string) {
+/** Places for the cover's main line (lib/cover/search-title.ts). `mall` and `area` are spelled as in the rest of the post. */
+export function coverSearchPlaces(mall: string, branch?: string, area = areaOf(branch)) {
   const { name, chineseStem } = mallText(branch);
-  const chinese = /\p{Script=Han}/u.test(chineseStem) ? [chineseStem] : [];
-  const area = areaOf(branch);
+  // The client's list for Siam Center has no Chinese name.
+  const chinese = name === "centralwOrld" ? [chineseStem] : [];
   return [mall || name, ...chinese, ...(area ? [area] : [])];
 }
 
@@ -290,12 +290,12 @@ export function formatPlaceKeywordRule(branch?: string) {
 Each of the 3 titles contains one place word, and the 3 titles use 3 different ones. One title always names the mall. THIS ROUND PLACE WORDS says which title uses which. subTitle needs no place word: the website writes 曼谷 + place + 泰餐 or 美食 above it on the cover.
 Weave it into the customer's own point so it still sounds spoken: 这家泰餐的店员很热情 / 曼谷这道咖喱蟹肉太下饭了 / ${mall}这家的冬阴功很开胃. The mall is only where the restaurant is: do not say they went shopping unless they wrote it. Do not put the word in the same position in all 3 titles, and do not bolt it on with ｜, a colon, or a comma. This rule wins over any line that says a place word or the mall is optional.${
     area
-      ? `\n${area} is one more place word for this store: the area it is in. Write it in lowercase, only in the title that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. It is a place, so a dish never follows it directly: ${area}这家炒空心菜很脆甜, not ${area}炒空心菜很脆甜. Do not add a station, an exit, or a distance.`
+      ? `\n${area} is one more place word for this store: the area it is in. Write it only in the title that THIS ROUND PLACE WORDS gives it to, e.g. ${area}这家泰餐很下饭. It is a place, so a dish never follows it directly: ${area}这家炒空心菜很脆甜, not ${area}炒空心菜很脆甜. Do not add a station, an exit, or a distance.`
       : ""
   }`;
 }
 
-export function formatPlaceWordPlan(plan: PlaceWordPlan, mall: string, branch?: string) {
-  const word: Record<PlaceWord, string> = { cuisine: CUISINE, city: CITY, mall, area: areaOf(branch) };
+export function formatPlaceWordPlan(plan: PlaceWordPlan, mall: string, branch?: string, area = areaOf(branch)) {
+  const word: Record<PlaceWord, string> = { cuisine: CUISINE, city: CITY, mall, area };
   return `THIS ROUND PLACE WORDS: title 1 uses ${word[plan.titles[0]]}; title 2 uses ${word[plan.titles[1]]}; title 3 uses ${word[plan.titles[2]]}. The website writes the main line on the cover itself: 曼谷 + place + 泰餐 or 美食. Still write mainTitle, but the reader sees only subTitle, so give subTitle the strongest supported point, clear without mainTitle: 咖喱蟹肉配米饭刚刚好, not 配米饭刚刚好.`;
 }

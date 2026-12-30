@@ -24,11 +24,11 @@ const STORES = {
   "baan-ying-siam-center": {
     branch: "Baan Ying (Siam Center, 2nd Floor)",
     golden: {
-      "openai-system": "fffcb42bb0fb5914c498f7adc439055daedc2d9456ab601a507a39c360029232",
-      "openai-user-positive": "d2ee7a588de136f83852f693db4eeec03ef361e43d3ef4b290e66bd91e8af28b",
-      "openai-user-negative": "e16e970cfe261d74556baf7bf1e6b9e47553828bbc838159b56d812a7c65c707",
-      "legacy-system": "04331eb1ab91039914d58f197bc744ed1317c1d101b4fe4dbd0d47b6c5451553",
-      "legacy-user": "b5bab06ce5f08887b88f6f3a6089498dfddca937b83555e92988641615705645",
+      "openai-system": "e2e2fca13d8b5e119f72d05eac0a2a9bd2e6a033071335abf875c016854d0a41",
+      "openai-user-positive": "439e054c7320fabed2e19bb6c94910c60a71230b541d35b2e387903d983021f6",
+      "openai-user-negative": "e7b368ed238a9b1e7316ddbbad55745b8a50a77caf02a246d77e21fb209a0744",
+      "legacy-system": "c842e02b55c2a38b3dac1af9bf50627e5ffb0134c477d68a92b1a653cd394434",
+      "legacy-user": "f482963939d152f4d9b446ad1653c64e41bf43671d1a65e430bc94bb76cb0396",
     },
   },
 } as const;

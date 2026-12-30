@@ -55,18 +55,18 @@ const PLACES: Record<string, Omit<Place, "mall">> = {
     mallPattern: /central\s*world/gi,
     foreign: /siam\s*center|暹罗中心|terminal\s*21|one\s*bangkok|10:30–21:00|(?<![0-9０-９])[25](?:楼|F)/i,
   },
+  // No Chinese mall name in posts: the English name stands in for it everywhere.
   "baan-ying-siam-center": {
     deployment: "baan-ying-siam-center",
     branch: "Baan Ying (Siam Center, 2nd Floor)",
-    mallZh: "暹罗中心",
-    officialLine: "暹罗中心（Siam Center）2楼",
+    mallZh: "siam center",
+    officialLine: "Siam Center 2楼",
     floor: "2楼",
     floorEn: "2nd Floor",
     hours: "10:30–21:00",
     mallPattern: /siam\s*center/gi,
     foreign: /central\s*world|尚泰世界|terminal\s*21|one\s*bangkok|10:00–22:00|10:30–21:30|(?<![0-9０-９])[35](?:楼|F)/i,
   },
-  // No Chinese mall name: the English name stands in for it everywhere.
   "baan-ying-terminal-21": {
     deployment: "baan-ying-terminal-21",
     branch: "Baan Ying (terminal 21, 5th Floor)",
@@ -354,6 +354,8 @@ function canon(text: string, p: Place) {
       .replace(/customer-words: [^;\n]*/g, "customer-words: <WORDS>")
       .split("<MALL_ZH>（<MALL>）<FLOOR>")
       .join("<OFFICIAL_LINE>")
+      .split("<MALL> <FLOOR>")
+      .join("<OFFICIAL_LINE>")
   );
 }
 
@@ -544,7 +546,7 @@ const DRAWN_LINE = /Restaurant, every time:|Hashtags have no space|short lines, 
 
 /** terminal 21 has asok as a fourth place word, so its rule line and its draw may differ. */
 const AREA_STORES = new Set(["baan-ying-terminal-21"]);
-const AREA_LINE = /THIS ROUND PLACE WORDS|asok is one more place word/;
+const AREA_LINE = /THIS ROUND PLACE WORDS|asok is one more place word|Area, every time:/;
 
 /** The story without the location block, paragraph breaks, or letter case. */
 function storyOnly(caption: string) {
@@ -605,7 +607,7 @@ function checkSpelling(spelling: Spelling, dump: Record<string, unknown>) {
       const redrawn = noHours && a.body.locationFormat !== b.body.locationFormat;
       const expected = (line: string) => (noHours && (HOURS_LINE.test(line) || (redrawn && DRAWN_LINE.test(line)))) ||
         (AREA_STORES.has(otherId) && AREA_LINE.test(line));
-      const drewArea = AREA_STORES.has(otherId) && b.modelArkCalls.some((call) => /THIS ROUND PLACE WORDS:[^\n]*asok/.test(call.user));
+      const drewArea = AREA_STORES.has(otherId) && b.modelArkCalls.some((call) => /THIS ROUND PLACE WORDS:[^\n]*asok/i.test(call.user));
       const labels = (r: CaseResult) => r.modelArkCalls.map((call) => call.label).join(",");
       if (labels(a) !== labels(b)) fail(a.id, `ModelArk calls cw=[${labels(a)}] ${tag}=[${labels(b)}]`);
       for (const [index, call] of a.modelArkCalls.entries()) {

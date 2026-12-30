@@ -28,9 +28,6 @@ import { emptyCustomerInfo, type CustomerInfo } from "@/types/customer";
 import { unansweredQuestions } from "@/lib/review-form";
 import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client";
 import { memoCoverPoints } from "@/lib/cover/cover-caption-fit";
-import { layoutCoverOverlay } from "@/lib/cover/cover-title";
-import { keepCoverFocus } from "@/lib/headline-focus";
-import { ensureCoverPlaceKeyword } from "@/lib/place-keyword";
 import { normalizePhotoIndexes, pickCoverSources } from "@/lib/cover/collage";
 import {
   autoMatchTemplate,
@@ -54,7 +51,6 @@ import {
 import {
   detectLocationPlacement,
   detectLocationTimeFormat,
-  finalizeOfficialLocationTime,
   isLocationPlacement,
   isLocationTimeFormatId,
   planLocationTime,
@@ -239,7 +235,7 @@ function draftFromGenerated(generated: GeneratedContent): ResultDraft {
   };
 }
 
-async function composeCoverFromState(cover: CoverState, files: File[], diningNote = "") {
+async function composeCoverFromState(cover: CoverState, files: File[]) {
   const templateId = isCoverTemplateId(cover.selectedCoverTemplateId)
     ? cover.selectedCoverTemplateId
     : DEFAULT_COVER_TEMPLATE_ID;
@@ -255,16 +251,11 @@ async function composeCoverFromState(cover: CoverState, files: File[], diningNot
   if (!chosen[0] || !cover.coverTitle) {
     throw new Error("Cover generation failed");
   }
-  // The overlay check can swap a line, so the place word is checked again on what is drawn.
-  const overlay = ensureCoverPlaceKeyword(keepCoverFocus(layoutCoverOverlay(cover.coverTitle, cover.coverSubtitle, [], { diningNote }), { title: cover.coverTitle, subtitle: cover.coverSubtitle }, diningNote));
-  if (!overlay.title) {
-    throw new Error("Cover generation failed");
-  }
   return composeCoverImage({
     image: chosen[0],
     images: chosen.slice(1),
-    title: overlay.title,
-    subtitle: overlay.subtitle,
+    title: cover.coverTitle,
+    subtitle: cover.coverSubtitle,
     points: cover.coverPoints,
     templateId,
   });
@@ -482,11 +473,7 @@ export function CampaignFlowProvider({
       }
       try {
         setCoverComposing(true);
-        const imageUrl = await composeCoverFromState(
-          latest,
-          files,
-          getFlowSnapshot(campaignId).productFeedback.diningExperienceNote,
-        );
+        const imageUrl = await composeCoverFromState(latest, files);
         const after = getFlowSnapshot(campaignId).cover;
         if (
           after &&
@@ -733,19 +720,12 @@ export function CampaignFlowProvider({
       data.hashtags,
       current.draft?.hashtags ?? current.generated?.hashtags,
     );
-    const located = finalizeOfficialLocationTime({
+    // The server has finished the 📍 lines too, in the spelling, floor and hours style drawn for this post.
+    const located = {
       caption: finalized.caption,
-      branch: diningBranch,
-      placement: isLocationPlacement(data.locationPlacement)
-        ? data.locationPlacement
-        : locationPlan.placement,
-      format: isLocationTimeFormatId(data.locationFormat) ? data.locationFormat : requiredLocationFormat,
-      previousPlacement: previousLocationPlacement,
-      previousFormat: previousLocationFormat,
-      recentFormats: previousLocationFormats,
-      inlineStyle: locationPlan.inlineStyle,
-      inlineSlot: locationPlan.inlineSlot,
-    });
+      placement: isLocationPlacement(data.locationPlacement) ? data.locationPlacement : locationPlan.placement,
+      format: isLocationTimeFormatId(data.locationFormat) ? data.locationFormat : ("" as const),
+    };
     const maxPhotoIndex = Math.max(files.length - 1, 0);
     const aiSelectedPhotoIndex = Math.min(
       Math.max(data.selectedPhotoIndex ?? 0, 0),
@@ -773,21 +753,9 @@ export function CampaignFlowProvider({
       visitFrequency: current.productFeedback.visitFrequency,
       customerType: current.productFeedback.customerType,
     };
-    const servedCover = { title: data.coverTitle ?? "", subtitle: data.coverSubtitle ?? "" };
-    const drawnCover = layoutCoverOverlay(servedCover.title, servedCover.subtitle, [
-      data.titles[0],
-      data.titles[1],
-      data.titles[2],
-    ], {
-      ...coverContext,
-      sourceTexts: [data.titles[0], data.titles[1], data.titles[2], data.caption],
-    });
-    const overlay = ensureCoverPlaceKeyword(
-      keepCoverFocus(drawnCover, servedCover, current.productFeedback.diningExperienceNote),
-      diningBranch,
-    );
-    const coverTitle = overlay.title;
-    const coverSubtitle = overlay.subtitle;
+    // The server has checked both lines. Checking them again here put the mall back in its old spelling.
+    const coverTitle = data.coverTitle ?? "";
+    const coverSubtitle = data.coverSubtitle ?? "";
     const previousTemplateId = current.cover?.selectedCoverTemplateId || "";
     const selectedTemplateId = autoMatchTemplate({
       previousTemplateId,

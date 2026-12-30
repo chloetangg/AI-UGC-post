@@ -11,7 +11,11 @@ export type BrandSpelling = {
   mall: MallSpelling;
   restaurant: RestaurantSpelling;
   mallPattern: RegExp;
+  /** asok or Asok. Empty for a store without an area name. */
+  area?: string;
 };
+
+const AREA_PATTERN = /asoke?(?![a-z])/gi;
 
 function pickOne<T>(options: readonly T[]) {
   return options[Math.floor(Math.random() * options.length)] ?? options[0];
@@ -23,8 +27,21 @@ export function pickBrandSpelling(branch?: BranchConfig | null): BrandSpelling {
   return {
     mall: pickOne(malls),
     restaurant: pickOne(RESTAURANT_SPELLINGS),
+    // Drawn for every store, so the later random choices do not depend on the store.
+    area: pickOne(branch?.areaSpellings.length ? branch.areaSpellings : [""]),
     mallPattern: branch?.mallPattern ?? /central\s*world/gi,
   };
+}
+
+/**
+ * The place names in the model's reply or an earlier post, back in the one spelling the wording rules know.
+ * applyBrandSpelling() writes this post's own spelling at the end. Hashtags are left alone.
+ */
+export function canonicalPlaces(text: string, branch: BranchConfig) {
+  const outsideTag = (pattern: RegExp) => new RegExp(`(?<!#[^\\s#]*)(?:${pattern.source})`, "gi");
+  const named = text.replace(outsideTag(branch.mallPattern), branch.name);
+  const [area] = branch.areaSpellings;
+  return area ? named.replace(outsideTag(AREA_PATTERN), area.toLowerCase()) : named;
 }
 
 /** The hashtag has two forms only: #BaanYing曼谷 and #baanying曼谷. */
@@ -49,7 +66,8 @@ export function applyBrandSpelling(text: string, spelling: BrandSpelling) {
   const withMall = text.replace(pattern, (match, offset: number, full: string) =>
     inTag(offset, full) ? spelling.mall.replace(/\s+/g, "") : spelling.mall,
   );
-  const withRestaurant = withMall.replace(/baan\s*ying/gi, (match, offset: number, full: string) =>
+  const withArea = spelling.area ? withMall.replace(AREA_PATTERN, spelling.area) : withMall;
+  const withRestaurant = withArea.replace(/baan\s*ying/gi, (match, offset: number, full: string) =>
     inTag(offset, full) ? tight : spelling.restaurant,
   );
   return withRestaurant.replaceAll("小红书", "小红薯");
@@ -63,7 +81,7 @@ export function formatBrandSpellingRules(spelling: BrandSpelling) {
   const tight = tightRestaurant(spelling.restaurant);
   return `BRAND SPELLING — this generation only. Mall and restaurant are independent.
 Mall, every time: ${spelling.mall}
-Restaurant, every time: ${spelling.restaurant}
+Restaurant, every time: ${spelling.restaurant}${spelling.area ? `\nArea, every time: ${spelling.area}` : ""}
 Use that same spelling in titles, caption, cover, and Location. Do not switch case mid-post, and do not name another branch's mall.
 Hashtags have no space: #${spelling.mall.replace(/\s+/g, "")} and #${tight}曼谷.`;
 }

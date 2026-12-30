@@ -141,7 +141,7 @@ export async function POST(request: Request) {
         brandSpelling.mall,
         pickPlaceWordPlan(diningBranch),
         diningBranch,
-      );
+      ).map((title) => applyBrandSpelling(title, brandSpelling));
       const body = applyBrandSpelling(located.caption, brandSpelling);
       const spelledHashtags = hashtags.map((tag) => applyBrandSpelling(tag, brandSpelling));
       assertDeploymentOutput([titles.join("\n"), body, spelledHashtags.join(" ")].join("\n"));

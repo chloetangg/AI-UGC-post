@@ -179,7 +179,7 @@ const LOCATION_KEEP = [
 ] as const;
 
 /** Place names on the cover that are not in LOCATION_KEEP: 尚泰世界, BTS通罗, 通罗bts, thonglor站, 素坤逸47巷. */
-const PLACE_NAME = /^(?:尚泰世界|暹罗中心|素坤逸\d+巷|bts\s*(?:通罗|thonglor)|(?:通罗|thonglor)(?:\s*bts|站)?)/i;
+const PLACE_NAME = /^(?:尚泰世界|暹罗中心|siamcenter|terminal21|onebangkok|素坤逸\d+巷|bts\s*(?:通罗|thonglor)|(?:通罗|thonglor)(?:\s*bts|站)?)/i;
 
 function tokenize(graphemes: string[]): string[] {
   const atoms: string[] = [];

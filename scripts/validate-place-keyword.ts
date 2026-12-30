@@ -166,7 +166,7 @@ assert.equal(ensurePlanInTitles(inMall, "terminal 21", { titles: ["city", "mall"
 // Every cover's main line is 曼谷 + place + food word.
 const PLACES: Record<string, string[]> = {
   "centralworld": ["Centralworld", "尚泰世界"],
-  "Siam Center": ["Siam Center", "暹罗中心"],
+  "Siam Center": ["Siam Center"],
   "terminal 21": ["terminal 21", "asok"],
   "one bangkok": ["one bangkok"],
 };

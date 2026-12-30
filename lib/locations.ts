@@ -63,10 +63,11 @@ export const OFFICIAL_LOCATIONS: Record<BaanYingLocationId, OfficialLocation> = 
   siam: {
     id: "siam",
     englishName: "Siam Center",
-    chineseName: "暹罗中心",
+    // A guest may still write 暹罗中心. Posts do not: it is not in the client's list (lib/branches/registry.ts).
+    chineseName: null,
     floorEn: "2nd Floor",
     floorZh: "2楼",
-    officialLine: "暹罗中心（Siam Center）2楼",
+    officialLine: "Siam Center 2楼",
     hours: "10:30–21:00",
     hoursDisplay: "10:30–21:00",
     surveyValue: "Baan Ying (Siam Center, 2nd Floor)",
@@ -136,9 +137,10 @@ ONLY these Chinese mall names are approved (from fixed location data):
 - Mall English is Centralworld or centralworld for the whole generation. Write 尚泰世界购物中心（that spelling）3楼
   The ONLY approved Chinese name is 尚泰世界购物中心. Never invent another one.
   PROHIBITED: 中央世界, 中央世界购物中心, 尚泰中央世界, 尚泰世界 (without 购物中心), 尚泰世界中心, or any other translation.
-- Siam Center → 暹罗中心. Write 暹罗中心（Siam Center）2楼
 
 For every other mall, if no Chinese name is explicitly provided: English mall name ONLY. Do not write any Chinese mall name.
+
+Siam Center: English only. Write Siam Center 2楼
 
 terminal 21 MUST ALWAYS remain "terminal 21". NEVER translate, localize, or replace it.
 PROHIBITED: 终端21, 终点21, terminal 21购物中心, 曼谷terminal 21购物中心, or any other invented Chinese name.
@@ -1134,9 +1136,9 @@ export function scrubForeignBranchFacts(text: string, branch: string) {
   for (const location of Object.values(OFFICIAL_LOCATIONS)) {
     if (location.id === current.id) continue;
     if (location.id === "centralworld") next = next.replace(/central\s*world(?:\s*的)?/gi, "");
-    else next = next.replace(new RegExp(location.englishName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:\\s*的)?", "gi"), "");
+    else next = next.replace(new RegExp(location.englishName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s*") + "(?:\\s*的)?", "gi"), "");
     if (location.chineseName) next = next.replace(new RegExp(`${location.chineseName}的?`, "g"), "");
-    if (location.id === "siam") next = next.replace(/siam\s*center(?:\s*的)?/gi, "");
+    if (location.id === "siam") next = next.replace(/(?:siam\s*center|暹罗中心)(?:\s*的)?/gi, "");
     if (location.hoursDisplay !== current.hoursDisplay) {
       // Keep this branch's own hours intact when another branch's hours are part of them (one bangkok's Sunday).
       next = next

@@ -321,7 +321,7 @@ async function runChild() {
   );
   check(
     "route: the mall is still named",
-    finalCaption.toLowerCase().includes(store.mall.toLowerCase()),
+    finalCaption.toLowerCase().replace(/\s/g, "").includes(store.mall.toLowerCase().replace(/\s/g, "")),
     finalCaption,
   );
 

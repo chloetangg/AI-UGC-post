@@ -780,7 +780,7 @@ Pick selectedPhotoIndex from 0 to ${Math.max((input.photoCount || 1) - 1, 0)}. D
   }
 
 ${previousBlock}
-${input.placeWords ? `\n${formatPlaceWordPlan(input.placeWords, spelling?.mall ?? mallText(diningBranch).name, diningBranch)}\n` : ""}${input.discoveryMention ? `\n${formatDiscoveryMention(input.discoveryMention)}\n` : ""}${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
+${input.placeWords ? `\n${formatPlaceWordPlan(input.placeWords, spelling?.mall ?? mallText(diningBranch).name, diningBranch, spelling?.area || undefined)}\n` : ""}${input.discoveryMention ? `\n${formatDiscoveryMention(input.discoveryMention)}\n` : ""}${input.captionLayout ? `\n${formatCaptionLayout(input.captionLayout as CaptionLayoutId)}\n` : ""}
 ${
   lean
     ? "Return JSON with titles[3], captionParagraphs (story only), hashtags[5], mainTitle (the customer's angle, not a location headline), subTitle (a different fact, not a synonym of mainTitle), selectedPhotoIndex, selectedPhotoIndexes, photoSelectionReason, remainingPhotoOrder, remainingOrderPattern."

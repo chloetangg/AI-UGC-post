@@ -797,7 +797,7 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 
 计数：汉字 = 1；`centralwOrld` = 1；`Terminal 21` / `Siam Center` / `One Bangkok` = 2；`Baan Ying` = 2；其余拉丁/数字 = 0.5 再向上取整。
 
-**封面主标题是固定格式：`曼谷` + 地点 + 美食词，不由模型写**（`lib/cover/search-title.ts`，2026-12-30 起，四家分店相同），例如 `曼谷asok好吃的泰餐`。里面没有品牌名。地点是本店商场名（和正文同一种写法）、已确认的商场中文简称（`尚泰世界` / `暹罗中心`），terminal 21 另有 `asok`。美食词是 `美食`、`泰餐`、`好吃的泰餐`、`泰餐推荐`、`必吃泰餐`。超过 10 个单位的组合不会抽到；重新生成会换一个组合；客人说东西不好吃时只用 `美食` / `泰餐`；副标题已有「好吃」时，主标题不再用「好吃」。
+**封面主标题是固定格式：`曼谷` + 地点 + 美食词，不由模型写**（`lib/cover/search-title.ts`，2026-12-30 起，四家分店相同），例如 `曼谷asok好吃的泰餐`。里面没有品牌名。地点是本店商场名（和正文同一种写法）、已确认的商场中文简称（只有 `尚泰世界`），terminal 21 另有 `Asok` / `asok`。结果页直接用服务器写好的封面和正文，不再改写。美食词是 `美食`、`泰餐`、`好吃的泰餐`、`泰餐推荐`、`必吃泰餐`。超过 10 个单位的组合不会抽到；重新生成会换一个组合；客人说东西不好吃时只用 `美食` / `泰餐`；副标题已有「好吃」时，主标题不再用「好吃」。
 
 封面上只有副标题写这位客人的体验，所以它要单独读得懂（`coverPointAlone`，`lib/headline-overlap.ts`）：模型的两行里选写得更具体的一行，`配米饭吃刚刚好` 这种缺菜名的换成 `咖喱蟹肉很好吃`。下面关于 mainTitle 的规则只管模型写的那一行，它是副标题的备选，不会直接显示。
 
@@ -972,7 +972,7 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 | 分店 | 官方地点行 | 营业时间 |
 | --- | --- | --- |
 | centralwOrld | 尚泰世界购物中心（centralwOrld）3楼 | 10:00–22:00 |
-| Siam Center | 暹罗中心（Siam Center）2楼 | 10:30–21:00 |
+| Siam Center | Siam Center 2楼 | 10:30–21:00 |
 | terminal 21 | terminal 21 5楼 | 10:00–22:00 |
 | one bangkok | one bangkok 3楼 | 帖子里不写营业时间（按店家要求） |
 | Baan Ying（无商场） | 不发明商场或楼层；地点写 `Baan Ying` | 不发明营业时间 |
@@ -981,20 +981,20 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 
 | 名称 | centralwOrld | Siam Center | terminal 21 | one bangkok |
 | --- | --- | --- | --- | --- |
-| 商场英文 | `Centralworld` 或 `centralworld` | 只写 `Siam Center` | 只写 `terminal 21`（全小写） | 只写 `one bangkok`（全小写） |
-| 页面上显示的店名 | centralwOrld | Siam Center | `Terminal 21`（只有帖子里写小写） | `One Bangkok`（只有帖子里写小写） |
-| 商场中文 | 尚泰世界购物中心 | 暹罗中心 | 没有，中文帖子也写英文 | 没有，中文帖子也写英文 |
+| 商场英文（每篇抽一种，`lib/branches/registry.ts`） | `Centralworld`、`centralworld` | `siam center`、`siamcenter`、`Siam center`、`Siam Center`、`Siamcenter` | `Terminal21`、`Terminal 21`、`terminal21`、`terminal 21`；所在地另抽 `Asok` 或 `asok` | `Onebangkok`、`One Bangkok`、`one Bangkok`、`One bangkok`、`onebangkok` |
+| 页面上显示的店名 | centralwOrld | Siam Center | `Terminal 21` | `One Bangkok` |
+| 商场中文 | 尚泰世界购物中心 | 帖子不写（不在客户的列表里，2026-12-30）；客人自己写的 `暹罗中心` 也换成抽到的英文写法 | 没有，中文帖子也写英文 | 没有，中文帖子也写英文 |
 | 餐厅英文 | 四家相同，每篇抽一种：`Baan Ying`、`baan ying`、`Baanying`、`Baan ying`、`baanying`、`BaanYing` | 同左 | 同左 | 同左 |
 | 大众点评店铺 | `k9fdoJpGAdqK1XGc` | `Ga6sQ4S2uv7WJC6i` | `k5AHKRE4WmS0d7VE` | `l4ly8uXRqLThvUsu` |
 
-同一次生成里，标题、正文、封面、Location 和话题标签用同一套写法。话题标签不能有空格。餐厅标签是 `#BaanYing曼谷` 或 `#baanying曼谷`。商场标签跟分店走：centralwOrld 用 `#centralworld` 这一组，Siam Center 用 `#SiamCenter` 这一组，两边不混用。禁止 `centralwOrld`、`Central World`、`CentralWorld`、`baan Ying`、`BAAN YING`。本地 `lib/brand-spelling.ts` 在返回前统一替换。
+同一次生成里，标题、正文、封面、Location 和话题标签用同一套写法。话题标签不能有空格。餐厅标签是 `#BaanYing曼谷` 或 `#baanying曼谷`。商场标签跟分店走：centralwOrld 用 `#centralworld` 这一组，其他三家用自己商场名的那一组，大小写跟这一篇的写法走，互相不混用。禁止 `centralwOrld`、`Central World`、`CentralWorld`、`baan Ying`、`BAAN YING`。本地 `lib/brand-spelling.ts` 在返回前统一替换。
 
-数据层用当前部署的 survey 值识别分店：`Baan Ying (centralwOrld, 3rd Floor)` 或 `Baan Ying (Siam Center, 2nd Floor)`。上表和下面的模板写出的是锁定结构和官方中文名；centralwOrld 帖子里的英文大小写换成这一轮抽中的写法。Siam Center 的商场英文不另造大小写。
+数据层用当前部署的 survey 值识别分店：`Baan Ying (centralwOrld, 3rd Floor)` 或 `Baan Ying (Siam Center, 2nd Floor)`。上表和下面的模板写出的是锁定结构和官方中文名；centralwOrld 帖子里的英文大小写换成这一轮抽中的写法。其他三家也一样，按各自的列表抽。
 
 其他 HARD RULE：
 
 - `terminal 21`、`one bangkok` 必须保持英文、全小写；顾客写成 `Terminal 21` / `One Bangkok` 也统一改成小写
-- 中文商场名只允许 **尚泰世界购物中心**、**暹罗中心**
+- 中文商场名只允许 **尚泰世界购物中心**
 - one bangkok 的帖子不写营业时间，只写 `📍 one bangkok 3楼`。`captionHoursForBranch` 对它返回空，按「没有官方营业时间」处理（见 13.3）
 
 禁止：`终端21` / `One Bangkok 曼谷` / 自造中文商场名 / 自加楼层。
@@ -1003,7 +1003,7 @@ generation_complete { source: "generate_api", campaignId, branchId, generationId
 
 内部代号 A–F 对应 Version 1–6。只在 standalone 时追加到正文最后。句子结构不得改写，也不能自造第 7 种。Version 3 和 4 即使有营业时间也不写时间。Version 1 和 Version 6 使用单换行，行与行之间没有空行。
 
-centralwOrld 的商场英文这一轮是 `Centralworld` 或 `centralworld`，整篇只用一种。下面写成 `Centralworld` 的地方，另一轮会整篇换成 `centralworld`。Siam Center 的商场英文不换大小写。Version 6 第一行跟着这一轮的餐厅名，是 `Baan Ying` 或 `baan ying`。
+centralwOrld 的商场英文这一轮是 `Centralworld` 或 `centralworld`，整篇只用一种。下面写成 `Centralworld` 的地方，另一轮会整篇换成 `centralworld`。其他三家下面写成内部名字（`Siam Center` / `terminal 21` / `one bangkok`）的地方，也会换成这一篇抽到的写法。Version 6 第一行跟着这一轮的餐厅名，是 `Baan Ying` 或 `baan ying`。
 
 **centralwOrld**
 
@@ -1051,39 +1051,39 @@ Baan Ying
 Version 1 / A
 
 ```text
-📍 暹罗中心（Siam Center）2楼
+📍 Siam Center 2楼
 ⏰ 10:30–21:00
 ```
 
 Version 2 / B
 
 ```text
-就在 📍 暹罗中心（Siam Center）2楼，营业时间是 ⏰ 10:30–21:00
+就在 📍 Siam Center 2楼，营业时间是 ⏰ 10:30–21:00
 ```
 
 Version 3 / C
 
 ```text
-这家分店就在📍 暹罗中心（Siam Center）2楼
+这家分店就在📍 Siam Center 2楼
 ```
 
 Version 4 / D
 
 ```text
-喜欢泰餐的快来📍 暹罗中心（Siam Center）2楼 试试吧！
+喜欢泰餐的快来📍 Siam Center 2楼 试试吧！
 ```
 
 Version 5 / E
 
 ```text
-赶紧码住📍 暹罗中心（Siam Center）2楼， ⏰ 10:30–21:00， 下次来曼谷直接冲！
+赶紧码住📍 Siam Center 2楼， ⏰ 10:30–21:00， 下次来曼谷直接冲！
 ```
 
 Version 6 / F
 
 ```text
 Baan Ying
-📍 暹罗中心（Siam Center）2楼
+📍 Siam Center 2楼
 ⏰ 10:30–21:00
 ```
 
@@ -1327,7 +1327,7 @@ centralwOrld 的批准池是 18 个，另外三家各 19 个，只能抽到自�
 | `lib/speech/reload-keep.ts` | iPhone 上 Safari 可能只听得到第一次录音（WebKit bug 321436）。听不到时提示客人重启麦克风：重新载入页面，答案和照片只在本机暂存一次，放回后立刻删除 |
 | `lib/caption-voice.ts` | 正文口吻、篇幅和段落。用餐说明留下意思再改写，不逐字解释。未写出的「正宗 / 很有记忆点」整类禁用 |
 | `lib/customer-evidence.ts` | 顾客自己写的食物、饮品、人和体验先进入标题和封面。商场不是默认的第二条标题 |
-| `lib/brand-spelling.ts` | 餐厅名有 6 种写法（`RESTAURANT_SPELLINGS`），每篇抽一种。centralwOrld 商场名在 `Centralworld` / `centralworld` 里抽；Siam Center 固定 `Siam Center`。话题标签里的商场名和餐厅名都去掉空格 |
+| `lib/brand-spelling.ts` | 餐厅名有 6 种写法（`RESTAURANT_SPELLINGS`），每篇抽一种。centralwOrld 商场名在 `Centralworld` / `centralworld` 里抽；其他三家按客户 2026-12-30 的列表抽。规则内部只认一种名字：模型的回复进来先统一（`canonicalPlaces`），最后一步才换成抽到的写法。话题标签里的商场名和餐厅名都去掉空格 |
 | `lib/title-insight.ts` | 标题照搬顾客原句时，本地提炼成 hook |
 | `lib/first-visit-wording.ts` | 第一次来 Baan Ying；没有写明就去掉「第一次吃泰餐」 |
 | `lib/entry-rating.ts` | 3–5 星通过后才允许进入体验页；`newRatingPath()` 生成开始新一轮的 `rating?new=1`；管本轮评价 ID（`ensureReviewId` / `currentReviewId` / `clearReviewId`） |

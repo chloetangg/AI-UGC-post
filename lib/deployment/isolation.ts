@@ -14,7 +14,9 @@ export function assertDeploymentOutput(text: string) {
     const english =
       location.id === "centralworld"
         ? /central\s*world/i
-        : new RegExp(escapeRegExp(location.englishName).replace(/ /g, "\\s*"), "i");
+        : location.id === "siam"
+          ? /siam\s*center|暹罗中心/i
+          : new RegExp(escapeRegExp(location.englishName).replace(/ /g, "\\s*"), "i");
     if (english.test(text)) {
       throw new DeploymentMismatchError(
         `Deployment ${deployment.deploymentId} output includes ${location.englishName}`,

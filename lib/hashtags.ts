@@ -203,7 +203,8 @@ export function normalizeHashtags(
   const pool = options.branchId ? hashtagPoolForBranchId(options.branchId) : deploymentHashtagPool();
   const poolKeys = new Set(pool.map((tag) => tag.toLowerCase()));
   const allowed = (tag: string) => poolKeys.has(tagKey(tag));
-  const required = REQUIRED_HASHTAGS[0];
+  // A finished post may write it #baanying曼谷, and the result page runs its tags through here again.
+  const required = candidates.map(formatHashtag).find(isRequiredHashtag) || REQUIRED_HASHTAGS[0];
   const seen = new Set([tagKey(required)]);
   const previousRandom = (previousHashtags ?? [])
     .map(formatHashtag)
