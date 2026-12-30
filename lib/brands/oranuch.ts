@@ -46,6 +46,25 @@ export const ORANUCH: BrandConfig = {
     },
     hours: ["11:30–22:00", "11:30am–10pm", "早上11:30到晚上10点", "开到晚上10点"],
   },
+  coverVariety: {
+    places: ["曼谷", "Asok", "阿索克", "素坤逸"],
+    lines: {
+      "The lush, tropical garden setting": ["{place}这家花园好舒服", "在{place}的花园里吃饭", "{place}这家满眼绿意"],
+      "Relaxed dining atmosphere": ["{place}这家坐着很放松", "在{place}慢慢吃顿饭", "{place}这家氛围很惬意"],
+      "Home-style Thai flavours": ["在{place}吃到家常泰味", "{place}这家很有家常味", "{place}泰餐很有家常味"],
+      "The warm, attentive service": ["{place}这家店员很贴心", "{place}这家服务很周到", "在{place}遇到贴心店员"],
+      "The convenient location near BTS Asok": ["{place}这家很好找", "来{place}吃饭很方便", "{place}这家交通很方便"],
+      "Great for sharing with family and friends": ["{place}这家适合聚餐", "{place}这家适合分享", "来{place}和朋友聚餐"],
+      "Roasted Chicken": ["{place}这家烤鸡很香", "在{place}吃到很香的烤鸡", "{place}的烤鸡外皮很香"],
+      "Signature Papaya Salad": ["{place}这份沙拉很爽口", "{place}这份沙拉很解腻", "在{place}吃酸辣木瓜沙拉"],
+      "Tom Yum River Prawn": ["{place}这碗冬阴功很鲜", "{place}的冬阴功汤很鲜", "{place}这家河虾很新鲜"],
+      "Grilled Ribeye with Sticky Rice & Cheese": ["{place}这份牛排分量足", "{place}这家牛排很特别", "{place}的牛排烤得刚好"],
+      "Crab Meat in Egg Curry": ["{place}这份咖喱很下饭", "{place}这家蟹肉给得多", "{place}的咖喱蟹肉下饭"],
+      "Crab Meat Omelette": ["{place}这份滑蛋很嫩", "{place}这家滑蛋蟹肉多", "在{place}吃到嫩滑蛋"],
+      "Pork & Shrimp in Plum Soup": ["{place}这碗汤酸酸开胃", "{place}这碗酸梅汤开胃", "在{place}喝到特别的汤"],
+      "Mango Sticky Rice": ["{place}这份芒果很香甜", "{place}这家椰浆很香", "在{place}吃到香甜芒果"],
+    },
+  },
   ui: {
     "zh": {
       "dianpingFallback": "如果没有打开，请点这里进入店铺页。",

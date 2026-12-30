@@ -68,6 +68,16 @@ export type BrandSpellings = {
   hours: string[];
 };
 
+/**
+ * Makes the cover's main line different in every post. One place word and one line are drawn; the model gets the line
+ * as this post's topic and sentence shape, and the server uses it when the model falls back on 吃得很舒服.
+ */
+export type BrandCoverVariety = {
+  places: string[];
+  /** By the `en` value of a Q1 or Q2 option: what the option says, as a cover line with {place} in it. */
+  lines: Record<string, string[]>;
+};
+
 export type BrandTheme = {
   /** Light-mode colours. The pages are light only, like the Baan Ying pages. */
   bg: string;
@@ -106,6 +116,8 @@ export type BrandConfig = {
   nameIntros?: string[];
   /** Leave out to use postRules, with a random letter case for English names. */
   spellings?: BrandSpellings;
+  /** Leave out to let the model choose the cover's place word and topic. */
+  coverVariety?: BrandCoverVariety;
   ui: Record<UiLanguage, BrandUiText>;
   /** Q1 What do you like the most (multi). "Others" has no text box: the guest's own words are in Q3. */
   q1: BrandOption[];

@@ -50,6 +50,12 @@ export type PostPlan = {
   inlineHours: boolean;
   style: LocationStyle;
   coverFocus: CoverFocus;
+  /** For a brand with coverVariety, else "" and []: this post's place word, its line, and lines to fall back on. */
+  coverPlace: string;
+  coverShape: string;
+  coverLines: string[];
+  /** The main line of the version the guest already has. */
+  coverBefore: string;
   discoveryMention: string;
   /** How this post writes each English name, e.g. { bts: "Bts", asok: "asok" }. */
   casing: Record<string, string>;
@@ -143,10 +149,51 @@ function applyCasing(text: string, casing: Record<string, string>) {
   return text.replace(/[a-z]+/gi, (word) => casing[word.toLowerCase()] ?? word);
 }
 
+/** What a cover line says without its place: 曼谷这家店员很贴心 and Asok店员真的贴心 are the same line. */
+function coverCore(brand: BrandConfig, line: string) {
+  return line.replace(new RegExp(coverPlaces(brand).join("|"), "giu"), "").replace(/这[家顿餐次份碗]|真的|[在来的很\s]/g, "");
+}
+
+/** Shapes for a cover about the guest's own words. */
+const OWN_WORDS_SHAPES = ["{place}这家……", "在{place}……", "{place}的……"];
+/** Fits any meal and says nothing about this one, so every cover ends up the same. */
+const COVER_VAGUE = /吃得.{0,3}(?:舒服|满足|开心|满意|愉快|不错|过瘾|尽兴)|(?:这[家顿餐]|泰餐)(?:真的|很|超|特别)*(?:好吃|不错|舒服|满足|满意|值得)$/;
+
+/** One of the guest's own answers is the cover's topic, each as likely as the others or as their own words. */
+function pickCover(brand: BrandConfig, answers: readonly string[], cover: string, noDish: boolean, random: () => number) {
+  const coverBefore = cover.split(" / ")[0].trim();
+  const none = { coverPlace: "", coverShape: "", coverLines: [] as string[], coverBefore };
+  if (!brand.coverVariety) return none;
+  const { places, lines } = brand.coverVariety;
+  const coverPlace = pickOther(places, coverBefore, random);
+  // 招牌青木瓜沙拉 is an answer in Q1 and in Q2.
+  const isDish = (answer: string) => brand.q2.some((option) => option.en === answer);
+  const topics = [...new Set(answers)]
+    .filter((answer) => lines[answer] && !(noDish && isDish(answer)))
+    .map((answer) => ({
+      focus: (isDish(answer) ? "dish" : "liked") as CoverFocus,
+      lines: lines[answer]
+        .map((line) => line.replace("{place}", coverPlace))
+        .filter((line) => countCoverUnits(line) <= COVER_MAIN_LIMIT && coverCore(brand, line) !== coverCore(brand, coverBefore)),
+    }))
+    .filter((topic) => topic.lines.length > 0);
+  const topic = pick([...topics, null], random);
+  const coverShape = topic ? pick(topic.lines, random) : pick(OWN_WORDS_SHAPES, random).replace("{place}", coverPlace);
+  const others = topics.flatMap((item) => item.lines).filter((line) => line !== coverShape);
+  const rest = others.map((line) => ({ line, order: random() })).sort((a, b) => a.order - b.order).map(({ line }) => line);
+  return {
+    coverFocus: topic?.focus ?? ("feeling" as CoverFocus),
+    coverPlace,
+    coverShape,
+    coverLines: topic ? [coverShape, ...rest] : rest,
+    coverBefore,
+  };
+}
+
 /** The Baan Ying draws: layout, 📍 at the end or in the story (the other one next time), and how the guest came. */
 export function planPost(
   brand: BrandConfig,
-  input: { source: string; note: string; previous: { caption: string; cover: string } },
+  input: { source: string; note: string; answers?: readonly string[]; previous: { caption: string; cover: string } },
   random: () => number = Math.random,
 ): PostPlan {
   const { caption, cover } = input.previous;
@@ -160,6 +207,7 @@ export function planPost(
     inlineHours: random() < 0.5,
     style: pickLocationStyle(random),
     coverFocus: pick(previousDish ? COVER_FOCUSES.filter((focus) => focus !== "dish") : COVER_FOCUSES, random),
+    ...pickCover(brand, input.answers ?? [], cover, previousDish, random),
     discoveryMention: pickDiscoveryMention(
       { source: input.source, note: input.note, previousCaption: caption },
       random,
@@ -261,6 +309,24 @@ function withoutPlace(line: string, places: string[]) {
     .replace(new RegExp(`^${place}\\s*(?:的|(?=泰餐))`, "iu"), "");
 }
 
+/** A general or repeated main line gives way to a line about one of the guest's answers. Any other one takes the drawn place word. */
+function varyCover(brand: BrandConfig, plan: PostPlan, cover: { title: string; subtitle: string }, places: string[]) {
+  const repeated = coverCore(brand, cover.title) === coverCore(brand, plan.coverBefore);
+  if (COVER_VAGUE.test(cover.title) || repeated) {
+    // Not 店员很贴心 above 店员很热情.
+    const says = (line: string) => {
+      const core = coverCore(brand, line);
+      return [...core].slice(1).some((char, index) => cover.subtitle.includes(core[index] + char));
+    };
+    const title = plan.coverLines.find((line) => !says(line)) ?? plan.coverLines[0];
+    if (title) return { ...cover, title };
+  }
+  const named = cover.title.match(new RegExp(places.join("|"), "giu")) ?? [];
+  if (named.length !== 1 || /BTS|站|\d/i.test(cover.title)) return cover;
+  const title = cover.title.replace(named[0], plan.coverPlace);
+  return countCoverUnits(title) <= COVER_MAIN_LIMIT ? { ...cover, title } : cover;
+}
+
 /** The cover says something about the visit. A main line that is only a dish name changes places with the second line. */
 function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; subtitle: string }) {
   const { titleWords } = brand.postRules;
@@ -295,6 +361,7 @@ function finishCover(brand: BrandConfig, plan: PostPlan, raw: { title: string; s
   const says = countCoverUnits(second) >= 4 && !includesAny(second, places) && !/^这一?顿泰餐$/.test(second);
   // A dish label such as 海南鸡饭 may stand here, a place label may not.
   placed = { ...placed, subtitle: says ? second : PLAIN_SECOND };
+  if (plan.coverPlace) placed = varyCover(brand, plan, placed, places);
   return {
     title: separatePlaceFromDish(brand, placed.title, (text) => countCoverUnits(text) <= COVER_MAIN_LIMIT),
     subtitle: separatePlaceFromDish(brand, placed.subtitle, (text) => countCoverUnits(text) <= COVER_SUB_LIMIT),

@@ -86,6 +86,14 @@ THE GUEST ASKED FOR ANOTHER VERSION. Open differently and use other sentences, t
 `
     : "";
 
+  const mainTitle = plan.coverPlace
+    ? `The place in it is ${plan.coverPlace}, woven in so it sounds spoken, and no other place. ${
+        plan.coverShape.includes("…")
+          ? `It is about one concrete thing from the guest's own words. No dish name. Shape for this post: ${plan.coverShape}`
+          : `Topic and shape for this post: ${plan.coverShape}. Keep the topic and the shape. When their own words say it more concretely, use those`
+      }. Never a general line that fits any meal, such as 这餐吃得很舒服, 吃得很满足 or 吃得很开心.`
+    : `It always contains 曼谷 or ${area}, woven in so it sounds spoken, such as 曼谷这家店员很贴心. It is about ${COVER_FOCUS[plan.coverFocus]}`;
+
   return `You write a short 小红薯 post for one guest who just ate at a restaurant, in first person, in Simplified Chinese. It is a quick note typed on a phone, not an essay, a review, or an advertisement.
 
 THE GUEST'S ANSWERS
@@ -129,7 +137,7 @@ TITLES - exactly 3
 - At most 17 Chinese characters. The website puts 🇹🇭 in front of one title, so do not write a flag. One or two of the titles have one emoji; at least one has none.
 
 COVER
-- mainTitle: 6 to 10 Chinese characters. It always contains 曼谷 or ${area}, woven in so it sounds spoken, such as 曼谷这家店员很贴心. It is about ${COVER_FOCUS[plan.coverFocus]}
+- mainTitle: 6 to 10 Chinese characters. ${mainTitle}
 - subTitle: 6 to 15 Chinese characters, a different fact. It may name a dish. Never 曼谷, ${area} or any other place here.
 - No emoji. Each line makes one point and is a finished phrase people would say aloud, never a label such as 曼谷泰餐推荐. Not one of the titles again.
 - coverPhotoOrder: all photo indexes, best cover photo first. The best one is sharp and bright, with the food large and the whole dish in the frame. Do not default to upload order.

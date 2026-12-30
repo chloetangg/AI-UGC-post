@@ -191,7 +191,7 @@ export async function POST(request: Request, context: { params: Promise<{ brandI
 
   const previous = previousPost(payload.previous);
   const dishReasons = pickDishReasons(brand, answers.q2);
-  const plan = planPost(brand, { source: answers.q4, note: answers.q3, previous });
+  const plan = planPost(brand, { source: answers.q4, note: answers.q3, answers: [...answers.q1, ...answers.q2], previous });
   const prompt = buildBrandPrompt({
     brand,
     answers,

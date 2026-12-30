@@ -268,6 +268,33 @@ async function main() {
     if (process.env.SHOW_COVERS) console.log([...new Set(covers.map(({ raw, post }) => `${raw}  →  ${post.coverTitle} / ${post.coverSubtitle}`))].join("\n"));
     const misplaced = covers.find(({ post }) => !has(post.coverTitle, cityWords) || has(post.coverSubtitle, cityWords) || !post.coverSubtitle || countCoverUnits(post.coverTitle) > 10 || countCoverUnits(post.coverSubtitle) > 15);
     check(`7. ${brandId}: the cover names the place in the main line, not in the second line`, !misplaced, misplaced);
+    if (brand.coverVariety) {
+      const { places, lines } = brand.coverVariety;
+      const known = [...brand.q1, ...brand.q2].map((option) => option.en);
+      const stray = Object.keys(lines).filter((key) => !known.includes(key));
+      const tooLong = Object.values(lines).flat().filter((line) => !line.includes("{place}") || countCoverUnits(line.replace("{place}", "曼谷")) > 10);
+      check(`7. ${brandId}: every cover line belongs to an answer and fits`, !stray.length && !tooLong.length, { stray, tooLong });
+      // The guest who got 这餐吃得很舒服 three times: few answers, and a model that always writes the same.
+      const guest = [brand.q1[0].en, brand.q1[4].en, brand.q2[0].en];
+      const write = (cover: string, coverTitle = "Asok这餐吃得很舒服") => {
+        const plan = planPost(brand, { source: "", note: "", answers: guest, previous: { caption: "", cover } });
+        const post = enforcePostRules(brand, plan, { ...posts[0].post, coverTitle, coverSubtitle: "上菜很快不用等" }, answers.q3);
+        return { title: post.coverTitle, second: post.coverSubtitle };
+      };
+      const fresh = Array.from({ length: 400 }, () => write(""));
+      if (process.env.SHOW_COVERS) console.log([...new Set(fresh.map(({ title }) => title))].join("\n"));
+      const bad = fresh.find(({ title, second }) => /吃得很舒服/.test(title) || !has(title, places) || countCoverUnits(title) > 10 || has(second, cityWords));
+      check(`7. ${brandId}: a general cover line is replaced, with a place and within the limit`, !bad, bad);
+      check(`7. ${brandId}: covers of new posts differ`, new Set(fresh.map(({ title }) => title)).size >= 20, new Set(fresh.map(({ title }) => title)).size);
+      const pairs = Array.from({ length: 400 }, () => {
+        const before = write("");
+        return [before.title, write(`${before.title} / ${before.second}`, before.title).title];
+      });
+      const same = pairs.find(([before, after]) => before.toLowerCase() === after.toLowerCase());
+      check(`7. ${brandId}: another version never has the same cover line`, !same, same);
+      const own = Array.from({ length: 100 }, () => write("", "曼谷这家菜单有中文").title);
+      check(`7. ${brandId}: a concrete line of the model stays`, own.every((title) => title.endsWith("这家菜单有中文")) && new Set(own.map((title) => title.toLowerCase())).size === places.length, own);
+    }
     rule("no title runs a place into a dish name, or complains", ({ post }) => !post.titles.some((title) => title.includes(`${area}${dish}`) || title.includes("贵")));
     rule("a title with an emoji and one without", ({ post }) => post.titles.some((title) => countEmojis(title) > 0) && post.titles.some((title) => countEmojis(title) === 0));
     rule("the cover's main line is not a dish name, and both lines fit", ({ post }) => !has(post.coverTitle, brandDishNames(brand)) && countCoverUnits(post.coverTitle) <= 10 && countCoverUnits(post.coverSubtitle) <= 15);
