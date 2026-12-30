@@ -61,6 +61,8 @@ export type BrandPostRules = {
   coverSearch?: {
     /** One group is drawn, then one spelling in it. */
     places: string[][];
+    /** Every spelling in `places` comes up equally often, written as it is here, and the station is not added. */
+    even?: boolean;
     /** Food words on top of the shared ones. */
     foods: string[];
   };

@@ -145,6 +145,11 @@ function drawCoverSearchTitle(
 ) {
   const { coverSearch } = brand.postRules;
   if (!coverSearch) return "";
+  if (coverSearch.even) {
+    // The place is drawn first: a long one fits fewer food words and would come up less often. A new version gets another one.
+    const others = coverSearch.places.flat().filter((place) => !input.previous.startsWith(`曼谷${place}`));
+    return pickCoverSearchTitle({ places: [pick(others, random)], foods: coverSearch.foods, ...input }, random);
+  }
   const written: string[] = `${spelled.addressText} ${spelled.stationText}`.match(/[a-z]+/gi) ?? [];
   const places = [...coverSearch.places.map((group) => pick(group, random)), ...(spelled.stationText ? [spelled.stationText] : [])];
   const inPost = places.map((place) =>

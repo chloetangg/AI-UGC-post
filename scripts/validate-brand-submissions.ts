@@ -281,14 +281,26 @@ async function main() {
     }
     const { coverSearch } = brand.postRules;
     if (coverSearch) {
-      const places = [...coverSearch.places.flat(), ...(brand.spellings?.station.list ?? [])].map((place) => place.toLowerCase());
+      const places = [...coverSearch.places.flat(), ...(coverSearch.even ? [] : brand.spellings?.station.list ?? [])];
       const foods = [...COVER_FOOD_WORDS, ...coverSearch.foods];
-      rule("the cover's main line is 曼谷 + place + food word", ({ post }) => places.some((place) => foods.some((food) => post.coverTitle.toLowerCase() === `曼谷${place}${food}`)));
+      rule("the cover's main line is 曼谷 + place + food word", ({ post }) => places.some((place) => foods.some((food) => post.coverTitle.toLowerCase() === `曼谷${place}${food}`.toLowerCase())));
       rule("the cover's second line is the guest's own point", ({ post }) => post.coverSubtitle === "店员很热情很周到");
       const drawn = new Set(posts.map(({ post }) => post.coverTitle));
       check(`7. ${brandId}: many different main lines on the cover, with every food word`, drawn.size >= 20 && foods.every((food) => [...drawn].some((title) => title.endsWith(food))), [...drawn]);
       const next = (note: string, cover: string) => Array.from({ length: 200 }, () => planPost(brand, { source: "", note, previous: { caption: "", cover } }).coverSearchTitle);
       check(`7. ${brandId}: a new version has another main line`, !next("", "曼谷通罗美食 / 很下饭").includes("曼谷通罗美食"));
+      if (coverSearch.even) {
+        const placeOf = (title: string) => places.find((place) => foods.some((food) => title === `曼谷${place}${food}`)) ?? title;
+        const draws = 24_000;
+        const count = new Map<string, number>();
+        for (let i = 0; i < draws; i += 1) {
+          const place = placeOf(planPost(brand, { source: "", note: "", previous: { caption: "", cover: "" } }).coverSearchTitle);
+          count.set(place, (count.get(place) ?? 0) + 1);
+        }
+        const share = draws / places.length;
+        check(`7. ${brandId}: every place spelling comes up equally often on the cover, and no other`, count.size === places.length && places.every((place) => Math.abs((count.get(place) ?? 0) - share) < share * 0.15), Object.fromEntries(count));
+        check(`7. ${brandId}: a new version has another place spelling`, places.every((place) => next("", `曼谷${place}美食 / 很下饭`).every((title) => placeOf(title) !== place)));
+      }
       check(`7. ${brandId}: no praise of the food on the cover when the guest did not like it`, next("菜有点咸", "").every((title) => !/好吃|必吃|推荐/.test(title)));
     }
     const atEnd = posts.find(({ plan }) => plan.placement === "standalone")!.post.caption;
@@ -312,7 +324,9 @@ async function main() {
     check(`7. ${brandId}: no title about eating something other than Thai food`, !muddled.join().includes("换口味"), muddled);
     const english = [...nameWords, ...placeWords].filter((word) => /^[a-z ]+$/i.test(word));
     const spellings = (word: string, text: string) => text.match(new RegExp(word, "gi")) ?? [];
-    rule("an English name is written one way within a post", ({ post }) => english.every((word) => new Set(spellings(word, JSON.stringify(post))).size <= 1));
+    // A cover with a spelling list of its own does not follow the rest of the post.
+    const sameCase = (post: object) => JSON.stringify(coverSearch?.even ? { ...post, coverTitle: "" } : post);
+    rule("an English name is written one way within a post", ({ post }) => english.every((word) => new Set(spellings(word, sameCase(post))).size <= 1));
     const shown = (brand.spellings ? nameWords : english).map((word) => new Set(Array.from({ length: 80 }, () => enforcePostRules(brand, planPost(brand, { source: "", note: "", previous: nothingBefore }), { ...posts[0].post, titles: [`在${word}吃的泰餐`, "曼谷A", "泰餐B"] }, answers.q3).titles[0])).size);
     check(`7. ${brandId}: English names are written in different ways between posts`, shown.every((ways) => ways >= 2), shown);
     const strolled = enforcePostRules(brand, plans[0], { ...posts[0].post, titles: [`${area}咖喱香到连吃两碗饭`, "曼谷A", "泰餐B"], caption: `今天逛到${name}坐下吃了。菜很好吃。` }, answers.q3);
