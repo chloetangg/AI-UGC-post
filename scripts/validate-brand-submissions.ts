@@ -133,7 +133,7 @@ async function main() {
   const { COVER_FOOD_WORDS } = await import("../lib/cover/search-title");
   const { brandDishNames, enforcePostRules, MAX_SENTENCES, planPost } = await import("../lib/brands/post-rules");
   const { buildBrandPrompt, pickBrandHashtags } = await import("../lib/brands/prompt");
-  const { isCoverTemplateId, coverTemplatesForPhotos } = await import("../lib/cover/post-layout");
+  const { autoMatchTemplate, isCoverTemplateId, coverTemplatesForPhotos } = await import("../lib/cover/post-layout");
   const params = { params: Promise.resolve({ brandId: BRAND }) };
 
   const answers = {
@@ -366,8 +366,17 @@ async function main() {
   const mentioned = enforcePostRules(brand, plan, { titles: ["曼谷A", "泰餐B", "暹罗百丽宫C"], caption: "福鸡饭在暹罗百丽宫。鸡肉很嫩。", coverTitle: "曼谷这顿很舒服", coverSubtitle: "很好吃的一顿", coverPhotoIndexes: [0] });
   check("8. 小🍠推荐 reaches the caption", mentioned.caption.includes("小🍠推荐"), mentioned.caption);
 
-  // 9. The Baan Ying covers.
-  check("9. 3, 5 and 7 covers for 1, 2 and 4 photos", [1, 2, 4].map((n) => coverTemplatesForPhotos(n).length).join() === "3,5,7" && isCoverTemplateId("photo-only"));
+  // 9. The Baan Ying covers, or the other six pages of the Canva file.
+  for (const brandId of listBrandIds()) {
+    const set = getBrandConfig(brandId)!.coverSet;
+    const covers = (count: number) => coverTemplatesForPhotos(count, set).map((item) => item.id);
+    check(`9. ${brandId}: 3, 5 and 7 covers for 1, 2 and 4 photos`, [1, 2, 4].map((n) => covers(n).length).join() === "3,5,7" && covers(4).every(isCoverTemplateId));
+    const shared = coverTemplatesForPhotos(4).map((item) => item.id).filter((id) => covers(4).includes(id));
+    check(`9. ${brandId}: ${set === "alt" ? "only the wordless cover is also a Baan Ying one" : "the Baan Ying covers"}`, set === "alt" ? shared.join() === "photo-only" : shared.length === 7, shared.join());
+    const drawn = new Set(Array.from({ length: 300 }, () => autoMatchTemplate({ photoCount: 4, set })));
+    check(`9. ${brandId}: a post draws its cover from its own set`, drawn.size === 7 && [...drawn].every((id) => covers(4).includes(id)), [...drawn].join());
+  }
+  check("9. KIN NUA has its own covers", getBrandConfig("kinnua")?.coverSet === "alt");
 
   const failures = checks.filter((item) => !item.ok);
   console.log(`${BRAND}: ${checks.length - failures.length}/${checks.length} checks passed`);

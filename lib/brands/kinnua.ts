@@ -42,6 +42,7 @@ export const KINNUA: BrandConfig = {
     },
     titlePlace: "(?:BTS\\s*)?(?:通罗区?|Thong ?Lor?(?![a-z]))(?:\\s*BTS|站)?|素坤逸(?:路?\\d+[巷号]|路)?|(?:\\d+ ?)?Sukhumvit(?: Road| Rd\\.?)?(?: ?\\d+)?",
   },
+  coverSet: "alt",
   nameIntros: [
     "open with the visit and say in a second clause what food it is, like 这次来KIN NUA吃，是家伊善菜",
     "open with the visit and nothing about what kind of place it is, like 这次来KIN NUA吃",

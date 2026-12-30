@@ -22,7 +22,7 @@
 | `lib/brands/dianping.ts` | 大众点评店铺链接 |
 | `app/b/[brandId]/` | 顾客页。品牌可以换颜色，不写 `theme` 就用 Baan Ying 的（`theme.ts` 覆盖 `globals.css` 的颜色变量） |
 | `app/api/b/[brandId]/generate`、`events` | 生成接口、事件接口 |
-| `/api/compose-cover` | 封面直接用 Baan Ying 的 Cover Composer（封面 1–7，照照片数量显示） |
+| `/api/compose-cover` | 封面直接用 Baan Ying 的 Cover Composer（封面 1–7，照照片数量显示）；品牌写 `coverSet: "alt"` 就用另外 6 页版式（KIN NUA） |
 
 ## MongoDB
 

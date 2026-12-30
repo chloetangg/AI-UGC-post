@@ -11,19 +11,41 @@ export const COVER_TEMPLATE_OPTIONS = [
   { id: "photo-only", photos: 1 },
 ] as const;
 
-export type CoverTemplateOptionId = (typeof COVER_TEMPLATE_OPTIONS)[number]["id"];
+/** Pages 3, 4, 6, 7, 10 and 12 of the same file, for a brand with coverSet "alt". */
+export const ALT_COVER_TEMPLATE_OPTIONS = [
+  { id: "doodle-title", photos: 1 },
+  { id: "top-block", photos: 1 },
+  { id: "middle-band", photos: 2 },
+  { id: "magazine", photos: 2 },
+  { id: "framed-grid", photos: 4 },
+  { id: "wine-strip", photos: 4 },
+  { id: "photo-only", photos: 1 },
+] as const;
+
+export type AltCoverTemplateId = Exclude<(typeof ALT_COVER_TEMPLATE_OPTIONS)[number]["id"], "photo-only">;
+export type CoverTemplateOptionId = (typeof COVER_TEMPLATE_OPTIONS)[number]["id"] | AltCoverTemplateId;
+export type CoverSet = "standard" | "alt";
+
+const ALL_COVER_TEMPLATES: ReadonlyArray<{ id: CoverTemplateOptionId; photos: number }> = [
+  ...COVER_TEMPLATE_OPTIONS,
+  ...ALT_COVER_TEMPLATE_OPTIONS,
+];
 
 export function isCoverTemplateId(value: string): value is CoverTemplateOptionId {
-  return COVER_TEMPLATE_OPTIONS.some((item) => item.id === value);
+  return ALL_COVER_TEMPLATES.some((item) => item.id === value);
 }
 
 export function coverPhotoSlots(templateId: string) {
-  return COVER_TEMPLATE_OPTIONS.find((item) => item.id === templateId)?.photos ?? 1;
+  return ALL_COVER_TEMPLATES.find((item) => item.id === templateId)?.photos ?? 1;
 }
 
 /** 1 photo: the one-photo covers. 2–3 photos: also the two-photo covers. 4 or more: all. The wordless cover is always in. */
-export function coverTemplatesForPhotos(photoCount: number) {
-  return COVER_TEMPLATE_OPTIONS.filter((item) => item.photos <= Math.max(1, photoCount));
+export function coverTemplatesForPhotos(
+  photoCount: number,
+  set: CoverSet = "standard",
+): Array<{ id: CoverTemplateOptionId; photos: number }> {
+  const options = set === "alt" ? ALT_COVER_TEMPLATE_OPTIONS : COVER_TEMPLATE_OPTIONS;
+  return options.filter((item) => item.photos <= Math.max(1, photoCount));
 }
 
 /** The cover shows several photos at once, so the post keeps all the originals after it. */
@@ -63,8 +85,9 @@ const PREFERRED_WEIGHT = 3;
 export function autoMatchTemplate(input: {
   previousTemplateId?: string | null;
   photoCount?: number;
+  set?: CoverSet;
 }): CoverTemplateOptionId {
-  const allowed = coverTemplatesForPhotos(Number(input.photoCount) || 1);
+  const allowed = coverTemplatesForPhotos(Number(input.photoCount) || 1, input.set);
   const most = Math.max(...allowed.map((item) => item.photos));
   const tickets = allowed
     .filter((item) => item.id !== input.previousTemplateId)

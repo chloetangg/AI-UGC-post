@@ -28,6 +28,7 @@ async function parseBody(request: Request) {
       title: String(form.get("title") ?? ""),
       subtitle: String(form.get("subtitle") ?? ""),
       points: form.getAll("points").filter((item): item is string => typeof item === "string"),
+      noPraise: form.get("noPraise") === "1",
       templateId: String(form.get("templateId") ?? ""),
       format: String(form.get("format") ?? "png"),
       imageFile,
@@ -45,6 +46,7 @@ async function parseBody(request: Request) {
     title: String(json.title ?? ""),
     subtitle: String(json.subtitle ?? ""),
     points: Array.isArray(json.points) ? json.points.map(String) : [],
+    noPraise: json.noPraise === true,
     templateId: String(json.templateId ?? ""),
     format: String(json.format ?? "png"),
     imageFile: null as File | null,
@@ -95,6 +97,7 @@ export async function POST(request: Request) {
       title: body.title,
       subtitle: body.subtitle.trim() || undefined,
       points: body.points.slice(0, 2),
+      noPraise: body.noPraise,
       format,
     });
 

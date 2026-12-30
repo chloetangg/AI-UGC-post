@@ -1,17 +1,19 @@
 "use client";
 
-import { coverTemplatesForPhotos } from "@/lib/cover/post-layout";
+import { coverTemplatesForPhotos, type CoverSet } from "@/lib/cover/post-layout";
 import { useLanguage } from "@/components/providers/language-provider";
 import { cn } from "@/lib/utils";
 
 export function TemplatePicker({
   selectedId,
   photoCount,
+  set,
   disabled,
   onSelect,
 }: {
   selectedId: string;
   photoCount: number;
+  set?: CoverSet;
   disabled?: boolean;
   onSelect: (templateId: string) => void;
 }) {
@@ -21,7 +23,7 @@ export function TemplatePicker({
     <section className="space-y-3">
       <h2 className="text-base font-semibold">{t.result.templateLabel}</h2>
       <div className="flex flex-wrap gap-2">
-        {coverTemplatesForPhotos(photoCount).map((option, index) => {
+        {coverTemplatesForPhotos(photoCount, set).map((option, index) => {
           const selected = option.id === selectedId;
           return (
             <button

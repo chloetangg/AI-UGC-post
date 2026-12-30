@@ -1,3 +1,4 @@
+import type { CoverSet } from "@/lib/cover/post-layout";
 /**
  * Settings for one SeedAI brand that runs on the /b/[brandId] pages.
  *
@@ -121,6 +122,8 @@ export type BrandConfig = {
    * open the same way. Leave out for 这次来<name>吃.
    */
   nameIntros?: string[];
+  /** "alt": the covers of Canva pages 3, 4, 6, 7, 10 and 12. Leave out for the Baan Ying ones. */
+  coverSet?: CoverSet;
   /** Leave out to use postRules, with a random letter case for English names. */
   spellings?: BrandSpellings;
   ui: Record<UiLanguage, BrandUiText>;

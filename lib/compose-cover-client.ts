@@ -76,12 +76,14 @@ export async function composeCoverImage(input: {
   subtitle?: string;
   points?: string[];
   templateId?: string;
+  noPraise?: boolean;
 }) {
   const form = new FormData();
   form.append("title", input.title);
   form.append("subtitle", input.subtitle || "");
   form.append("templateId", input.templateId || DEFAULT_COVER_TEMPLATE_ID);
   for (const point of input.points ?? []) form.append("points", point);
+  if (input.noPraise) form.append("noPraise", "1");
   form.append("format", "jpeg");
 
   const extras = input.images?.slice(0, 3) ?? [];

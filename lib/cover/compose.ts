@@ -1,10 +1,12 @@
 import { Resvg } from "@resvg/resvg-js";
 import type { Font } from "fontkit";
 import { sanitizeCoverLine } from "./cover-title";
+import { ALT_TEMPLATES, ALT_TITLE_BOX } from "./compose-alt";
+import { FULL, layoutText, pencil, SOFT_SHADOW, softly, type Template, type TextBox, type Tile, type Words } from "./draw";
 import { loadRequiredFonts, toUsedFont } from "./fonts";
 import { encodeOutput, prepareTileImage } from "./image";
 import { coverPhotoSlots, isCoverTemplateId, type CoverTemplateOptionId } from "./post-layout";
-import { splitTitleIntoLines, titleBreaks } from "./title-lines";
+import { splitTitleIntoLines } from "./title-lines";
 import { fitTextSize, keepRenderableCoverText, measureTextWidth, paintText, toGraphemes } from "./typography";
 import {
   ART_HEIGHT,
@@ -14,22 +16,13 @@ import {
   CoverComposeError,
   type ComposeRequest,
   type ComposeResult,
-  type FontId,
 } from "./types";
 
 /*
  * The covers with words follow pages 1, 2, 5, 8, 9 and 11 of the Canva file "SeedAI 小红书封面模板".
+ * The other six pages are in compose-alt.ts.
  * Every number below is in that file's own 1050×1400 units.
  */
-
-type Tile = { x: number; y: number; width: number; height: number };
-type Words = { title: string; subtitle: string; points: string[] };
-type Template = {
-  titleFont: FontId;
-  background: string;
-  tiles: (words: Words, font: Font) => Tile[];
-  draw: (words: Words, font: Font) => string;
-};
 
 const CREAM = "#FFF1D6";
 const PALE_YELLOW = "#FFF6D8";
@@ -37,7 +30,6 @@ const MID_X = ART_WIDTH / 2;
 const HALF_W = ART_WIDTH / 2;
 const HALF_H = ART_HEIGHT / 2;
 
-const FULL: Tile[] = [{ x: 0, y: 0, width: ART_WIDTH, height: ART_HEIGHT }];
 // Tiles overlap by one unit so no hairline shows between photos.
 const STACKED: Tile[] = [
   { x: 0, y: 0, width: ART_WIDTH, height: HALF_H + 1 },
@@ -49,15 +41,6 @@ const GRID: Tile[] = [
   { x: 0, y: HALF_H, width: HALF_W + 1, height: HALF_H },
   { x: HALF_W, y: HALF_H, width: HALF_W, height: HALF_H },
 ];
-
-/** Keeps light lettering readable on a light plate. */
-const SOFT_SHADOW =
-  '<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="7" flood-color="#000" flood-opacity="0.45"/></filter>';
-const softly = (body: string) => `<g filter="url(#soft)">${body}</g>`;
-
-function pencil(d: string, color: string, width: number) {
-  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-}
 
 function pill(options: { width: number; height: number; radius: number; fill: string; border?: number; drop?: number }) {
   const { width, height, radius, fill, border = 0, drop = 0 } = options;
@@ -75,17 +58,7 @@ function twoLines(text: string, oneLineMax: number) {
   return [line1.trim(), line2.trim()].filter(Boolean);
 }
 
-type TextBox = {
-  maxSize: number;
-  /** Below this size the text takes one more line, up to 3. */
-  minSize: number;
-  width: number;
-  /** Up to this many characters stay on one line. Without it, one line is kept while it is large enough. */
-  oneLineMax?: number;
-  tracking?: number;
-  /** Room around each line, in em. */
-  pad?: number;
-};
+export { layoutText };
 
 /** The room each template has for its main title. */
 export const TITLE_BOX: Record<Exclude<CoverTemplateOptionId, "photo-only">, TextBox> = {
@@ -95,30 +68,8 @@ export const TITLE_BOX: Record<Exclude<CoverTemplateOptionId, "photo-only">, Tex
   "memo-note": { maxSize: 92, minSize: 84, width: 925 },
   "grid-plain": { maxSize: 176, minSize: 95, width: 960 },
   "grid-outline": { maxSize: 140, minSize: 88, width: 930, tracking: 0.05 },
+  ...ALT_TITLE_BOX,
 };
-
-/** Breaks a line where it reads well and the letters stay large, so a long title gets more lines, not smaller letters. */
-export function layoutText(text: string, font: Font, box: TextBox): { lines: string[]; size: number } {
-  const { maxSize, minSize, width, oneLineMax, tracking = 0, pad = 0 } = box;
-  const sizeOf = (lines: string[]) =>
-    Math.min(maxSize, ...lines.map((line) => width / (measureTextWidth(line, 1, font, tracking) + pad)));
-  const split = (line: string) => {
-    const best = titleBreaks(line)
-      .map((item) => ({ ...item, total: item.score + (sizeOf([item.line1, item.line2]) / maxSize) * 100 }))
-      .sort((a, b) => b.total - a.total)[0];
-    return best ? [best.line1, best.line2] : [line];
-  };
-  let lines = [text];
-  const mustSplit = oneLineMax !== undefined && toGraphemes(text).length > oneLineMax;
-  while (lines.length < 3 && ((mustSplit && lines.length === 1) || sizeOf(lines) < minSize)) {
-    const widths = lines.map((line) => measureTextWidth(line, 1, font, tracking));
-    const widest = widths.indexOf(Math.max(...widths));
-    const next = lines.flatMap((line, index) => (index === widest ? split(line) : [line]));
-    if (next.length === lines.length) break;
-    lines = next;
-  }
-  return { lines, size: sizeOf(lines) };
-}
 
 /** Page 1: big two-colour title on one photo. Words sit further from the edges than on the Canva page. */
 function drawBigTitle({ title, subtitle }: Words, font: Font) {
@@ -362,6 +313,7 @@ const TEMPLATES: Record<CoverTemplateOptionId, Template> = {
   "grid-plain": { titleFont: "jingnabobohei", background: "#000", tiles: () => GRID, draw: drawGridPlain },
   "grid-outline": { titleFont: "jingnabobohei", background: "#000", tiles: () => GRID, draw: drawGridOutline },
   "photo-only": { titleFont: "jiangchengheiti", background: "#000", tiles: () => FULL, draw: () => "" },
+  ...ALT_TEMPLATES,
 };
 
 async function paintPhoto(sources: Buffer[], index: number, tile: Tile) {
@@ -393,6 +345,7 @@ export async function composeCover(request: ComposeRequest): Promise<ComposeResu
     title: clean(request.title),
     subtitle: clean(request.subtitle),
     points: (request.points ?? []).map(clean).filter((point) => toGraphemes(point).length > 1),
+    noPraise: request.noPraise ?? false,
   };
   if (!words.title) {
     throw new CoverComposeError("title is required", 400);

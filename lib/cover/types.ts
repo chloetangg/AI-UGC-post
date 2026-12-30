@@ -19,6 +19,8 @@ export type ComposeRequest = {
   subtitle?: string;
   /** Extra customer facts, drawn only as ticked lines on the memo cover. */
   points?: string[];
+  /** Leaves out decorations that call the food good. */
+  noPraise?: boolean;
   templateId: string;
   image: Buffer;
   images?: Buffer[];

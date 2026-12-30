@@ -13,8 +13,14 @@ const FONTS: Record<keyof typeof TITLE_BOX, FontId> = {
   "memo-note": "jiangchengheiti",
   "grid-plain": "jingnabobohei",
   "grid-outline": "jingnabobohei",
+  "doodle-title": "jingnabobohei",
+  "top-block": "jingnabobohei",
+  "middle-band": "jingnabobohei",
+  magazine: "jiangchengheiti",
+  "framed-grid": "jingnabobohei",
+  "wine-strip": "jingnabobohei",
 };
-const PLACES = ["centralwOrld", "Siam Center", "terminal 21", "one bangkok", "asok", "曼谷", "泰餐"];
+const PLACES = ["centralwOrld", "Siam Center", "terminal 21", "one bangkok", "asok", "曼谷", "泰餐", "曼谷BTS Thonglor", "曼谷素坤逸"];
 const POINTS = ["用餐空间很大", "店员很热情", "这家泰餐超好吃", "这家冬阴功很开胃", "这家炒空心菜脆甜", "芒果糯米饭香甜", "咖喱蟹肉很下饭", "适合一家人来吃"];
 
 async function main() {

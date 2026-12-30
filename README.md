@@ -838,6 +838,17 @@ Generating 页文案：先 `Generating your post...`，再 `Creating your cover.
 - 2–3 张：封面 1–4 / 没有字，优先 3 / 4
 - 4 张或以上：全部 7 个，优先 5 / 6
 
+品牌可以改用另一套（`coverSet: "alt"`，现在只有 KIN NUA）：Canva 第 3、4、6、7、10、12 页，画法在 `lib/cover/compose-alt.ts`，照片数量和挑选规则与上表一样，最后也有 `photo-only`。Canva 上的示范话（让打工人回血的一顿饭、慢慢吃慢慢聊、No.01 等）和封面 1 两个角的 YUMMY FOOOOD SHARE 不画；顾客说不好吃时，封面 1 不出现 DELICIOUS、Good。
+
+| 页面显示 | Canva 页 | templateId | 用几张照片 |
+| --- | --- | --- | --- |
+| 封面 1 | 3 | `doodle-title` | 1 |
+| 封面 2 | 4 | `top-block` | 1 |
+| 封面 3 | 6 | `middle-band` | 2 |
+| 封面 4 | 7 | `magazine` | 2 |
+| 封面 5 | 10 | `framed-grid` | 4 |
+| 封面 6 | 12 | `wine-strip` | 4 |
+
 POST 页也只列出照片数量够用的封面。模型返回的 `selectedTemplateId` / `suitableTemplateIds` 不使用。
 
 封面 4（备忘录）的勾选行是副标题，加上最多两条正文里写到的事：先是其他菜，再是顾客说过的其他点（`memoCoverPoints`）；不够就少写，不编。时间是曼谷当下时间。

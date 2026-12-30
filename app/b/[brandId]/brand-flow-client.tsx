@@ -19,6 +19,7 @@ import { composeCoverImage, preloadCoverFile } from "@/lib/compose-cover-client"
 import { compressPhotosForGenerate } from "@/lib/compress-photo";
 import { memoCoverPoints } from "@/lib/cover/cover-caption-fit";
 import { autoMatchTemplate, buildFinalSlides, coverPhotoSlots, parseRemainingPhotoIndexes } from "@/lib/cover/post-layout";
+import { negativeNoteAspects } from "@/lib/evidence-priority";
 import { fetchWithBackup } from "@/lib/fetch-with-backup";
 import { stripAllHashtagsFromCaption } from "@/lib/hashtags";
 import { createId } from "@/lib/id";
@@ -219,6 +220,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
         subtitle: next.coverSubtitle,
         points: next.coverPoints,
         templateId: next.selectedCoverTemplateId,
+        noPraise: negativeNoteAspects(form.q3).has("food"),
       });
       if (ticket === latestCover.current) setCover({ ...next, generatedCoverImageUrl: url, error: null });
       else URL.revokeObjectURL(url);
@@ -303,6 +305,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
       const templateId = autoMatchTemplate({
         previousTemplateId: cover?.selectedCoverTemplateId,
         photoCount: photos.length,
+        set: brand.coverSet,
       });
       setGenerationId(actionId);
       setPost({ ...next, selected: 0 });
@@ -415,6 +418,7 @@ function BrandFlow({ brand }: { brand: BrandConfig }) {
                   <TemplatePicker
                     selectedId={cover.selectedCoverTemplateId}
                     photoCount={photos.length}
+                    set={brand.coverSet}
                     disabled={composing}
                     onSelect={(id) => {
                       if (id !== cover.selectedCoverTemplateId) void makeCover(coverWithTemplate(cover, id));
